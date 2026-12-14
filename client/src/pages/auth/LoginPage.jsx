@@ -312,11 +312,11 @@ export default function LoginPage({ portal = 'CUSTOMER' }) {
           </Link>
         </div>
 
-        {import.meta.env.DEV && (
+        {import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== 'false' && (
           <div className="mt-4 p-3 rounded-2xl bg-[#EAF9F6] border border-[#00CFC1]/30 space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#063B49]">
               <Sparkles className="w-3.5 h-3.5 text-[#19B84B]" />
-              Dev Demo Accounts (Click to Autofill)
+              Demo Accounts (Click to Autofill)
             </div>
             <div className="flex flex-wrap gap-1.5">
               <button
