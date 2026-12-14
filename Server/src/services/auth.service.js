@@ -1,0 +1,595 @@
+import crypto from 'crypto';
+import mongoose from 'mongoose';
+import env from '../config/env.js';
+import User from '../models/User.js';
+import Session from '../models/Session.js';
+import OtpVerification from '../models/OtpVerification.js';
+import Organization from '../models/Organization.js';
+import OrganizationMembership from '../models/OrganizationMembership.js';
+import Brand from '../models/Brand.js';
+import SubscriptionPlan from '../models/SubscriptionPlan.js';
+import Subscription from '../models/Subscription.js';
+import { ROLES } from '../constants/index.js';
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  serviceUnavailable,
+  unauthorized,
+} from '../utils/ApiError.js';
+import {
+  generateRandomCode,
+  generateReference,
+  hashToken,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from '../utils/security.js';
+import { slugify } from '../utils/format.js';
+import { buildOtpAuthUri, generateBase32Secret, verifyTotpCode } from '../utils/totp.js';
+import { sendMail } from '../config/mail.js';
+import logger from '../utils/logger.js';
+import { recordAudit } from './audit.service.js';
+
+function sanitizeUser(userDoc) {
+  if (!userDoc) return null;
+  const obj = typeof userDoc.toObject === 'function' ? userDoc.toObject() : { ...userDoc };
+  delete obj.passwordHash;
+  delete obj.mfaSecret;
+  delete obj.passwordResetTokenHash;
+  delete obj.passwordResetExpiresAt;
+  return obj;
+}
+
+async function createSessionTokens(user, req) {
+  const familyId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const session = new Session({
+    user: user._id,
+    familyId,
+    refreshTokenHash: 'pending',
+    userAgent: req?.get?.('user-agent') || '',
+    ipAddress: req?.ip || '',
+    expiresAt,
+  });
+
+  const refreshToken = signRefreshToken(user, session._id, familyId);
+  session.refreshTokenHash = hashToken(refreshToken);
+  await session.save();
+
+  const accessToken = signAccessToken(user);
+  return { accessToken, refreshToken, session };
+}
+
+export async function getUserAuthContext(userId) {
+  const user = await User.findById(userId).lean();
+  if (!user) return null;
+
+  const memberships = await OrganizationMembership.find({
+    user: user._id,
+    status: 'ACTIVE',
+  })
+    .populate('organization', 'name slug verificationStatus status settings')
+    .lean();
+
+  return {
+    user: sanitizeUser(user),
+    memberships,
+  };
+}
+
+export async function registerCustomer(payload, req) {
+  const email = payload.email?.toLowerCase().trim();
+  const phone = payload.phone?.trim();
+
+  if (!email && !phone) {
+    throw badRequest('Email or mobile number is required');
+  }
+
+  const orConditions = [];
+  if (email) orConditions.push({ email });
+  if (phone) orConditions.push({ phone });
+
+  const existing = await User.findOne({ $or: orConditions });
+  if (existing) {
+    throw conflict('An account with this email or mobile number already exists');
+  }
+
+  const passwordHash = await User.hashPassword(payload.password);
+  const referralCode = generateReference('HZU').slice(0, 10);
+
+  let referredBy = null;
+  if (payload.referralCode) {
+    const referrer = await User.findOne({ referralCode: payload.referralCode.toUpperCase() }).select('_id');
+    if (referrer) referredBy = referrer._id;
+  }
+
+  const user = await User.create({
+    fullName: payload.fullName.trim(),
+    email: email || undefined,
+    phone: phone || undefined,
+    passwordHash,
+    roles: [ROLES.CUSTOMER],
+    preferredCity: payload.preferredCity || 'Hyderabad',
+    preferredLanguage: payload.preferredLanguage || 'en',
+    referralCode,
+    referredBy,
+    lastLoginAt: new Date(),
+  });
+
+  const { accessToken, refreshToken } = await createSessionTokens(user, req);
+  await recordAudit({
+    req,
+    actorId: user._id,
+    actorRoles: user.roles,
+    action: 'AUTH_REGISTER_CUSTOMER',
+    resourceType: 'User',
+    resourceId: user._id,
+  });
+
+  return {
+    user: sanitizeUser(user),
+    memberships: [],
+    accessToken,
+    refreshToken,
+  };
+}
+
+export async function registerOwner(payload, req) {
+  const email = payload.email.toLowerCase().trim();
+  const phone = payload.phone.trim();
+
+  const existing = await User.findOne({ $or: [{ email }, { phone }] });
+  if (existing) {
+    throw conflict('An account with this email or mobile number already exists');
+  }
+
+  const session = await mongoose.startSession();
+  let createdUser;
+  let createdOrg;
+  let createdMembership;
+
+  await session.withTransaction(async () => {
+    const passwordHash = await User.hashPassword(payload.password);
+    const [user] = await User.create(
+      [
+        {
+          fullName: payload.fullName.trim(),
+          email,
+          phone,
+          passwordHash,
+          roles: [ROLES.OWNER, ROLES.CUSTOMER],
+          preferredCity: payload.city || 'Hyderabad',
+          referralCode: generateReference('HZO').slice(0, 10),
+          lastLoginAt: new Date(),
+        },
+      ],
+      { session }
+    );
+    createdUser = user;
+
+    const orgSlugBase = slugify(payload.organizationName);
+    const orgSlug = `${orgSlugBase}-${crypto.randomBytes(2).toString('hex')}`;
+    const [org] = await Organization.create(
+      [
+        {
+          name: payload.organizationName.trim(),
+          slug: orgSlug,
+          ownerUser: user._id,
+          contactEmail: email,
+          contactPhone: phone,
+          address: {
+            city: payload.city || 'Hyderabad',
+            state: payload.state || 'Telangana',
+          },
+          verificationStatus: 'PENDING',
+        },
+      ],
+      { session }
+    );
+    createdOrg = org;
+
+    const [membership] = await OrganizationMembership.create(
+      [
+        {
+          organization: org._id,
+          user: user._id,
+          role: ROLES.OWNER,
+          allProperties: true,
+          status: 'ACTIVE',
+        },
+      ],
+      { session }
+    );
+    createdMembership = membership;
+
+    await Brand.create(
+      [
+        {
+          organization: org._id,
+          name: payload.brandName?.trim() || payload.organizationName.trim(),
+          slug: slugify(payload.brandName || payload.organizationName),
+          tagline: 'Verified Stays powered by Hostelzzz',
+        },
+      ],
+      { session }
+    );
+
+    const starterPlan =
+      (await SubscriptionPlan.findOne({ isActive: true }).sort({ displayOrder: 1 }).session(session)) || null;
+    if (starterPlan) {
+      const now = new Date();
+      const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+      await Subscription.create(
+        [
+          {
+            organization: org._id,
+            plan: starterPlan._id,
+            billingCycle: 'MONTHLY',
+            pricePaise: starterPlan.billingCycles.monthlyPaise,
+            status: 'TRIAL',
+            currentPeriodStart: now,
+            currentPeriodEnd: trialEnd,
+            graceEndsAt: new Date(trialEnd.getTime() + starterPlan.gracePeriodDays * 24 * 60 * 60 * 1000),
+          },
+        ],
+        { session }
+      );
+    }
+  });
+  await session.endSession();
+
+  const { accessToken, refreshToken } = await createSessionTokens(createdUser, req);
+  await recordAudit({
+    req,
+    actorId: createdUser._id,
+    actorRoles: createdUser.roles,
+    organizationId: createdOrg._id,
+    action: 'AUTH_REGISTER_OWNER',
+    resourceType: 'Organization',
+    resourceId: createdOrg._id,
+  });
+
+  return {
+    user: sanitizeUser(createdUser),
+    memberships: [{ ...createdMembership.toObject(), organization: createdOrg }],
+    accessToken,
+    refreshToken,
+  };
+}
+
+export async function loginWithPassword({ identifier, password, mfaCode, portal }, req) {
+  const clean = String(identifier || '').trim();
+  const query = clean.includes('@') ? { email: clean.toLowerCase() } : { phone: clean };
+
+  const user = await User.findOne(query).select('+passwordHash +mfaSecret');
+  if (!user) {
+    throw unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
+  }
+
+  if (user.lockUntil && user.lockUntil > new Date()) {
+    throw forbidden('Account temporarily locked due to failed login attempts. Try again later.', 'ACCOUNT_LOCKED');
+  }
+
+  if (user.status !== 'ACTIVE') {
+    throw forbidden(`Account is ${user.status.toLowerCase()}`, 'ACCOUNT_INACTIVE');
+  }
+
+  const matches = await user.comparePassword(password);
+  if (!matches) {
+    const attempts = (user.failedLoginAttempts || 0) + 1;
+    const update = { failedLoginAttempts: attempts };
+    if (attempts >= 5) {
+      update.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+      update.failedLoginAttempts = 0;
+    }
+    await User.findByIdAndUpdate(user._id, { $set: update });
+    throw unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
+  }
+
+  if (portal === 'ADMIN') {
+    const isAdminUser = user.roles.some((r) => r === ROLES.SUPER_ADMIN || r.startsWith('PLATFORM_'));
+    if (!isAdminUser) {
+      throw forbidden('Platform admin privileges required', 'ADMIN_ACCESS_REQUIRED');
+    }
+  }
+
+  if (user.mfaEnabled && user.mfaSecret) {
+    if (!mfaCode) {
+      return {
+        mfaRequired: true,
+        userId: user._id.toString(),
+      };
+    }
+    const validTotp = verifyTotpCode(user.mfaSecret, mfaCode);
+    if (!validTotp) {
+      throw unauthorized('Invalid MFA authenticator code', 'INVALID_MFA_CODE');
+    }
+  }
+
+  await User.findByIdAndUpdate(user._id, {
+    $set: { failedLoginAttempts: 0, lockUntil: null, lastLoginAt: new Date() },
+  });
+
+  const { accessToken, refreshToken } = await createSessionTokens(user, req);
+  const memberships = await OrganizationMembership.find({ user: user._id, status: 'ACTIVE' })
+    .populate('organization', 'name slug verificationStatus status')
+    .lean();
+
+  await recordAudit({
+    req,
+    actorId: user._id,
+    actorRoles: user.roles,
+    action: 'AUTH_LOGIN',
+    resourceType: 'User',
+    resourceId: user._id,
+  });
+
+  return {
+    mfaRequired: false,
+    user: sanitizeUser(user),
+    memberships,
+    accessToken,
+    refreshToken,
+  };
+}
+
+export async function refreshSession(rawRefreshToken, req) {
+  if (!rawRefreshToken) {
+    throw unauthorized('Refresh token missing', 'REFRESH_TOKEN_MISSING');
+  }
+
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(rawRefreshToken);
+  } catch {
+    throw unauthorized('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+  }
+
+  const session = await Session.findById(decoded.sid).select('+refreshTokenHash');
+  if (!session) {
+    throw unauthorized('Session not found', 'SESSION_NOT_FOUND');
+  }
+
+  const presentedHash = hashToken(rawRefreshToken);
+  if (session.isRevoked || session.refreshTokenHash !== presentedHash) {
+    // Reuse detection: revoke entire token family
+    await Session.updateMany(
+      { familyId: session.familyId },
+      { $set: { isRevoked: true, revokedReason: 'REFRESH_TOKEN_REUSE_DETECTED' } }
+    );
+    throw unauthorized('Session compromised and revoked. Please log in again.', 'SESSION_REVOKED');
+  }
+
+  if (session.expiresAt <= new Date()) {
+    throw unauthorized('Session expired. Please log in again.', 'SESSION_EXPIRED');
+  }
+
+  const user = await User.findById(session.user);
+  if (!user || user.status !== 'ACTIVE') {
+    throw unauthorized('User account unavailable', 'USER_INACTIVE');
+  }
+
+  // Rotate refresh token
+  session.isRevoked = true;
+  session.revokedReason = 'ROTATED';
+  await session.save();
+
+  const newExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const nextSession = new Session({
+    user: user._id,
+    familyId: session.familyId,
+    refreshTokenHash: 'pending',
+    userAgent: req?.get?.('user-agent') || session.userAgent,
+    ipAddress: req?.ip || session.ipAddress,
+    expiresAt: newExpiresAt,
+  });
+  const nextRefreshToken = signRefreshToken(user, nextSession._id, session.familyId);
+  nextSession.refreshTokenHash = hashToken(nextRefreshToken);
+  await nextSession.save();
+
+  const accessToken = signAccessToken(user);
+  const memberships = await OrganizationMembership.find({ user: user._id, status: 'ACTIVE' })
+    .populate('organization', 'name slug verificationStatus status')
+    .lean();
+
+  return {
+    user: sanitizeUser(user),
+    memberships,
+    accessToken,
+    refreshToken: nextRefreshToken,
+  };
+}
+
+export async function logoutSession(rawRefreshToken, userId, allDevices = false) {
+  if (allDevices && userId) {
+    await Session.updateMany(
+      { user: userId, isRevoked: false },
+      { $set: { isRevoked: true, revokedReason: 'LOGOUT_ALL_DEVICES' } }
+    );
+    return { revokedAll: true };
+  }
+
+  if (rawRefreshToken) {
+    try {
+      const decoded = verifyRefreshToken(rawRefreshToken);
+      await Session.findByIdAndUpdate(decoded.sid, {
+        $set: { isRevoked: true, revokedReason: 'USER_LOGOUT' },
+      });
+    } catch {
+      // Ignore invalid token on logout
+    }
+  }
+  return { revokedAll: false };
+}
+
+export async function requestOtp({ identifier, channel, purpose }) {
+  const cleanIdentifier = channel === 'EMAIL' ? identifier.toLowerCase().trim() : identifier.trim();
+
+  if (channel === 'PHONE' && !env.integrations.otp) {
+    throw serviceUnavailable('OTP SMS provider is not configured on the server', 'OTP_PROVIDER_DISABLED');
+  }
+
+  const code = generateRandomCode(6);
+  const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
+
+  await OtpVerification.create({
+    identifier: cleanIdentifier,
+    channel,
+    purpose,
+    otpHash: hashToken(`${cleanIdentifier}:${code}`),
+    expiresAt,
+  });
+
+  if (channel === 'EMAIL') {
+    await sendMail({
+      to: cleanIdentifier,
+      subject: 'Your Hostelzzz Verification Code',
+      text: `Your Hostelzzz OTP code is ${code}. It expires in ${env.OTP_EXPIRY_MINUTES} minutes.`,
+      html: `<p>Your Hostelzzz OTP code is <strong>${code}</strong>. It expires in ${env.OTP_EXPIRY_MINUTES} minutes.</p>`,
+    });
+  } else {
+    logger.info('OTP dispatched via configured provider', {
+      provider: env.OTP_PROVIDER,
+      identifier: cleanIdentifier,
+      purpose,
+      devCode: env.NODE_ENV !== 'production' ? code : undefined,
+    });
+  }
+
+  return {
+    sent: true,
+    channel,
+    expiresInMinutes: env.OTP_EXPIRY_MINUTES,
+    deliveryMode: channel === 'EMAIL' ? (env.integrations.smtp ? 'smtp' : 'console') : env.OTP_PROVIDER,
+  };
+}
+
+export async function verifyOtpCode({ identifier, purpose, code }, req) {
+  const cleanIdentifier = identifier.includes('@') ? identifier.toLowerCase().trim() : identifier.trim();
+  const record = await OtpVerification.findOne({
+    identifier: cleanIdentifier,
+    purpose,
+    verifiedAt: null,
+  })
+    .select('+otpHash')
+    .sort({ createdAt: -1 });
+
+  if (!record || record.expiresAt <= new Date()) {
+    throw badRequest('OTP has expired or does not exist', 'OTP_EXPIRED');
+  }
+
+  if (record.attempts >= record.maxAttempts) {
+    throw forbidden('Maximum OTP verification attempts exceeded', 'OTP_ATTEMPTS_EXCEEDED');
+  }
+
+  const expectedHash = hashToken(`${cleanIdentifier}:${String(code).trim()}`);
+  if (record.otpHash !== expectedHash) {
+    await OtpVerification.findByIdAndUpdate(record._id, { $inc: { attempts: 1 } });
+    throw badRequest('Invalid OTP code', 'INVALID_OTP');
+  }
+
+  record.verifiedAt = new Date();
+  await record.save();
+
+  const query = cleanIdentifier.includes('@') ? { email: cleanIdentifier } : { phone: cleanIdentifier };
+  const user = await User.findOne(query);
+  if (user) {
+    if (cleanIdentifier.includes('@')) user.isEmailVerified = true;
+    else user.isPhoneVerified = true;
+    await user.save();
+
+    if (purpose === 'LOGIN') {
+      const { accessToken, refreshToken } = await createSessionTokens(user, req);
+      const memberships = await OrganizationMembership.find({ user: user._id, status: 'ACTIVE' })
+        .populate('organization', 'name slug verificationStatus status')
+        .lean();
+      return { verified: true, user: sanitizeUser(user), memberships, accessToken, refreshToken };
+    }
+  }
+
+  return { verified: true };
+}
+
+export async function forgotPassword(identifier) {
+  const clean = String(identifier || '').trim();
+  const query = clean.includes('@') ? { email: clean.toLowerCase() } : { phone: clean };
+  const user = await User.findOne(query);
+
+  if (!user) {
+    return { sent: true };
+  }
+
+  const rawToken = crypto.randomBytes(24).toString('hex');
+  user.passwordResetTokenHash = hashToken(rawToken);
+  user.passwordResetExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  await user.save();
+
+  if (user.email) {
+    const resetLink = `${env.FRONTEND_URL}/reset-password?token=${rawToken}`;
+    await sendMail({
+      to: user.email,
+      subject: 'Reset your Hostelzzz password',
+      text: `Reset your password using this link (valid 30 mins): ${resetLink}`,
+      html: `<p>Reset your Hostelzzz password using this link (valid 30 minutes):</p><p><a href="${resetLink}">${resetLink}</a></p>`,
+    });
+  }
+
+  logger.info('Password reset issued', {
+    userId: user._id.toString(),
+    devToken: env.NODE_ENV !== 'production' ? rawToken : undefined,
+  });
+
+  return { sent: true };
+}
+
+export async function resetPassword({ token, newPassword }) {
+  const tokenHash = hashToken(token);
+  const user = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpiresAt: { $gt: new Date() },
+  }).select('+passwordResetTokenHash +passwordResetExpiresAt');
+
+  if (!user) {
+    throw badRequest('Password reset link is invalid or expired', 'INVALID_RESET_TOKEN');
+  }
+
+  user.passwordHash = await User.hashPassword(newPassword);
+  user.passwordResetTokenHash = undefined;
+  user.passwordResetExpiresAt = undefined;
+  await user.save();
+
+  // Revoke active sessions after password reset
+  await Session.updateMany(
+    { user: user._id, isRevoked: false },
+    { $set: { isRevoked: true, revokedReason: 'PASSWORD_RESET' } }
+  );
+
+  return { reset: true };
+}
+
+export async function setupAdminMfa(userId) {
+  const user = await User.findById(userId);
+  if (!user) throw notFound('User not found');
+  const secret = generateBase32Secret();
+  user.mfaSecret = secret;
+  await user.save();
+  return {
+    secret,
+    otpauthUri: buildOtpAuthUri({ secret, accountName: user.email || user.phone || user.fullName }),
+  };
+}
+
+export async function confirmAdminMfa(userId, code) {
+  const user = await User.findById(userId).select('+mfaSecret');
+  if (!user || !user.mfaSecret) {
+    throw badRequest('MFA setup has not been initiated');
+  }
+  if (!verifyTotpCode(user.mfaSecret, code)) {
+    throw badRequest('Invalid authenticator verification code');
+  }
+  user.mfaEnabled = true;
+  await user.save();
+  return { mfaEnabled: true };
+}

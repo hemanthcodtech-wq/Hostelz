@@ -1,0 +1,40 @@
+import { Router } from 'express';
+import {
+  addAddressCtrl,
+  createPartnerLeadCtrl,
+  createSupportTicketCtrl,
+  deleteAddressCtrl,
+  listMySupportTicketsCtrl,
+  listNotificationsCtrl,
+  markNotificationsReadCtrl,
+  replySupportTicketCtrl,
+  updateProfileCtrl,
+} from '../controllers/user.controller.js';
+import {
+  getSignedDownloadCtrl,
+  requestPresignedUploadCtrl,
+  uploadFileCtrl,
+} from '../controllers/upload.controller.js';
+import { requireAuth } from '../middleware/auth.middleware.js';
+import { uploadSingleFile, validateUploadedFileSignature } from '../middleware/upload.middleware.js';
+
+const router = Router();
+
+router.post('/leads/partner', createPartnerLeadCtrl);
+
+router.patch('/users/profile', requireAuth, updateProfileCtrl);
+router.post('/users/addresses', requireAuth, addAddressCtrl);
+router.delete('/users/addresses/:addressId', requireAuth, deleteAddressCtrl);
+
+router.get('/notifications', requireAuth, listNotificationsCtrl);
+router.patch('/notifications/:id/read', requireAuth, markNotificationsReadCtrl);
+
+router.get('/support/tickets', requireAuth, listMySupportTicketsCtrl);
+router.post('/support/tickets', requireAuth, createSupportTicketCtrl);
+router.post('/support/tickets/:id/reply', requireAuth, replySupportTicketCtrl);
+
+router.post('/uploads/presign', requireAuth, requestPresignedUploadCtrl);
+router.post('/uploads/file', requireAuth, uploadSingleFile, validateUploadedFileSignature, uploadFileCtrl);
+router.get('/uploads/:assetId/url', requireAuth, getSignedDownloadCtrl);
+
+export default router;

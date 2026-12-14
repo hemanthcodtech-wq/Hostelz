@@ -1,0 +1,90 @@
+import User from '../models/User.js';
+import Notification from '../models/Notification.js';
+import SupportTicket from '../models/SupportTicket.js';
+import OwnerLead from '../models/OwnerLead.js';
+import { asyncHandler, sendResponse } from '../utils/http.js';
+import { generateReference } from '../utils/security.js';
+import { notFound } from '../utils/ApiError.js';
+
+export const updateProfileCtrl = asyncHandler(async (req, res) => {
+  const allowed = ['fullName', 'gender', 'preferredCity', 'preferredLanguage', 'avatarUrl', 'notificationPreferences'];
+  const update = {};
+  for (const k of allowed) {
+    if (req.body[k] !== undefined) update[k] = req.body[k];
+  }
+  const user = await User.findByIdAndUpdate(req.user._id, { $set: update }, { new: true }).lean();
+  return sendResponse(res, { message: 'Profile updated', data: { user } });
+});
+
+export const addAddressCtrl = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id);
+  if (req.body.isDefault) {
+    for (const addr of user.savedAddresses) addr.isDefault = false;
+  }
+  user.savedAddresses.push(req.body);
+  await user.save();
+  return sendResponse(res, { statusCode: 201, message: 'Address saved', data: { addresses: user.savedAddresses } });
+});
+
+export const deleteAddressCtrl = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id);
+  user.savedAddresses = user.savedAddresses.filter((a) => a._id.toString() !== req.params.addressId);
+  await user.save();
+  return sendResponse(res, { message: 'Address removed', data: { addresses: user.savedAddresses } });
+});
+
+export const listNotificationsCtrl = asyncHandler(async (req, res) => {
+  const [notifications, unreadCount] = await Promise.all([
+    Notification.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(50).lean(),
+    Notification.countDocuments({ user: req.user._id, isRead: false }),
+  ]);
+  return sendResponse(res, { data: { notifications, unreadCount } });
+});
+
+export const markNotificationsReadCtrl = asyncHandler(async (req, res) => {
+  if (req.params.id && req.params.id !== 'all') {
+    await Notification.findOneAndUpdate(
+      { _id: req.params.id, user: req.user._id },
+      { $set: { isRead: true, readAt: new Date() } }
+    );
+  } else {
+    await Notification.updateMany({ user: req.user._id, isRead: false }, { $set: { isRead: true, readAt: new Date() } });
+  }
+  return sendResponse(res, { message: 'Notifications updated' });
+});
+
+export const createSupportTicketCtrl = asyncHandler(async (req, res) => {
+  const ticket = await SupportTicket.create({
+    ticketNumber: generateReference('SUP'),
+    user: req.user._id,
+    portal: req.body.portal || 'CUSTOMER',
+    category: req.body.category || 'OTHER',
+    priority: req.body.priority || 'MEDIUM',
+    subject: req.body.subject,
+    description: req.body.description,
+    booking: req.body.bookingId || null,
+  });
+  return sendResponse(res, { statusCode: 201, message: 'Support ticket submitted', data: { ticket } });
+});
+
+export const listMySupportTicketsCtrl = asyncHandler(async (req, res) => {
+  const tickets = await SupportTicket.find({ user: req.user._id }).sort({ createdAt: -1 }).lean();
+  return sendResponse(res, { data: { tickets } });
+});
+
+export const replySupportTicketCtrl = asyncHandler(async (req, res) => {
+  const ticket = await SupportTicket.findOne({ _id: req.params.id, user: req.user._id });
+  if (!ticket) throw notFound('Support ticket not found');
+  ticket.replies.push({ author: req.user._id, message: req.body.message });
+  await ticket.save();
+  return sendResponse(res, { message: 'Reply added', data: { ticket } });
+});
+
+export const createPartnerLeadCtrl = asyncHandler(async (req, res) => {
+  const lead = await OwnerLead.create(req.body);
+  return sendResponse(res, {
+    statusCode: 201,
+    message: 'Thank you! Our Hostelzzz partner onboarding team will contact you shortly.',
+    data: { lead },
+  });
+});

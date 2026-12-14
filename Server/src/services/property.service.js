@@ -1,0 +1,288 @@
+import Property from '../models/Property.js';
+import Building from '../models/Building.js';
+import Floor from '../models/Floor.js';
+import Room from '../models/Room.js';
+import Bed from '../models/Bed.js';
+import PropertyPolicy from '../models/PropertyPolicy.js';
+import SavedProperty from '../models/SavedProperty.js';
+import Review from '../models/Review.js';
+import Banner from '../models/Banner.js';
+import Category from '../models/Category.js';
+import Amenity from '../models/Amenity.js';
+import Location from '../models/Location.js';
+import Offer from '../models/Offer.js';
+import User from '../models/User.js';
+import { findPublicProperties } from '../repositories/property.repository.js';
+import { buildPaginationMeta, parsePagination, rupeesToPaise } from '../utils/format.js';
+import { notFound } from '../utils/ApiError.js';
+import { BED_STATUS } from '../constants/index.js';
+
+export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null }) {
+  const now = new Date();
+  const baseFilter = { isPublished: true, status: 'ACTIVE' };
+  const cityFilter = city ? { ...baseFilter, city: new RegExp(`^${city}$`, 'i') } : baseFilter;
+
+  const [
+    categories,
+    amenities,
+    locations,
+    banners,
+    activeOffers,
+    popularProperties,
+    featuredProperties,
+    budgetProperties,
+    recommendedProperties,
+    savedIds,
+    userDoc,
+  ] = await Promise.all([
+    Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+    Amenity.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+    Location.find({ isSupported: true }).sort({ displayOrder: 1 }).lean(),
+    Banner.find({
+      isActive: true,
+      $and: [
+        { $or: [{ validFrom: null }, { validFrom: { $lte: now } }] },
+        { $or: [{ validUntil: null }, { validUntil: { $gte: now } }] },
+      ],
+    })
+      .sort({ displayOrder: 1 })
+      .lean(),
+    Offer.find({
+      isActive: true,
+      validFrom: { $lte: now },
+      validUntil: { $gte: now },
+    })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+    Property.find(cityFilter)
+      .select('-contactPhonePrivate -wifiDetails')
+      .sort({ isFeatured: -1, ratingAvg: -1, availableBedsCount: -1 })
+      .limit(10)
+      .lean(),
+    Property.find({ ...baseFilter, isFeatured: true })
+      .select('-contactPhonePrivate -wifiDetails')
+      .sort({ ratingAvg: -1 })
+      .limit(8)
+      .lean(),
+    Property.find(cityFilter)
+      .select('-contactPhonePrivate -wifiDetails')
+      .sort({ startingRentPaise: 1 })
+      .limit(8)
+      .lean(),
+    Property.find(cityFilter)
+      .select('-contactPhonePrivate -wifiDetails')
+      .sort({ availableBedsCount: -1, isVerified: -1 })
+      .limit(8)
+      .lean(),
+    userId ? SavedProperty.find({ user: userId }).select('property').lean() : Promise.resolve([]),
+    userId ? User.findById(userId).select('recentlyViewedProperties').lean() : Promise.resolve(null),
+  ]);
+
+  let recentlyViewed = [];
+  if (userDoc?.recentlyViewedProperties?.length) {
+    recentlyViewed = await Property.find({
+      _id: { $in: userDoc.recentlyViewedProperties },
+      isPublished: true,
+      status: 'ACTIVE',
+    })
+      .select('-contactPhonePrivate -wifiDetails')
+      .limit(6)
+      .lean();
+  }
+
+  return {
+    city,
+    categories,
+    amenities,
+    locations,
+    banners,
+    offers: activeOffers,
+    popularProperties,
+    featuredProperties,
+    budgetProperties,
+    recommendedProperties,
+    recentlyViewed,
+    savedPropertyIds: savedIds.map((s) => s.property.toString()),
+  };
+}
+
+export async function searchMarketplaceProperties(query, userId = null) {
+  const { page, limit, skip } = parsePagination(query);
+  const filter = { isPublished: true, status: 'ACTIVE' };
+
+  if (query.city) filter.city = new RegExp(`^${query.city.trim()}$`, 'i');
+  if (query.locality) filter.locality = new RegExp(query.locality.trim(), 'i');
+  if (query.propertyType) filter.propertyType = query.propertyType.toUpperCase();
+  if (query.genderEligibility) filter.genderEligibility = query.genderEligibility.toUpperCase();
+  if (query.sharingType) filter.sharingTypes = query.sharingType.toUpperCase();
+  if (query.hasAc === 'true') filter.hasAc = true;
+  if (query.hasFood === 'true') filter.hasFood = true;
+  if (query.hasWifi === 'true') filter.hasWifi = true;
+  if (query.hasLaundry === 'true') filter.hasLaundry = true;
+  if (query.hasCctv === 'true') filter.hasCctv = true;
+  if (query.hasParking === 'true') filter.hasParking = true;
+  if (query.hasAttachedBath === 'true') filter.hasAttachedBath = true;
+  if (query.verifiedOnly === 'true') filter.isVerified = true;
+  if (query.availableOnly === 'true') filter.availableBedsCount = { $gt: 0 };
+
+  if (query.minRent || query.maxRent) {
+    filter.startingRentPaise = {};
+    if (query.minRent) filter.startingRentPaise.$gte = rupeesToPaise(query.minRent);
+    if (query.maxRent) filter.startingRentPaise.$lte = rupeesToPaise(query.maxRent);
+  }
+
+  if (query.q) {
+    const regex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [
+      { name: regex },
+      { locality: regex },
+      { city: regex },
+      { landmark: regex },
+      { addressLine: regex },
+    ];
+  }
+
+  if (query.lat && query.lng) {
+    const maxKm = Number(query.maxDistanceKm || 15);
+    filter.location = {
+      $near: {
+        $geometry: {
+          type: 'Point',
+          coordinates: [Number(query.lng), Number(query.lat)],
+        },
+        $maxDistance: maxKm * 1000,
+      },
+    };
+  }
+
+  let sortObj = { isFeatured: -1, isVerified: -1, ratingAvg: -1 };
+  if (query.sort === 'rent_asc') sortObj = { startingRentPaise: 1 };
+  else if (query.sort === 'rent_desc') sortObj = { startingRentPaise: -1 };
+  else if (query.sort === 'rating') sortObj = { ratingAvg: -1, reviewsCount: -1 };
+  else if (query.sort === 'newest') sortObj = { createdAt: -1 };
+
+  const { items, total } = await findPublicProperties({ filter, sortObj, skip, limit });
+
+  let savedPropertyIds = [];
+  if (userId) {
+    const saved = await SavedProperty.find({ user: userId }).select('property').lean();
+    savedPropertyIds = saved.map((s) => s.property.toString());
+  }
+
+  return {
+    items: items.map((p) => ({
+      ...p,
+      isSaved: savedPropertyIds.includes(p._id.toString()),
+    })),
+    meta: buildPaginationMeta({ total, page, limit }),
+  };
+}
+
+export async function getPublicPropertyDetails(slugOrId, userId = null) {
+  const isObjectId = /^[a-f\d]{24}$/i.test(String(slugOrId));
+  const query = isObjectId ? { _id: slugOrId } : { slug: String(slugOrId).toLowerCase() };
+
+  const property = await Property.findOne({ ...query, isPublished: true, status: 'ACTIVE' })
+    .select('-contactPhonePrivate -wifiDetails')
+    .populate('brand', 'name slug tagline logoUrl')
+    .populate('amenities', 'code name icon category')
+    .lean();
+
+  if (!property) {
+    throw notFound('Property not found or currently unavailable', 'PROPERTY_NOT_FOUND');
+  }
+
+  const now = new Date();
+  // Release expired holds lazily for accurate display (writes also happen in background job & booking tx)
+  await Bed.updateMany(
+    { property: property._id, status: BED_STATUS.HELD, holdExpiresAt: { $lte: now } },
+    { $set: { status: BED_STATUS.AVAILABLE, holdExpiresAt: null, currentBooking: null } }
+  );
+
+  const [policy, buildings, floors, rooms, beds, reviews, offers, saved] = await Promise.all([
+    PropertyPolicy.findOne({ property: property._id }).lean(),
+    Building.find({ property: property._id, status: 'ACTIVE' }).lean(),
+    Floor.find({ property: property._id, status: 'ACTIVE' }).sort({ floorNumber: 1 }).lean(),
+    Room.find({ property: property._id, status: 'ACTIVE' }).sort({ roomNumber: 1 }).lean(),
+    Bed.find({ property: property._id }).sort({ bedNumber: 1 }).lean(),
+    property.reviewsEnabled
+      ? Review.find({ property: property._id, moderationStatus: 'PUBLISHED' })
+          .populate('user', 'fullName avatarUrl')
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .lean()
+      : Promise.resolve([]),
+    Offer.find({
+      isActive: true,
+      validFrom: { $lte: now },
+      validUntil: { $gte: now },
+      $or: [{ property: property._id }, { scope: 'PLATFORM' }],
+    }).lean(),
+    userId ? SavedProperty.findOne({ user: userId, property: property._id }).lean() : Promise.resolve(null),
+  ]);
+
+  if (userId) {
+    await User.findByIdAndUpdate(userId, {
+      $pull: { recentlyViewedProperties: property._id },
+    });
+    await User.findByIdAndUpdate(userId, {
+      $push: { recentlyViewedProperties: { $each: [property._id], $position: 0, $slice: 10 } },
+    });
+  }
+
+  return {
+    property: {
+      ...property,
+      isSaved: Boolean(saved),
+    },
+    policy,
+    inventory: {
+      buildings,
+      floors,
+      rooms,
+      beds: beds.map((b) => ({
+        _id: b._id,
+        building: b.building,
+        floor: b.floor,
+        room: b.room,
+        bedNumber: b.bedNumber,
+        bedLabel: b.bedLabel,
+        monthlyRentPaise: b.monthlyRentPaise,
+        depositPaise: b.depositPaise,
+        status: b.status,
+        availableFrom: b.availableFrom,
+        holdExpiresAt: b.holdExpiresAt,
+        position: b.position,
+      })),
+    },
+    reviews,
+    offers,
+  };
+}
+
+export async function toggleSavedProperty(userId, propertyId) {
+  const property = await Property.findById(propertyId).select('_id');
+  if (!property) throw notFound('Property not found');
+
+  const existing = await SavedProperty.findOne({ user: userId, property: propertyId });
+  if (existing) {
+    await SavedProperty.deleteOne({ _id: existing._id });
+    return { saved: false };
+  }
+  await SavedProperty.create({ user: userId, property: propertyId });
+  return { saved: true };
+}
+
+export async function listSavedProperties(userId) {
+  const saved = await SavedProperty.find({ user: userId })
+    .populate({
+      path: 'property',
+      select: '-contactPhonePrivate -wifiDetails',
+      match: { status: 'ACTIVE' },
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return saved.filter((s) => s.property).map((s) => ({ ...s.property, isSaved: true }));
+}

@@ -1,0 +1,366 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import mongoose from 'mongoose';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+
+process.env.NODE_ENV = 'test';
+process.env.USE_IN_MEMORY_DB = 'false';
+process.env.OTP_PROVIDER = 'console';
+process.env.JWT_ACCESS_SECRET = 'test_hostelzzz_access_secret_key_for_vitest_suite_2026';
+process.env.JWT_REFRESH_SECRET = 'test_hostelzzz_refresh_secret_key_for_vitest_suite_2026';
+
+import app from '../../src/app.js';
+import { runDevelopmentSeed } from '../../src/seeds/seedData.js';
+import Property from '../../src/models/Property.js';
+import Bed from '../../src/models/Bed.js';
+import BookingHold from '../../src/models/BookingHold.js';
+import FoodMenu from '../../src/models/FoodMenu.js';
+import SubscriptionPlan from '../../src/models/SubscriptionPlan.js';
+import Subscription from '../../src/models/Subscription.js';
+import Organization from '../../src/models/Organization.js';
+import OtpVerification from '../../src/models/OtpVerification.js';
+import Payment from '../../src/models/Payment.js';
+import Commission from '../../src/models/Commission.js';
+import { finalizeCapturedPayment } from '../../src/services/payment.service.js';
+import { releaseExpiredBookingHolds } from '../../src/services/booking.service.js';
+import { hashToken } from '../../src/utils/security.js';
+
+let replSet;
+
+async function loginAs(identifier, password, portal) {
+  const res = await request(app)
+    .post('/api/v1/auth/login')
+    .send({ identifier, password, portal });
+  expect(res.status).toBe(200);
+  return {
+    token: res.body.data.accessToken,
+    user: res.body.data.user,
+    memberships: res.body.data.memberships,
+    cookies: res.headers['set-cookie'],
+  };
+}
+
+describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
+  beforeAll(async () => {
+    replSet = await MongoMemoryReplSet.create({
+      replSet: { count: 1, name: 'rs0', storageEngine: 'wiredTiger' },
+    });
+    const uri = replSet.getUri('hostelzzz_test');
+    await mongoose.connect(uri);
+    await runDevelopmentSeed({ reset: true });
+  });
+
+  afterAll(async () => {
+    await mongoose.disconnect();
+    if (replSet) await replSet.stop();
+  });
+
+  it('handles unauthenticated session check gracefully without 401 and restores valid sessions', async () => {
+    const anonRes = await request(app).get('/api/v1/auth/session');
+    expect(anonRes.status).toBe(200);
+    expect(anonRes.body.data.authenticated).toBe(false);
+
+    const cust = await loginAs('customer@hostelzzz.in', 'Customer@2026');
+    const authRes = await request(app).get('/api/v1/auth/session').set('Cookie', cust.cookies);
+    expect(authRes.status).toBe(200);
+    expect(authRes.body.data.authenticated).toBe(true);
+    expect(authRes.body.data.user.email).toBe('customer@hostelzzz.in');
+  });
+
+  it('handles registration, login, refresh token rotation, and reuse revocation', async () => {
+    const regRes = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Kiran Rao',
+      email: 'kiran.rao@example.com',
+      phone: '+91 98111 22334',
+      password: 'Password@123',
+    });
+    expect(regRes.status).toBe(201);
+    expect(regRes.body.data.accessToken).toBeTruthy();
+    const cookies = regRes.headers['set-cookie'];
+    expect(cookies).toBeTruthy();
+
+    const refreshRes = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookies);
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.data.accessToken).toBeTruthy();
+
+    // Reusing old cookie triggers refresh family revocation
+    const replayRes = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookies);
+    expect(replayRes.status).toBe(401);
+  });
+
+  it('enforces OTP expiration and verification checks', async () => {
+    await OtpVerification.create({
+      identifier: 'otp.test@example.com',
+      channel: 'EMAIL',
+      purpose: 'VERIFY_EMAIL',
+      otpHash: hashToken('otp.test@example.com:123456'),
+      expiresAt: new Date(Date.now() - 60000),
+    });
+
+    const expiredRes = await request(app).post('/api/v1/auth/otp/verify').send({
+      identifier: 'otp.test@example.com',
+      purpose: 'VERIFY_EMAIL',
+      code: '123456',
+    });
+    expect(expiredRes.status).toBe(400);
+    expect(expiredRes.body.code).toBe('OTP_EXPIRED');
+  });
+
+  it('enforces role permissions and multi-tenant isolation across organizations', async () => {
+    const secondOwnerReg = await request(app).post('/api/v1/auth/owner/register').send({
+      fullName: 'Second Owner',
+      email: 'owner2@example.com',
+      phone: '+91 98222 33445',
+      password: 'Owner2@Password',
+      organizationName: 'Second Hospitality',
+      city: 'Hyderabad',
+    });
+    expect(secondOwnerReg.status).toBe(201);
+    const secondOwnerToken = secondOwnerReg.body.data.accessToken;
+
+    const firstOrg = await Organization.findOne({ slug: 'deccan-hospitality-group' });
+    // Second owner tries to read First Org dashboard using X-Organization-Id header -> must be 403!
+    const crossTenantRes = await request(app)
+      .get('/api/v1/owner/dashboard')
+      .set('Authorization', `Bearer ${secondOwnerToken}`)
+      .set('X-Organization-Id', firstOrg._id.toString());
+
+    expect(crossTenantRes.status).toBe(403);
+    expect(crossTenantRes.body.code).toBe('TENANT_ACCESS_DENIED');
+
+    // Customer trying to access Super Admin overview -> must be 403!
+    const cust = await loginAs('ravi.kumar@gmail.com', 'Resident@2026');
+    const adminAttempt = await request(app)
+      .get('/api/v1/admin/overview')
+      .set('Authorization', `Bearer ${cust.token}`);
+    expect(adminAttempt.status).toBe(403);
+  });
+
+  it('prevents double booking under concurrent requests and handles hold expiration', async () => {
+    const cust1 = await loginAs('ravi.kumar@gmail.com', 'Resident@2026');
+    const cust2 = await loginAs('priya.sharma@gmail.com', 'Resident@2026');
+    const lakeview = await Property.findOne({ slug: 'lakeview-hostel-kondapur' });
+    const availableBed = await Bed.findOne({ property: lakeview._id, status: 'AVAILABLE' });
+    expect(availableBed).toBeTruthy();
+
+    const makeBody = (name, phone, idem) => ({
+      propertyId: lakeview._id.toString(),
+      bedId: availableBed._id.toString(),
+      moveInDate: new Date(Date.now() + 7 * 86400000).toISOString(),
+      intendedStayMonths: 2,
+      termsAccepted: true,
+      idempotencyKey: idem,
+      residentDetails: { fullName: name, phone },
+    });
+
+    // Fire two concurrent booking requests for the EXACT same bed
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', `Bearer ${cust1.token}`)
+        .send(makeBody('Ravi Kumar', '+91 98765 43210', 'CONCURRENT-1')),
+      request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', `Bearer ${cust2.token}`)
+        .send(makeBody('Priya Sharma', '+91 98765 98765', 'CONCURRENT-2')),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
+    const winningBookingId = res1.status === 201 ? res1.body.data.booking._id : res2.body.data.booking._id;
+
+    // Test hold expiration release
+    await BookingHold.updateOne({ booking: winningBookingId }, { $set: { expiresAt: new Date(Date.now() - 5000) } });
+    const releaseResult = await releaseExpiredBookingHolds();
+    expect(releaseResult.releasedCount).toBeGreaterThanOrEqual(1);
+
+    const bedAfterExpiry = await Bed.findById(availableBed._id);
+    expect(bedAfterExpiry.status).toBe('AVAILABLE');
+  });
+
+  it('completes booking -> owner approval -> idempotent payment -> check-in -> commission -> checkout release', async () => {
+    const cust = await loginAs('ravi.kumar@gmail.com', 'Resident@2026');
+    const owner = await loginAs('owner@deccanstays.in', 'Owner@2026');
+    const stayBuddy = await Property.findOne({ slug: 'staybuddy-pg-hitech-city' });
+    const availableBed = await Bed.findOne({ property: stayBuddy._id, status: 'AVAILABLE' });
+    expect(availableBed).toBeTruthy();
+
+    // 1. Customer books bed
+    const bookRes = await request(app)
+      .post('/api/v1/bookings')
+      .set('Authorization', `Bearer ${cust.token}`)
+      .send({
+        propertyId: stayBuddy._id.toString(),
+        bedId: availableBed._id.toString(),
+        moveInDate: new Date(Date.now() + 3 * 86400000).toISOString(),
+        intendedStayMonths: 2,
+        termsAccepted: true,
+        idempotencyKey: 'FLOW-TEST-001',
+        residentDetails: { fullName: 'Ravi Kumar', phone: '+91 98765 43210' },
+      });
+    expect(bookRes.status).toBe(201);
+    const bookingId = bookRes.body.data.booking._id;
+
+    // 2. Owner approves booking
+    const approveRes = await request(app)
+      .post(`/api/v1/owner/bookings/${bookingId}/decide`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ decision: 'ACCEPT' });
+    expect(approveRes.status).toBe(200);
+    expect(approveRes.body.data.booking.status).toBe('APPROVED');
+
+    // 3. Simulate online order + duplicate callback idempotency
+    const pendingPayment = await Payment.create({
+      paymentReference: 'PAY-SIM-101',
+      organization: stayBuddy.organization,
+      property: stayBuddy._id,
+      user: cust.user._id,
+      booking: bookingId,
+      purpose: 'BOOKING_ADVANCE',
+      channel: 'ONLINE',
+      method: 'RAZORPAY',
+      amountPaise: approveRes.body.data.booking.pricing.payableNowPaise,
+      status: 'PENDING',
+      razorpayOrderId: 'order_sim_101',
+    });
+
+    const cap1 = await finalizeCapturedPayment({
+      razorpayOrderId: pendingPayment.razorpayOrderId,
+      razorpayPaymentId: 'pay_sim_101',
+    });
+    const cap2 = await finalizeCapturedPayment({
+      razorpayOrderId: pendingPayment.razorpayOrderId,
+      razorpayPaymentId: 'pay_sim_101',
+    });
+    expect(cap1.payment.status).toBe('PAID');
+    expect(cap2.payment._id.toString()).toBe(cap1.payment._id.toString());
+
+    // 4. Owner checks in resident -> creates Stay + first-month marketplace commission
+    const checkInRes = await request(app)
+      .post(`/api/v1/owner/bookings/${bookingId}/check-in`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({});
+    expect(checkInRes.status).toBe(201);
+    const stayId = checkInRes.body.data.stay._id;
+
+    const commission = await Commission.findOne({ booking: bookingId });
+    expect(commission).toBeTruthy();
+    expect(commission.isRecurringRentExempt).toBe(true);
+    expect(commission.baseAmountPaise).toBe(availableBed.monthlyRentPaise);
+
+    // 5. Resident submits checkout notice & owner settles/releases bed
+    const noticeRes = await request(app)
+      .post('/api/v1/stays/checkout-notice')
+      .set('Authorization', `Bearer ${cust.token}`)
+      .send({
+        stayId,
+        requestedCheckoutDate: new Date(Date.now() + 35 * 86400000).toISOString(),
+        reason: 'Relocating to Bengaluru office',
+      });
+    expect(noticeRes.status).toBe(201);
+    const noticeId = noticeRes.body.data.notice._id;
+
+    const completeRes = await request(app)
+      .post(`/api/v1/residents/checkouts/${noticeId}/complete`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ deductionsPaise: 50000, deductionNotes: 'Room deep clean' });
+    expect(completeRes.status).toBe(200);
+    expect(completeRes.body.data.notice.status).toBe('COMPLETED');
+
+    const releasedBed = await Bed.findById(availableBed._id);
+    expect(releasedBed.status).toBe('AVAILABLE');
+  });
+
+  it('enforces meal RSVP cutoff, complaint lifecycle, rent generation & subscription entitlements', async () => {
+    const cust = await loginAs('ravi.kumar@gmail.com', 'Resident@2026');
+    const owner = await loginAs('owner@deccanstays.in', 'Owner@2026');
+
+    // Meal RSVP cutoff enforcement
+    const lakeview = await Property.findOne({ slug: 'lakeview-hostel-kondapur' });
+    const pastMenu = await FoodMenu.create({
+      organization: lakeview.organization,
+      property: lakeview._id,
+      date: '2026-12-01',
+      mealType: 'DINNER',
+      items: ['Roti', 'Paneer'],
+      rsvpCutoffAt: new Date(Date.now() - 3600000),
+      createdBy: owner.user._id,
+    });
+    const lateRsvpRes = await request(app)
+      .post('/api/v1/meal-rsvp')
+      .set('Authorization', `Bearer ${cust.token}`)
+      .send({ foodMenuId: pastMenu._id.toString(), response: 'NO' });
+    expect(lateRsvpRes.status).toBe(400);
+    expect(lateRsvpRes.body.code).toBe('RSVP_CUTOFF_PASSED');
+
+    // Complaint lifecycle
+    const cmpRes = await request(app)
+      .post('/api/v1/complaints')
+      .set('Authorization', `Bearer ${cust.token}`)
+      .send({
+        category: 'Plumbing',
+        priority: 'HIGH',
+        title: 'Shower mixer leaking',
+        description: 'Constant drip in attached bathroom of R-102.',
+      });
+    expect(cmpRes.status).toBe(201);
+    const cmpId = cmpRes.body.data.complaint._id;
+
+    const resolveRes = await request(app)
+      .patch(`/api/v1/owner/complaints/${cmpId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ status: 'RESOLVED', resolutionNotes: 'Replaced washer cartridge' });
+    expect(resolveRes.status).toBe(200);
+    expect(resolveRes.body.data.complaint.status).toBe('RESOLVED');
+
+    // Rent generation & offline collection
+    const genRentRes = await request(app)
+      .post('/api/v1/owner/rent/generate')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ billingMonth: '2027-01' });
+    expect(genRentRes.status).toBe(201);
+    expect(genRentRes.body.data.createdCount).toBeGreaterThanOrEqual(1);
+
+    // Subscription entitlement enforcement: Starter plan disables customOffers
+    const starter = await SubscriptionPlan.findOne({ code: 'STARTER' });
+    const org = await Organization.findOne({ slug: 'deccan-hospitality-group' });
+    await Subscription.updateMany({ organization: org._id }, { $set: { plan: starter._id } });
+
+    const blockedOfferRes = await request(app)
+      .post('/api/v1/owner/offers')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        title: 'Festive Promo',
+        discountType: 'FLAT_PAISE',
+        discountValue: 50000,
+        validFrom: new Date().toISOString(),
+        validUntil: new Date(Date.now() + 86400000).toISOString(),
+      });
+    expect(blockedOfferRes.status).toBe(403);
+    expect(blockedOfferRes.body.code).toBe('SUBSCRIPTION_ENTITLEMENT_REQUIRED');
+  });
+
+  it('supports Super Admin property verification approval and platform overview', async () => {
+    const admin = await loginAs('superadmin@hostelzzz.in', 'Hostelzzz@Admin2026', 'ADMIN');
+    const overviewRes = await request(app)
+      .get('/api/v1/admin/overview')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(overviewRes.status).toBe(200);
+    expect(overviewRes.body.data.metrics.verifiedProperties).toBeGreaterThanOrEqual(4);
+
+    const verifsRes = await request(app)
+      .get('/api/v1/admin/resources/verifications')
+      .set('Authorization', `Bearer ${admin.token}`);
+    const pending = verifsRes.body.data.items.find((v) => v.status === 'PENDING');
+    expect(pending).toBeTruthy();
+
+    const approveVerif = await request(app)
+      .post(`/api/v1/admin/verifications/${pending._id}/decide`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ decision: 'APPROVE' });
+    expect(approveVerif.status).toBe(200);
+    expect(approveVerif.body.data.property.isVerified).toBe(true);
+    expect(approveVerif.body.data.property.isPublished).toBe(true);
+  });
+});

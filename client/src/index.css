@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary-dark: #063B49;
+  --color-primary: #007F80;
+  --color-secondary: #00CFC1;
+  --color-success: #19B84B;
+  --color-lime: #A3E635;
+  --color-mint: #EAF9F6;
+  --color-background: #F7FAFC;
+  --color-surface: #FFFFFF;
+  --color-text: #101820;
+  --color-muted: #64748B;
+  --color-border: #E2E8F0;
+  --color-warning: #F59E0B;
+  --color-danger: #DC2626;
+
+  --gradient-primary: linear-gradient(110deg, #19B84B, #007F80, #00CFC1);
+  --gradient-header: linear-gradient(135deg, #052D3D, #007F80);
+
+  --radius-card: 20px;
+  --radius-input: 14px;
+  --radius-button: 14px;
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--color-background);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-background);
+    color: var(--color-text);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: var(--color-primary);
+  }
+}
+
+.hz-header-gradient {
+  background: var(--gradient-header);
+}
+
+.hz-primary-gradient {
+  background: var(--gradient-primary);
+}
+
+.hz-splash-gradient {
+  background: radial-gradient(circle at 50% 18%, #0a586d 0%, #053344 45%, #04222e 100%);
+}
+
+.hz-card {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: 0 6px 24px -6px rgba(6, 59, 73, 0.08), 0 2px 6px -1px rgba(6, 59, 73, 0.04);
+  border: 1px solid rgba(226, 232, 240, 0.7);
+}
+
+.hz-shadow-soft {
+  box-shadow: 0 8px 26px -6px rgba(5, 45, 61, 0.12);
+}
+
+.hz-shadow-explore {
+  box-shadow: 0 10px 24px -4px rgba(0, 127, 128, 0.45), 0 0 0 5px #ffffff;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

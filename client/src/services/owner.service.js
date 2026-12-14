@@ -1,0 +1,51 @@
+import api from './api';
+
+export const ownerService = {
+  getDashboard: async (params) => (await api.get('/owner/dashboard', { params })).data.data,
+  listBrands: async () => (await api.get('/brands')).data.data,
+  createBrand: async (payload) => (await api.post('/brands', payload)).data.data,
+  listProperties: async () => (await api.get('/owner/properties')).data.data,
+  createProperty: async (payload) => (await api.post('/owner/properties', payload)).data.data,
+  updateProperty: async (id, payload) => (await api.patch(`/owner/properties/${id}`, payload)).data.data,
+  submitVerification: async (id, payload) => (await api.post(`/owner/properties/${id}/verify`, payload)).data.data,
+  getInventory: async (propertyId) => (await api.get(`/owner/properties/${propertyId}/inventory`)).data.data,
+  createBuilding: async (propertyId, payload) => (await api.post(`/buildings/${propertyId}`, payload)).data.data,
+  createFloor: async (propertyId, payload) => (await api.post(`/floors/${propertyId}`, payload)).data.data,
+  createRoom: async (propertyId, payload) => (await api.post(`/rooms/${propertyId}`, payload)).data.data,
+  updateBed: async (bedId, payload) => (await api.patch(`/beds/${bedId}`, payload)).data.data,
+  listBookings: async (params) => (await api.get('/owner/bookings', { params })).data.data,
+  decideBooking: async (bookingId, payload) => (await api.post(`/owner/bookings/${bookingId}/decide`, payload)).data.data,
+  checkInBooking: async (bookingId, payload = {}) =>
+    (await api.post(`/owner/bookings/${bookingId}/check-in`, payload)).data.data,
+  listResidents: async (params) => (await api.get('/residents', { params })).data.data,
+  createWalkIn: async (payload) => (await api.post('/residents/walk-in', payload)).data.data,
+  transferResident: async (stayId, payload) => (await api.post(`/residents/stays/${stayId}/transfer`, payload)).data.data,
+  decideExtension: async (extId, decision) =>
+    (await api.post(`/residents/extensions/${extId}/decide`, { decision })).data.data,
+  completeCheckout: async (noticeId, payload) =>
+    (await api.post(`/residents/checkouts/${noticeId}/complete`, payload)).data.data,
+  listRentAndCollections: async (params) => (await api.get('/owner/rent', { params })).data.data,
+  generateRentInvoices: async (payload) => (await api.post('/owner/rent/generate', payload)).data.data,
+  getFoodDashboard: async (date) => (await api.get('/owner/food', { params: date ? { date } : {} })).data.data,
+  upsertFoodMenu: async (payload) => (await api.post('/owner/food/menu', payload)).data.data,
+  recordMealProduction: async (menuId, payload) =>
+    (await api.post(`/owner/food/production/${menuId}`, payload)).data.data,
+  listComplaints: async () => (await api.get('/owner/complaints')).data.data,
+  updateComplaint: async (id, payload) => (await api.patch(`/owner/complaints/${id}`, payload)).data.data,
+  updateServiceRequest: async (id, payload) =>
+    (await api.patch(`/owner/service-requests/${id}`, payload)).data.data,
+  listStaff: async () => (await api.get('/staff')).data.data,
+  createStaff: async (payload) => (await api.post('/staff', payload)).data.data,
+  markAttendance: async (payload) => (await api.post('/staff/attendance', payload)).data.data,
+  recordSalary: async (payload) => (await api.post('/staff/salaries', payload)).data.data,
+  listExpenses: async () => (await api.get('/expenses')).data.data,
+  createExpense: async (payload) => (await api.post('/expenses', payload)).data.data,
+  listOffers: async () => (await api.get('/owner/offers')).data.data,
+  createOffer: async (payload) => (await api.post('/owner/offers', payload)).data.data,
+  listAnnouncements: async () => (await api.get('/owner/announcements')).data.data,
+  createAnnouncement: async (payload) => (await api.post('/owner/announcements', payload)).data.data,
+  getSubscriptionAndCommissions: async () => (await api.get('/subscriptions')).data.data,
+  changeSubscriptionPlan: async (payload) => (await api.post('/subscriptions/change', payload)).data.data,
+  getExportUrl: (reportType, format = 'csv') =>
+    `${import.meta.env.VITE_API_BASE_URL}/reports/owner/${reportType}?format=${format}`,
+};

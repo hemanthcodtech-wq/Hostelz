@@ -1,0 +1,42 @@
+import api from './api';
+
+let sessionBootstrapPromise = null;
+
+export const authService = {
+  getCapabilities: async () => (await api.get('/auth/capabilities')).data.data,
+  registerCustomer: async (payload) => (await api.post('/auth/register', payload)).data.data,
+  registerOwner: async (payload) => (await api.post('/auth/owner/register', payload)).data.data,
+  login: async (payload) => (await api.post('/auth/login', payload)).data.data,
+  refresh: async () => (await api.post('/auth/refresh')).data.data,
+  getSessionOnce: () => {
+    if (!sessionBootstrapPromise) {
+      sessionBootstrapPromise = api
+        .get('/auth/session')
+        .then((res) => res.data.data)
+        .finally(() => {
+          setTimeout(() => {
+            sessionBootstrapPromise = null;
+          }, 500);
+        });
+    }
+    return sessionBootstrapPromise;
+  },
+  logout: async (allDevices = false) =>
+    (await api.post(allDevices ? '/auth/logout-all' : '/auth/logout')).data,
+  me: async () => (await api.get('/auth/me')).data.data,
+  requestOtp: async (payload) => (await api.post('/auth/otp/request', payload)).data.data,
+  verifyOtp: async (payload) => (await api.post('/auth/otp/verify', payload)).data.data,
+  forgotPassword: async (identifier) => (await api.post('/auth/forgot-password', { identifier })).data,
+  resetPassword: async (payload) => (await api.post('/auth/reset-password', payload)).data,
+  setupMfa: async () => (await api.post('/auth/mfa/setup')).data.data,
+  confirmMfa: async (code) => (await api.post('/auth/mfa/confirm', { code })).data.data,
+  updateProfile: async (payload) => (await api.patch('/users/profile', payload)).data.data,
+  addAddress: async (payload) => (await api.post('/users/addresses', payload)).data.data,
+  deleteAddress: async (addressId) => (await api.delete(`/users/addresses/${addressId}`)).data.data,
+  listNotifications: async () => (await api.get('/notifications')).data.data,
+  markNotificationRead: async (id = 'all') => (await api.patch(`/notifications/${id}/read`)).data,
+  listSupportTickets: async () => (await api.get('/support/tickets')).data.data,
+  createSupportTicket: async (payload) => (await api.post('/support/tickets', payload)).data.data,
+  replySupportTicket: async (id, message) => (await api.post(`/support/tickets/${id}/reply`, { message })).data.data,
+  submitPartnerLead: async (payload) => (await api.post('/leads/partner', payload)).data,
+};

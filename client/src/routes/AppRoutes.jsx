@@ -1,0 +1,383 @@
+import { Suspense, lazy } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import CustomerLayout from '../layouts/CustomerLayout';
+import AuthLayout from '../layouts/AuthLayout';
+import OwnerLayout from '../layouts/OwnerLayout';
+import SuperAdminLayout from '../layouts/SuperAdminLayout';
+import ProtectedRoute from './ProtectedRoute';
+import RoleRoute from './RoleRoute';
+import { PageSkeleton } from '../components/common/StateFeedback';
+import SplashOnboarding from '../components/common/SplashOnboarding';
+import { useAppStore } from '../store/useAppStore';
+
+// Lazy-loaded pages across portals
+const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('../pages/auth/RegisterPage'));
+const OwnerRegisterPage = lazy(() => import('../pages/auth/OwnerRegisterPage'));
+const VerifyOtpPage = lazy(() => import('../pages/auth/VerifyOtpPage'));
+const ForgotPasswordPage = lazy(() =>
+  import('../pages/auth/ForgotResetPages').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('../pages/auth/ForgotResetPages').then((m) => ({ default: m.ResetPasswordPage }))
+);
+
+const HomePage = lazy(() => import('../pages/public/HomePage'));
+const ExplorePage = lazy(() => import('../pages/public/ExplorePage'));
+const PropertyDetailsPage = lazy(() => import('../pages/public/PropertyDetailsPage'));
+const StaticInfoPage = lazy(() =>
+  import('../pages/public/InfoPages').then((m) => ({ default: m.StaticInfoPage }))
+);
+const PartnerWithUsPage = lazy(() =>
+  import('../pages/public/InfoPages').then((m) => ({ default: m.PartnerWithUsPage }))
+);
+
+const BedBookingPage = lazy(() => import('../pages/customer/BedBookingPage'));
+const MyBookingsPage = lazy(() => import('../pages/customer/MyBookingsPage'));
+const BookingDetailPage = lazy(() => import('../pages/customer/BookingDetailPage'));
+const ProfilePage = lazy(() =>
+  import('../pages/customer/ProfilePages').then((m) => ({ default: m.ProfilePage }))
+);
+const SavedStaysPage = lazy(() =>
+  import('../pages/customer/ProfilePages').then((m) => ({ default: m.SavedStaysPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('../pages/customer/ProfilePages').then((m) => ({ default: m.NotificationsPage }))
+);
+const SupportPage = lazy(() =>
+  import('../pages/customer/ProfilePages').then((m) => ({ default: m.SupportPage }))
+);
+
+const MyStayPage = lazy(() => import('../pages/resident/MyStayPage'));
+const ResidentPaymentsPage = lazy(() => import('../pages/resident/ResidentPaymentsPage'));
+const FoodRsvpPage = lazy(() => import('../pages/resident/FoodRsvpPage'));
+const ComplaintsPage = lazy(() =>
+  import('../pages/resident/ComplaintsAndServicesPage').then((m) => ({ default: m.ComplaintsPage }))
+);
+const ServiceRequestPage = lazy(() =>
+  import('../pages/resident/ComplaintsAndServicesPage').then((m) => ({ default: m.ServiceRequestPage }))
+);
+const CommunityPage = lazy(() => import('../pages/resident/CommunityPage'));
+const ExtendStayPage = lazy(() =>
+  import('../pages/resident/ExtendAndCheckoutPages').then((m) => ({ default: m.ExtendStayPage }))
+);
+const CheckoutNoticePage = lazy(() =>
+  import('../pages/resident/ExtendAndCheckoutPages').then((m) => ({ default: m.CheckoutNoticePage }))
+);
+const AnnouncementsAndHistoryPage = lazy(() =>
+  import('../pages/resident/ExtendAndCheckoutPages').then((m) => ({ default: m.AnnouncementsAndHistoryPage }))
+);
+
+const OwnerDashboardPage = lazy(() => import('../pages/owner/OwnerDashboardPage'));
+const OwnerBrandsPage = lazy(() =>
+  import('../pages/owner/OwnerPropertiesPage').then((m) => ({ default: m.OwnerBrandsPage }))
+);
+const OwnerPropertiesPage = lazy(() =>
+  import('../pages/owner/OwnerPropertiesPage').then((m) => ({ default: m.OwnerPropertiesPage }))
+);
+const OwnerInventoryPage = lazy(() => import('../pages/owner/OwnerInventoryPage'));
+const OwnerBookingsPage = lazy(() =>
+  import('../pages/owner/OwnerBookingsAndResidentsPage').then((m) => ({ default: m.OwnerBookingsPage }))
+);
+const OwnerResidentsPage = lazy(() =>
+  import('../pages/owner/OwnerBookingsAndResidentsPage').then((m) => ({ default: m.OwnerResidentsPage }))
+);
+const OwnerRentPage = lazy(() =>
+  import('../pages/owner/OwnerRentAndExpensesPage').then((m) => ({ default: m.OwnerRentPage }))
+);
+const OwnerExpensesPage = lazy(() =>
+  import('../pages/owner/OwnerRentAndExpensesPage').then((m) => ({ default: m.OwnerExpensesPage }))
+);
+const OwnerFoodPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsPages').then((m) => ({ default: m.OwnerFoodPage }))
+);
+const OwnerComplaintsPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsPages').then((m) => ({ default: m.OwnerComplaintsPage }))
+);
+const OwnerStaffPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsPages').then((m) => ({ default: m.OwnerStaffPage }))
+);
+const OwnerSubscriptionPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsPages').then((m) => ({ default: m.OwnerSubscriptionPage }))
+);
+const OwnerReportsAndExtrasPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsPages').then((m) => ({ default: m.OwnerReportsAndExtrasPage }))
+);
+
+const AdminDashboardPage = lazy(() => import('../pages/superadmin/AdminDashboardPage'));
+const AdminVerificationsPage = lazy(() =>
+  import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminVerificationsPage }))
+);
+const AdminTeamPage = lazy(() =>
+  import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminTeamPage }))
+);
+const AdminSettingsPage = lazy(() =>
+  import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminSettingsPage }))
+);
+const AdminResourceExplorerPage = lazy(() =>
+  import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminResourceExplorerPage }))
+);
+
+const ForbiddenPage = lazy(() =>
+  import('../pages/errors/ErrorPages').then((m) => ({ default: m.ForbiddenPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('../pages/errors/ErrorPages').then((m) => ({ default: m.NotFoundPage }))
+);
+
+const OWNER_ROLES = [
+  'OWNER',
+  'PROPERTY_MANAGER',
+  'WARDEN',
+  'ACCOUNTANT',
+  'KITCHEN_STAFF',
+  'HOUSEKEEPING_STAFF',
+  'MAINTENANCE_STAFF',
+];
+
+const ADMIN_ROLES = [
+  'SUPER_ADMIN',
+  'PLATFORM_MANAGER',
+  'PLATFORM_SALES',
+  'PLATFORM_ONBOARDING',
+  'PLATFORM_OPERATIONS',
+  'PLATFORM_SUPPORT',
+  'PLATFORM_FINANCE',
+];
+
+function SplashRouteView() {
+  const navigate = useNavigate();
+  const completeOnboarding = useAppStore((s) => s.completeOnboarding);
+  return (
+    <SplashOnboarding
+      onComplete={() => {
+        completeOnboarding();
+        navigate('/', { replace: true });
+      }}
+    />
+  );
+}
+
+export default function AppRoutes() {
+  return (
+    <Suspense fallback={<div className="max-w-5xl mx-auto p-6"><PageSkeleton rows={4} /></div>}>
+      <Routes>
+        <Route path="/splash" element={<SplashRouteView />} />
+
+        {/* Auth Routes */}
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage portal="CUSTOMER" />} />
+          <Route path="/owner/login" element={<LoginPage portal="OWNER" />} />
+          <Route path="/admin/login" element={<LoginPage portal="ADMIN" />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/owner/register" element={<OwnerRegisterPage />} />
+          <Route path="/verify-otp" element={<VerifyOtpPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+
+        {/* Customer & Resident & Public Portal */}
+        <Route element={<CustomerLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/search" element={<ExplorePage />} />
+          <Route path="/properties/:slug" element={<PropertyDetailsPage />} />
+          <Route path="/partner-with-us" element={<PartnerWithUsPage />} />
+          <Route path="/owner/plans" element={<PartnerWithUsPage />} />
+          <Route
+            path="/about"
+            element={
+              <StaticInfoPage
+                title="About Hostelzzz"
+                subtitle="Book • Stay • Manage — Building India's trusted digital infrastructure for shared living."
+                sections={[
+                  { heading: 'Our Mission', body: 'Hostelzzz unites marketplace bed discovery, transparent digital payments, resident stay management, and property owner SaaS in one connected platform.' },
+                  { heading: 'Verified Properties', body: 'Every verified Hostel, PG, and Co-Living space undergoes document review and maintains transparent bed inventory.' },
+                ]}
+              />
+            }
+          />
+          <Route
+            path="/contact"
+            element={
+              <StaticInfoPage
+                title="Contact Hostelzzz"
+                subtitle="24/7 Resident & Owner Support in Hyderabad, Bengaluru, Pune & Chennai."
+                sections={[
+                  { heading: 'Support Desk', body: 'Email: support@hostelzzz.in • Helpline: +91 40 4800 9900 (Mon–Sun, 8 AM – 10 PM IST).' },
+                ]}
+              />
+            }
+          />
+          <Route
+            path="/help"
+            element={
+              <StaticInfoPage
+                title="Help & FAQ"
+                subtitle="Answers on bed holds, security deposits, meal RSVPs & checkout notices."
+                sections={[
+                  { heading: 'How does bed locking work?', body: 'When you select a bed and submit a booking request, the bed is held atomically in MongoDB transactions so no other user can double-book it.' },
+                  { heading: 'When does My Stay activate?', body: 'My Stay unlocks automatically once the property owner checks you into your bed.' },
+                ]}
+              />
+            }
+          />
+          <Route
+            path="/faq"
+            element={<Navigate to="/help" replace />}
+          />
+          <Route
+            path="/terms"
+            element={
+              <StaticInfoPage
+                title="Terms & Conditions"
+                subtitle="Platform terms governing bookings, residencies, and SaaS subscriptions."
+                sections={[
+                  { heading: 'Bookings & Verification', body: 'All bookings are subject to owner acceptance and configured property payment rules.' },
+                ]}
+              />
+            }
+          />
+          <Route
+            path="/privacy"
+            element={
+              <StaticInfoPage
+                title="Privacy Policy"
+                subtitle="How Hostelzzz protects resident identity documents and personal data."
+                sections={[
+                  { heading: 'Private Access Controls', body: 'Resident KYC files and property Wi-Fi credentials are strictly restricted to authorized active residents and property staff.' },
+                ]}
+              />
+            }
+          />
+          <Route
+            path="/cancellation-policy"
+            element={
+              <StaticInfoPage
+                title="Cancellation & Refund Policy"
+                subtitle="Clear, configurable advance refund timelines."
+                sections={[
+                  { heading: 'Standard Refund Window', body: 'Unless overridden by the property policy, advance cancellations made 72+ hours prior to move-in are eligible for full refund review.' },
+                ]}
+              />
+            }
+          />
+
+          {/* Protected Customer Routes */}
+          <Route path="/booking/:propertyId/select-bed" element={<ProtectedRoute><BedBookingPage /></ProtectedRoute>} />
+          <Route path="/booking/:bookingId/checkout" element={<ProtectedRoute><BookingDetailPage /></ProtectedRoute>} />
+          <Route path="/booking/:bookingId/success" element={<ProtectedRoute><BookingDetailPage /></ProtectedRoute>} />
+          <Route path="/bookings" element={<ProtectedRoute><MyBookingsPage /></ProtectedRoute>} />
+          <Route path="/bookings/:bookingId" element={<ProtectedRoute><BookingDetailPage /></ProtectedRoute>} />
+          <Route path="/saved-stays" element={<ProtectedRoute><SavedStaysPage /></ProtectedRoute>} />
+          <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+          <Route path="/support" element={<ProtectedRoute><SupportPage /></ProtectedRoute>} />
+          <Route path="/profile" element={<ProtectedRoute><ProfilePage initialSection="overview" /></ProtectedRoute>} />
+          <Route path="/profile/edit" element={<ProtectedRoute><ProfilePage initialSection="edit" /></ProtectedRoute>} />
+          <Route path="/profile/addresses" element={<ProtectedRoute><ProfilePage initialSection="addresses" /></ProtectedRoute>} />
+          <Route path="/profile/payment-methods" element={<ProtectedRoute><ProfilePage initialSection="payment-methods" /></ProtectedRoute>} />
+          <Route path="/profile/settings" element={<ProtectedRoute><ProfilePage initialSection="settings" /></ProtectedRoute>} />
+
+          {/* Protected Resident My Stay Routes */}
+          <Route path="/my-stay" element={<ProtectedRoute><MyStayPage /></ProtectedRoute>} />
+          <Route path="/my-stay/details" element={<ProtectedRoute><MyStayPage /></ProtectedRoute>} />
+          <Route path="/my-stay/rent" element={<ProtectedRoute><ResidentPaymentsPage /></ProtectedRoute>} />
+          <Route path="/my-stay/payments" element={<ProtectedRoute><ResidentPaymentsPage /></ProtectedRoute>} />
+          <Route path="/my-stay/food-menu" element={<ProtectedRoute><FoodRsvpPage /></ProtectedRoute>} />
+          <Route path="/my-stay/meal-rsvp" element={<ProtectedRoute><FoodRsvpPage /></ProtectedRoute>} />
+          <Route path="/my-stay/complaints" element={<ProtectedRoute><ComplaintsPage /></ProtectedRoute>} />
+          <Route path="/my-stay/complaints/:id" element={<ProtectedRoute><ComplaintsPage /></ProtectedRoute>} />
+          <Route path="/my-stay/laundry" element={<ProtectedRoute><ServiceRequestPage defaultType="LAUNDRY" pageTitle="Laundry Service" /></ProtectedRoute>} />
+          <Route path="/my-stay/housekeeping" element={<ProtectedRoute><ServiceRequestPage defaultType="HOUSEKEEPING" pageTitle="Housekeeping Requests" /></ProtectedRoute>} />
+          <Route path="/my-stay/maintenance" element={<ProtectedRoute><ServiceRequestPage defaultType="MAINTENANCE" pageTitle="Maintenance Requests" /></ProtectedRoute>} />
+          <Route path="/my-stay/announcements" element={<ProtectedRoute><AnnouncementsAndHistoryPage mode="announcements" /></ProtectedRoute>} />
+          <Route path="/my-stay/history" element={<ProtectedRoute><AnnouncementsAndHistoryPage mode="history" /></ProtectedRoute>} />
+          <Route path="/my-stay/community" element={<ProtectedRoute><CommunityPage /></ProtectedRoute>} />
+          <Route path="/my-stay/extend" element={<ProtectedRoute><ExtendStayPage /></ProtectedRoute>} />
+          <Route path="/my-stay/checkout" element={<ProtectedRoute><CheckoutNoticePage /></ProtectedRoute>} />
+        </Route>
+
+        {/* Property Owner SaaS Portal */}
+        <Route
+          path="/owner"
+          element={
+            <ProtectedRoute loginPath="/owner/login">
+              <RoleRoute allowedRoles={OWNER_ROLES}>
+                <OwnerLayout />
+              </RoleRoute>
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/owner/dashboard" replace />} />
+          <Route path="dashboard" element={<OwnerDashboardPage />} />
+          <Route path="brands" element={<OwnerBrandsPage />} />
+          <Route path="properties" element={<OwnerPropertiesPage />} />
+          <Route path="properties/:id" element={<OwnerPropertiesPage />} />
+          <Route path="inventory" element={<OwnerInventoryPage />} />
+          <Route path="rooms" element={<OwnerInventoryPage />} />
+          <Route path="beds" element={<OwnerInventoryPage />} />
+          <Route path="bookings" element={<OwnerBookingsPage />} />
+          <Route path="residents" element={<OwnerResidentsPage />} />
+          <Route path="residents/:id" element={<OwnerResidentsPage />} />
+          <Route path="rent" element={<OwnerRentPage />} />
+          <Route path="collections" element={<OwnerRentPage />} />
+          <Route path="food" element={<OwnerFoodPage />} />
+          <Route path="meal-rsvp" element={<OwnerFoodPage />} />
+          <Route path="complaints" element={<OwnerComplaintsPage />} />
+          <Route path="service-requests" element={<OwnerComplaintsPage />} />
+          <Route path="staff" element={<OwnerStaffPage />} />
+          <Route path="expenses" element={<OwnerExpensesPage />} />
+          <Route path="offers" element={<OwnerReportsAndExtrasPage mode="offers" />} />
+          <Route path="announcements" element={<OwnerReportsAndExtrasPage mode="announcements" />} />
+          <Route path="community" element={<OwnerReportsAndExtrasPage mode="announcements" />} />
+          <Route path="reports" element={<OwnerReportsAndExtrasPage mode="reports" />} />
+          <Route path="subscription" element={<OwnerSubscriptionPage />} />
+          <Route path="commissions" element={<OwnerSubscriptionPage />} />
+          <Route path="settings" element={<OwnerSubscriptionPage />} />
+        </Route>
+
+        {/* Hostelzzz Super Admin Portal */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute loginPath="/admin/login">
+              <RoleRoute allowedRoles={ADMIN_ROLES}>
+                <SuperAdminLayout />
+              </RoleRoute>
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboardPage />} />
+          <Route path="owners" element={<AdminResourceExplorerPage resource="owners" title="Owner Organizations" />} />
+          <Route path="brands" element={<AdminResourceExplorerPage resource="brands" title="Hospitality Brands" />} />
+          <Route path="properties" element={<AdminResourceExplorerPage resource="properties" title="All Properties" />} />
+          <Route path="verifications" element={<AdminVerificationsPage />} />
+          <Route path="customers" element={<AdminResourceExplorerPage resource="customers" title="Customers Directory" />} />
+          <Route path="residents" element={<AdminResourceExplorerPage resource="residents" title="Active & Past Residents" />} />
+          <Route path="bookings" element={<AdminResourceExplorerPage resource="bookings" title="Marketplace Bookings" />} />
+          <Route path="plans" element={<AdminResourceExplorerPage resource="plans" title="Subscription Plans" />} />
+          <Route path="subscriptions" element={<AdminResourceExplorerPage resource="subscriptions" title="Organization Subscriptions" />} />
+          <Route path="commissions" element={<AdminResourceExplorerPage resource="commissions" title="Marketplace Commissions" />} />
+          <Route path="settlements" element={<AdminResourceExplorerPage resource="settlements" title="Owner Settlements" />} />
+          <Route path="transactions" element={<AdminResourceExplorerPage resource="transactions" title="Transactions Ledger" />} />
+          <Route path="refunds" element={<AdminResourceExplorerPage resource="refunds" title="Refund Requests" />} />
+          <Route path="locations" element={<AdminResourceExplorerPage resource="locations" title="Supported Cities & Localities" />} />
+          <Route path="categories" element={<AdminResourceExplorerPage resource="categories" title="Categories" />} />
+          <Route path="amenities" element={<AdminResourceExplorerPage resource="amenities" title="Amenities" />} />
+          <Route path="banners" element={<AdminResourceExplorerPage resource="banners" title="Homepage & Explore Banners" />} />
+          <Route path="offers" element={<AdminResourceExplorerPage resource="offers" title="Offers & Coupons" />} />
+          <Route path="reviews" element={<AdminResourceExplorerPage resource="reviews" title="Reviews Moderation" />} />
+          <Route path="support" element={<AdminResourceExplorerPage resource="support" title="Support Tickets" />} />
+          <Route path="team" element={<AdminTeamPage />} />
+          <Route path="reports" element={<AdminResourceExplorerPage resource="bookings" title="Platform Reports & Exports" />} />
+          <Route path="audit-logs" element={<AdminResourceExplorerPage resource="audit-logs" title="Immutable Audit Logs" />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
+        </Route>
+
+        <Route path="/403" element={<ForbiddenPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
+  );
+}

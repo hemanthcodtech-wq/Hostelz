@@ -1,0 +1,17 @@
+{
+  "name": "Hostelzzz",
+  "short_name": "Hostelzzz",
+  "description": "Book • Stay • Manage — Verified Hostels, PGs & Co-Living",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#052D3D",
+  "theme_color": "#007F80",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
