@@ -168,7 +168,7 @@ export default function SuperAdminLayout() {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile Branded Header Strip */}
         <div
-          className="lg:hidden relative text-white px-4 pt-3 pb-6"
+          className="lg:hidden sticky top-0 z-40 text-white px-4 pt-3 pb-6"
           style={{ background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)' }}
         >
           <div className="flex items-center justify-between">

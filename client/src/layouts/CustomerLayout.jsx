@@ -88,6 +88,48 @@ function resolveMobileHeaderConfig(pathname, t) {
       illustration: <CalendarHeaderArt />,
     };
   }
+  if (pathname.startsWith('/offers')) {
+    return {
+      title: 'Offers & Deals',
+      subtitle: 'Exclusive discounts & promo codes on verified stays',
+      illustration: <CalendarHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/refer-earn')) {
+    return {
+      title: 'Refer & Earn',
+      subtitle: 'Invite friends to Hostelzzz & earn stay credits',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/support') || pathname.startsWith('/help')) {
+    return {
+      title: 'Help & Support',
+      subtitle: '24/7 resident assistance & ticket tracker',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/about')) {
+    return {
+      title: 'About Us',
+      subtitle: 'Book • Stay • Manage — Shared living simplified',
+      illustration: <BuildingHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/terms')) {
+    return {
+      title: 'Terms & Conditions',
+      subtitle: 'Platform usage, booking & residency terms',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/privacy')) {
+    return {
+      title: 'Privacy Policy',
+      subtitle: 'How Hostelzzz secures your profile & KYC records',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
   if (pathname.startsWith('/partner-with-us') || pathname.startsWith('/owner/plans')) {
     return {
       title: 'Partner With Us',
@@ -154,9 +196,9 @@ export default function CustomerLayout() {
         unreadCount={unreadCount}
       />
 
-      {/* Desktop & Tablet Professional Top Navigation Bar */}
+      {/* Desktop & Tablet Professional Sticky Top Navigation Bar */}
       <header
-        className="hidden md:block sticky top-0 z-40 text-white shadow-md relative"
+        className="hidden md:block sticky top-0 z-40 text-white shadow-md"
         style={{
           background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)',
         }}

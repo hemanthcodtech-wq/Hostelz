@@ -9,18 +9,26 @@ import { formatINR, getErrorMessage } from '../../utils/format';
 
 export function StaticInfoPage({ title, subtitle, sections }) {
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-      <div className="hz-header-gradient text-white rounded-[24px] p-6 sm:p-8 shadow-md">
+    <div className="max-w-4xl mx-auto px-4 py-4 md:py-8 space-y-5">
+      <div className="hidden md:block hz-header-gradient text-white rounded-[24px] p-6 sm:p-8 shadow-md">
         <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">{title}</h1>
         <p className="text-sm text-white/85 mt-2">{subtitle}</p>
       </div>
-      <div className="hz-card p-6 space-y-5">
+      <div className="hz-card p-5 sm:p-6 space-y-5">
         {sections.map((s) => (
-          <div key={s.heading}>
-            <h2 className="font-heading font-bold text-lg text-[#063B49]">{s.heading}</h2>
-            <p className="text-sm text-[#64748B] mt-1.5 leading-relaxed">{s.body}</p>
+          <div key={s.heading} className="pb-4 border-b border-slate-100 last:border-b-0 last:pb-0">
+            <h2 className="font-heading font-bold text-base sm:text-lg text-[#063B49]">{s.heading}</h2>
+            <p className="text-xs sm:text-sm text-[#64748B] mt-1.5 leading-relaxed">{s.body}</p>
           </div>
         ))}
+        <div className="pt-2 flex flex-wrap items-center gap-2.5">
+          <Link to="/explore" className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold">
+            Explore Verified Stays
+          </Link>
+          <Link to="/support" className="px-4 py-2 rounded-xl border border-slate-200 text-[#063B49] text-xs font-bold hover:bg-slate-50">
+            Contact Support
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -1,11 +1,20 @@
 import { create } from 'zustand';
+import { appEnv } from '../config/env';
+import { getInitialStandaloneSession } from '../demo/standaloneApiAdapter';
+
+const initialDemo = appEnv.standaloneDemo ? getInitialStandaloneSession() : null;
+const initialOrgId =
+  localStorage.getItem('hz_active_org_id') ||
+  initialDemo?.memberships?.[0]?.organization?._id ||
+  initialDemo?.memberships?.[0]?.organization ||
+  null;
 
 export const useAuthStore = create((set) => ({
-  user: null,
-  memberships: [],
-  accessToken: null,
-  isBootstrapping: true,
-  activeOrganizationId: localStorage.getItem('hz_active_org_id') || null,
+  user: initialDemo?.user || null,
+  memberships: initialDemo?.memberships || [],
+  accessToken: initialDemo?.accessToken || null,
+  isBootstrapping: appEnv.standaloneDemo ? false : true,
+  activeOrganizationId: initialOrgId,
   activePropertyId: localStorage.getItem('hz_active_prop_id') || null,
 
   setAuth: ({ user, memberships = [], accessToken }) =>

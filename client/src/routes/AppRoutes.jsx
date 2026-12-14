@@ -47,6 +47,12 @@ const NotificationsPage = lazy(() =>
 const SupportPage = lazy(() =>
   import('../pages/customer/ProfilePages').then((m) => ({ default: m.SupportPage }))
 );
+const OffersDealsPage = lazy(() =>
+  import('../pages/customer/ProfileFeaturePages').then((m) => ({ default: m.OffersDealsPage }))
+);
+const ReferAndEarnPage = lazy(() =>
+  import('../pages/customer/ProfileFeaturePages').then((m) => ({ default: m.ReferAndEarnPage }))
+);
 
 const MyStayPage = lazy(() => import('../pages/resident/MyStayPage'));
 const ResidentPaymentsPage = lazy(() => import('../pages/resident/ResidentPaymentsPage'));
@@ -181,6 +187,8 @@ export default function AppRoutes() {
           <Route path="/" element={<HomePage />} />
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/search" element={<ExplorePage />} />
+          <Route path="/offers" element={<OffersDealsPage />} />
+          <Route path="/refer-earn" element={<ReferAndEarnPage />} />
           <Route path="/properties/:slug" element={<PropertyDetailsPage />} />
           <Route path="/partner-with-us" element={<PartnerWithUsPage />} />
           <Route path="/owner/plans" element={<PartnerWithUsPage />} />
@@ -192,7 +200,8 @@ export default function AppRoutes() {
                 subtitle="Book • Stay • Manage — Building India's trusted digital infrastructure for shared living."
                 sections={[
                   { heading: 'Our Mission', body: 'Hostelzzz unites marketplace bed discovery, transparent digital payments, resident stay management, and property owner SaaS in one connected platform.' },
-                  { heading: 'Verified Properties', body: 'Every verified Hostel, PG, and Co-Living space undergoes document review and maintains transparent bed inventory.' },
+                  { heading: 'Verified Properties', body: 'Every verified Hostel, PG, and Co-Living space undergoes document review, safety verification, and maintains real-time bed-level inventory.' },
+                  { heading: 'All-in-One Resident Experience', body: 'From digital rent invoices and meal RSVPs to instant maintenance tracking and resident communities, My Stay simplifies every day of shared living.' },
                 ]}
               />
             }
@@ -205,6 +214,7 @@ export default function AppRoutes() {
                 subtitle="24/7 Resident & Owner Support in Hyderabad, Bengaluru, Pune & Chennai."
                 sections={[
                   { heading: 'Support Desk', body: 'Email: support@hostelzzz.in • Helpline: +91 40 4800 9900 (Mon–Sun, 8 AM – 10 PM IST).' },
+                  { heading: 'Corporate Office', body: 'Deccan Tech Park, Plot 24, HITEC City, Hyderabad, Telangana 500081.' },
                 ]}
               />
             }
@@ -216,8 +226,9 @@ export default function AppRoutes() {
                 title="Help & FAQ"
                 subtitle="Answers on bed holds, security deposits, meal RSVPs & checkout notices."
                 sections={[
-                  { heading: 'How does bed locking work?', body: 'When you select a bed and submit a booking request, the bed is held atomically in MongoDB transactions so no other user can double-book it.' },
-                  { heading: 'When does My Stay activate?', body: 'My Stay unlocks automatically once the property owner checks you into your bed.' },
+                  { heading: 'How does bed locking work?', body: 'When you select a bed and submit a booking request, the bed is held atomically so no other user can double-book it while awaiting confirmation.' },
+                  { heading: 'When does My Stay activate?', body: 'My Stay unlocks automatically once the property owner checks you into your allocated bed.' },
+                  { heading: 'How do Meal RSVPs and Rent Receipts work?', body: 'Respond Yes/No/Maybe before kitchen cutoff under Food Menu, and download verified digital receipts under My Payments.' },
                 ]}
               />
             }
@@ -234,6 +245,8 @@ export default function AppRoutes() {
                 subtitle="Platform terms governing bookings, residencies, and SaaS subscriptions."
                 sections={[
                   { heading: 'Bookings & Verification', body: 'All bookings are subject to owner acceptance and configured property payment rules.' },
+                  { heading: 'House Rules & Conduct', body: 'Residents agree to abide by the property biometric access hours, visitor policies, and shared community decorum.' },
+                  { heading: 'Payments & Checkout Notice', body: 'Monthly rent invoices are due on configured billing dates; deposit refunds settle against verified checkout notice terms.' },
                 ]}
               />
             }
@@ -246,6 +259,8 @@ export default function AppRoutes() {
                 subtitle="How Hostelzzz protects resident identity documents and personal data."
                 sections={[
                   { heading: 'Private Access Controls', body: 'Resident KYC files and property Wi-Fi credentials are strictly restricted to authorized active residents and property staff.' },
+                  { heading: 'Payment Security', body: 'Hostelzzz never stores raw credit/debit card numbers or CVV values; online payments use tokenized checkout verification.' },
+                  { heading: 'Data Deletion & Retention', body: 'Upon approved checkout, private property channels revoke automatically while tax/rent receipts remain safely accessible.' },
                 ]}
               />
             }
@@ -277,6 +292,7 @@ export default function AppRoutes() {
           <Route path="/profile/addresses" element={<ProtectedRoute><ProfilePage initialSection="addresses" /></ProtectedRoute>} />
           <Route path="/profile/payment-methods" element={<ProtectedRoute><ProfilePage initialSection="payment-methods" /></ProtectedRoute>} />
           <Route path="/profile/settings" element={<ProtectedRoute><ProfilePage initialSection="settings" /></ProtectedRoute>} />
+          <Route path="/profile/privacy" element={<ProtectedRoute><ProfilePage initialSection="privacy" /></ProtectedRoute>} />
 
           {/* Protected Resident My Stay Routes */}
           <Route path="/my-stay" element={<ProtectedRoute><MyStayPage /></ProtectedRoute>} />

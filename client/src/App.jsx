@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'sonner';
 import AppRoutes from './routes/AppRoutes';
+import { appEnv } from './config/env';
 import { authService } from './services/auth.service';
 import { useAuthStore } from './store/useAuthStore';
 import { useAppStore } from './store/useAppStore';
@@ -28,6 +29,10 @@ function AppShell() {
   useRealtimeSync();
 
   useEffect(() => {
+    if (appEnv.standaloneDemo) {
+      return undefined;
+    }
+
     let active = true;
     if (localStorage.getItem('hz_has_session') !== '1') {
       clearAuth();

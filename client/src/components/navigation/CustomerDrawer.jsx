@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import { appEnv } from '../../config/env';
 import { useAppStore } from '../../store/useAppStore';
 import { authService } from '../../services/auth.service';
 import HostelzzzLogo from '../common/HostelzzzLogo';
@@ -46,10 +47,10 @@ export default function CustomerDrawer({ unreadNotifications = 0 }) {
     navigate('/login');
   };
 
-  const hasOwnerRole = user?.roles?.some((r) =>
+  const hasOwnerRole = appEnv.standaloneDemo || user?.roles?.some((r) =>
     ['OWNER', 'PROPERTY_MANAGER', 'WARDEN', 'ACCOUNTANT', 'KITCHEN_STAFF', 'HOUSEKEEPING_STAFF', 'MAINTENANCE_STAFF'].includes(r)
   );
-  const hasAdminRole = user?.roles?.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_'));
+  const hasAdminRole = appEnv.standaloneDemo || user?.roles?.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_'));
 
   const primaryMenu = [
     { label: 'Home', path: '/', icon: Home, color: 'text-[#19B84B]', activeHighlight: true },
@@ -66,10 +67,10 @@ export default function CustomerDrawer({ unreadNotifications = 0 }) {
   ];
 
   const secondaryMenu = [
-    { label: 'Offers & Deals', path: '/explore?deals=true', icon: Tag, color: 'text-amber-500', pill: 'New' },
-    { label: 'Refer & Earn', path: '/profile', icon: Users, color: 'text-[#007F80]' },
+    { label: 'Offers & Deals', path: '/offers', icon: Tag, color: 'text-amber-500', pill: 'New' },
+    { label: 'Refer & Earn', path: '/refer-earn', icon: Users, color: 'text-[#007F80]' },
     { label: 'Partner With Us', path: '/partner-with-us', icon: Building2, color: 'text-[#063B49]' },
-    { label: 'Help & Support', path: '/help', icon: Headphones, color: 'text-[#19B84B]' },
+    { label: 'Help & Support', path: '/support', icon: Headphones, color: 'text-[#19B84B]' },
     { label: 'About Us', path: '/about', icon: Info, color: 'text-sky-600' },
     { label: 'Terms & Conditions', path: '/terms', icon: FileText, color: 'text-[#007F80]' },
     { label: 'Privacy Policy', path: '/privacy', icon: ShieldCheck, color: 'text-[#19B84B]' },

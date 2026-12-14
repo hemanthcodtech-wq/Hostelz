@@ -2,21 +2,27 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
+  BedDouble,
   Bell,
   Building2,
   CalendarCheck2,
   CheckCircle2,
   ChevronRight,
   CreditCard,
-  Globe,
+  FileText,
   Headphones,
   Heart,
+  Home,
+  Info,
   LogOut,
   MapPin,
   Settings,
   ShieldCheck,
+  Tag,
   Trash2,
   User,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -32,18 +38,28 @@ export function ProfilePage({ initialSection = 'overview' }) {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, setAuth, clearAuth } = useAuthStore();
-  const [section, setSection] = useState(initialSection);
-  const [fullName, setFullName] = useState(user?.fullName || '');
-  const [preferredCity, setPreferredCity] = useState(user?.preferredCity || 'Hyderabad');
+  const section = initialSection;
+  const [editFullName, setEditFullName] = useState(null);
+  const [editCity, setEditCity] = useState(null);
   const [addrForm, setAddrForm] = useState({ label: 'Home', line1: '', city: '', state: '', pincode: '' });
+
+  const fullName = editFullName ?? user?.fullName ?? '';
+  const preferredCity = editCity ?? user?.preferredCity ?? 'Hyderabad';
 
   const bookingsQuery = useQuery({ queryKey: ['bookings', 'ALL'], queryFn: () => bookingService.listMine('ALL') });
   const savedQuery = useQuery({ queryKey: ['saved-stays'], queryFn: propertyService.listSaved });
+  const notifQuery = useQuery({
+    queryKey: ['notifications'],
+    queryFn: authService.listNotifications,
+    enabled: Boolean(user),
+  });
 
   const updateProfileMut = useMutation({
     mutationFn: (payload) => authService.updateProfile(payload),
     onSuccess: (res) => {
       setAuth({ user: res.user });
+      setEditFullName(null);
+      setEditCity(null);
       toast.success('Profile updated!');
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -80,110 +96,215 @@ export function ProfilePage({ initialSection = 'overview' }) {
 
   const counts = bookingsQuery.data?.counts || {};
   const savedCount = savedQuery.data?.properties?.length || 0;
+  const unreadNotifications = notifQuery.data?.unreadCount || 0;
 
-  const MENU = [
-    { key: 'overview', label: 'Profile Overview', icon: User },
-    { key: 'edit', label: 'Edit Profile', icon: Settings },
-    { key: 'addresses', label: 'Saved Addresses', icon: MapPin },
-    { key: 'payment-methods', label: 'Payment Methods', icon: CreditCard },
-    { key: 'settings', label: 'Settings & Language', icon: Globe },
-    { key: 'privacy', label: 'Privacy & Security', icon: ShieldCheck },
+  const primaryMenu = [
+    { label: 'Home', to: '/', icon: Home, color: 'text-[#19B84B]', highlight: true },
+    { label: 'My Bookings', to: '/bookings', icon: CalendarCheck2, color: 'text-[#007F80]' },
+    { label: 'My Stay', to: '/my-stay', icon: BedDouble, color: 'text-[#007F80]' },
+    { label: 'Saved Stays', to: '/saved-stays', icon: Heart, color: 'text-rose-500' },
+    {
+      label: 'Notifications',
+      to: '/notifications',
+      icon: Bell,
+      color: 'text-amber-500',
+      badgeCount: unreadNotifications,
+    },
   ];
 
+  const secondaryMenu = [
+    { label: 'Offers & Deals', to: '/offers', icon: Tag, color: 'text-amber-500', pill: 'New' },
+    { label: 'Refer & Earn', to: '/refer-earn', icon: Users, color: 'text-[#007F80]' },
+    { label: 'Help & Support', to: '/support', icon: Headphones, color: 'text-[#19B84B]' },
+    { label: 'About Us', to: '/about', icon: Info, color: 'text-sky-600' },
+    { label: 'Terms & Conditions', to: '/terms', icon: FileText, color: 'text-[#007F80]' },
+    { label: 'Privacy Policy', to: '/privacy', icon: ShieldCheck, color: 'text-[#19B84B]' },
+  ];
+
+  const accountMenu = [
+    { key: 'edit', label: 'Edit Profile', to: '/profile/edit', icon: User },
+    { key: 'addresses', label: 'Saved Addresses', to: '/profile/addresses', icon: MapPin },
+    { key: 'payment-methods', label: 'Payment Methods', to: '/profile/payment-methods', icon: CreditCard },
+    { key: 'settings', label: 'Settings & Language', to: '/profile/settings', icon: Settings },
+    { key: 'privacy', label: 'Privacy & Active Sessions', to: '/profile/privacy', icon: ShieldCheck },
+  ];
+
+  const isMobileSubSection = section !== 'overview';
+
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-5 md:py-8">
+    <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-4 md:py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Profile Navigation Panel */}
-        <aside className="lg:col-span-4 space-y-4">
-          <div className="hz-header-gradient text-white rounded-[24px] p-5 shadow-md">
-            <div className="flex items-center gap-3.5">
-              <div className="w-16 h-16 rounded-full border-2 border-white overflow-hidden bg-[#007F80] flex items-center justify-center shrink-0">
-                {user?.avatarUrl ? (
-                  <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="font-heading text-xl font-bold">{user?.fullName?.slice(0, 2)}</span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <h1 className="font-heading text-xl font-extrabold truncate">{user?.fullName}</h1>
-                <p className="text-xs text-white/85 truncate">{user?.email}</p>
-                <p className="text-xs text-white/85 truncate">{user?.phone}</p>
-                {user?.isEmailVerified && (
-                  <span className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#063B49] text-[10px] font-bold">
-                    <CheckCircle2 className="w-3 h-3 text-[#19B84B]" /> Verified
-                  </span>
-                )}
-              </div>
+        {/* Left Profile Navigation Panel (matching Reference Profile Drawer Design) */}
+        <aside className={`lg:col-span-4 space-y-3.5 ${isMobileSubSection ? 'hidden lg:block' : 'block'}`}>
+          {/* Curved Teal User Header Card */}
+          <div className="rounded-[24px] overflow-hidden shadow-md bg-white border border-slate-100">
+            <div
+              className="text-white px-5 pt-5 pb-8 relative overflow-hidden"
+              style={{
+                background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => navigate('/profile/edit')}
+                className="w-full flex items-center gap-3.5 text-left group relative z-10 cursor-pointer"
+              >
+                <div className="w-16 h-16 rounded-full border-2 border-white/95 overflow-hidden bg-[#007F80] flex items-center justify-center shrink-0 shadow-md">
+                  {user?.avatarUrl ? (
+                    <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="font-heading text-xl font-bold">{user?.fullName?.slice(0, 2).toUpperCase()}</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-heading text-xl font-extrabold truncate">{user?.fullName}</h1>
+                  <p className="text-xs text-white/85 truncate">{user?.email}</p>
+                  <p className="text-xs text-white/85 truncate">{user?.phone}</p>
+                  {(user?.isIdentityVerified || user?.isEmailVerified) && (
+                    <span className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#063B49] text-[10px] font-bold">
+                      <CheckCircle2 className="w-3 h-3 text-[#19B84B]" /> Verified
+                    </span>
+                  )}
+                </div>
+                <ChevronRight className="w-5 h-5 text-white/80 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Green-to-Aqua Layered Wave */}
+              <svg
+                viewBox="0 0 340 28"
+                preserveAspectRatio="none"
+                className="absolute bottom-0 left-0 right-0 w-full h-6 pointer-events-none"
+              >
+                <path d="M0 16 C90 2, 210 26, 340 8 L340 28 L0 28 Z" fill="#19B84B" fillOpacity="0.48" />
+                <path d="M0 20 C110 8, 220 28, 340 12 L340 28 L0 28 Z" fill="#FFFFFF" />
+              </svg>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 mt-5 pt-4 border-t border-white/15 text-center">
+            {/* Stay Counters Strip */}
+            <div className="grid grid-cols-4 gap-2 px-4 py-3 text-center bg-white">
               <div>
-                <div className="font-heading text-lg font-extrabold">{counts.ALL || 0}</div>
-                <div className="text-[10px] text-white/75">Total Stays</div>
+                <div className="font-heading text-base font-extrabold text-[#063B49]">{counts.ALL || 0}</div>
+                <div className="text-[10px] font-medium text-[#64748B]">Total Stays</div>
               </div>
               <div>
-                <div className="font-heading text-lg font-extrabold">{counts.UPCOMING || 0}</div>
-                <div className="text-[10px] text-white/75">Upcoming</div>
+                <div className="font-heading text-base font-extrabold text-[#007F80]">{counts.UPCOMING || 0}</div>
+                <div className="text-[10px] font-medium text-[#64748B]">Upcoming</div>
               </div>
               <div>
-                <div className="font-heading text-lg font-extrabold">{counts.COMPLETED || 0}</div>
-                <div className="text-[10px] text-white/75">Completed</div>
+                <div className="font-heading text-base font-extrabold text-[#19B84B]">{counts.COMPLETED || 0}</div>
+                <div className="text-[10px] font-medium text-[#64748B]">Completed</div>
               </div>
               <div>
-                <div className="font-heading text-lg font-extrabold">{savedCount}</div>
-                <div className="text-[10px] text-white/75">Saved</div>
+                <div className="font-heading text-base font-extrabold text-rose-500">{savedCount}</div>
+                <div className="text-[10px] font-medium text-[#64748B]">Saved</div>
               </div>
             </div>
           </div>
 
+          {/* Card Group 1: Home, My Bookings, My Stay, Saved Stays, Notifications */}
           <div className="hz-card overflow-hidden divide-y divide-slate-100">
-            {MENU.map((m) => {
-              const Icon = m.icon;
+            {primaryMenu.map((item) => {
+              const Icon = item.icon;
               return (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => setSection(m.key)}
-                  className={`w-full flex items-center justify-between px-4 py-3 text-sm font-medium cursor-pointer ${
-                    section === m.key ? 'bg-[#EAF9F6] text-[#063B49] font-bold' : 'text-[#101820] hover:bg-slate-50'
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`flex items-center justify-between px-4 py-3 text-sm transition ${
+                    item.highlight
+                      ? 'bg-[#D1FAE5]/55 text-[#063B49] font-semibold'
+                      : 'text-[#101820] font-medium hover:bg-slate-50'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex items-center gap-3">
+                    <Icon className={`w-5 h-5 ${item.color}`} />
+                    {item.label}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {item.badgeCount > 0 && (
+                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center">
+                        {item.badgeCount}
+                      </span>
+                    )}
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Card Group 2: Offers & Deals, Refer & Earn, Help & Support, About Us, Terms, Privacy */}
+          <div className="hz-card overflow-hidden divide-y divide-slate-100">
+            {secondaryMenu.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="flex items-center justify-between px-4 py-3 text-sm font-medium text-[#101820] hover:bg-slate-50 transition"
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className={`w-5 h-5 ${item.color}`} />
+                    {item.label}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {item.pill && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold">
+                        {item.pill}
+                      </span>
+                    )}
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Card Group 3: Account Management Sub-screens */}
+          <div className="hz-card overflow-hidden divide-y divide-slate-100">
+            <div className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B] bg-slate-50/70">
+              Account Preferences
+            </div>
+            {accountMenu.map((m) => {
+              const Icon = m.icon;
+              const active = section === m.key;
+              return (
+                <Link
+                  key={m.key}
+                  to={m.to}
+                  className={`flex items-center justify-between px-4 py-3 text-sm transition ${
+                    active ? 'bg-[#EAF9F6] text-[#063B49] font-bold' : 'text-[#101820] font-medium hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
                     <Icon className="w-4 h-4 text-[#007F80]" /> {m.label}
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
-                </button>
+                </Link>
               );
             })}
-            <Link to="/bookings" className="flex items-center justify-between px-4 py-3 text-sm font-medium hover:bg-slate-50">
-              <span className="flex items-center gap-2.5"><CalendarCheck2 className="w-4 h-4 text-[#007F80]" /> My Bookings</span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </Link>
-            <Link to="/saved-stays" className="flex items-center justify-between px-4 py-3 text-sm font-medium hover:bg-slate-50">
-              <span className="flex items-center gap-2.5"><Heart className="w-4 h-4 text-rose-500" /> Saved Stays</span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </Link>
-            <Link to="/notifications" className="flex items-center justify-between px-4 py-3 text-sm font-medium hover:bg-slate-50">
-              <span className="flex items-center gap-2.5"><Bell className="w-4 h-4 text-amber-500" /> Notifications</span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </Link>
-            <Link to="/support" className="flex items-center justify-between px-4 py-3 text-sm font-medium hover:bg-slate-50">
-              <span className="flex items-center gap-2.5"><Headphones className="w-4 h-4 text-[#19B84B]" /> Help & Support</span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </Link>
           </div>
 
+          {/* Bottom Logout Pill Button */}
           <button
             type="button"
             onClick={() => handleLogout(false)}
-            className="w-full py-3 rounded-2xl bg-[#EAF9F6] text-[#DC2626] font-bold text-sm flex items-center justify-center gap-2 border border-emerald-100 cursor-pointer"
+            className="w-full py-3.5 rounded-2xl bg-[#EAF9F6] hover:bg-red-50 text-[#DC2626] font-bold text-sm flex items-center justify-center gap-2 border border-emerald-100 transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" /> Logout
           </button>
         </aside>
 
-        {/* Right Content Panel */}
-        <section className="lg:col-span-8 hz-card p-6 space-y-5">
+        {/* Right Content Panel (shown on Desktop, and on Mobile when visiting /profile/* sub-routes) */}
+        <section className={`lg:col-span-8 hz-card p-5 sm:p-6 space-y-5 ${!isMobileSubSection ? 'hidden lg:block' : 'block'}`}>
+          {isMobileSubSection && (
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              className="lg:hidden inline-flex items-center gap-1.5 text-xs font-bold text-[#007F80] cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Profile Menu
+            </button>
+          )}
           {section === 'overview' && (
             <div className="space-y-4">
               <h2 className="font-heading font-bold text-xl text-[#101820]">Account Overview</h2>
@@ -205,6 +326,14 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   <Building2 className="w-4 h-4" /> Open Owner SaaS Dashboard
                 </Link>
               )}
+              {user?.roles?.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_')) && (
+                <Link
+                  to="/admin/dashboard"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl hz-primary-gradient text-white text-xs font-bold ml-2"
+                >
+                  <ShieldCheck className="w-4 h-4" /> Open Super Admin Portal
+                </Link>
+              )}
             </div>
           )}
 
@@ -219,11 +348,11 @@ export function ProfilePage({ initialSection = 'overview' }) {
               <h2 className="font-heading font-bold text-xl">Edit Profile</h2>
               <div>
                 <label className="block text-xs font-semibold text-[#64748B] mb-1">Full Name</label>
-                <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                <input value={fullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#64748B] mb-1">Preferred City</label>
-                <select value={preferredCity} onChange={(e) => setPreferredCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                <select value={preferredCity} onChange={(e) => setEditCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
                   <option value="Hyderabad">Hyderabad</option>
                   <option value="Bengaluru">Bengaluru</option>
                   <option value="Pune">Pune</option>

@@ -65,6 +65,41 @@ function fail(config, status, message, code = 'REQUEST_ERROR') {
   return Promise.reject(err);
 }
 
+const PORTAL_DEFAULT_EMAILS = {
+  CUSTOMER: 'customer@hostelzzz.in',
+  OWNER: 'owner@deccanstays.in',
+  ADMIN: 'superadmin@hostelzzz.in',
+};
+
+export function getStandaloneSessionForPortal(portal = 'CUSTOMER') {
+  const db = loadStandaloneDb();
+  const targetEmail = PORTAL_DEFAULT_EMAILS[portal] || PORTAL_DEFAULT_EMAILS.CUSTOMER;
+  const found = db.users.find((u) => u.email.toLowerCase() === targetEmail) || db.users[0];
+  if (!found) return null;
+  localStorage.setItem(SESSION_KEY, found._id);
+  localStorage.setItem('hz_has_session', '1');
+  return {
+    user: sanitizeUser(found),
+    memberships: getUserMemberships(db, found._id),
+    accessToken: `${DEMO_TOKEN_PREFIX}${found._id}`,
+  };
+}
+
+export function getInitialStandaloneSession() {
+  const db = loadStandaloneDb();
+  const storedId = localStorage.getItem(SESSION_KEY);
+  const existing = storedId ? db.users.find((u) => u._id === storedId) : null;
+  if (existing) {
+    localStorage.setItem('hz_has_session', '1');
+    return {
+      user: sanitizeUser(existing),
+      memberships: getUserMemberships(db, existing._id),
+      accessToken: `${DEMO_TOKEN_PREFIX}${existing._id}`,
+    };
+  }
+  return getStandaloneSessionForPortal('CUSTOMER');
+}
+
 function resolveUser(db, config) {
   const auth = config.headers?.Authorization || config.headers?.authorization || '';
   if (typeof auth === 'string' && auth.startsWith(`Bearer ${DEMO_TOKEN_PREFIX}`)) {
@@ -75,7 +110,8 @@ function resolveUser(db, config) {
   if (storedId) {
     return db.users.find((u) => u._id === storedId) || null;
   }
-  return null;
+  // In standalone UI demo mode, auto-fallback to the default demo customer so all screens load data seamlessly
+  return db.users.find((u) => u.email === 'customer@hostelzzz.in') || db.users[0] || null;
 }
 
 function getUserMemberships(db, userId) {
