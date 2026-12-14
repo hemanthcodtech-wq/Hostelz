@@ -28,7 +28,18 @@ export default function BookingDetailPage() {
         { purpose: 'BOOKING_ADVANCE', targetId: bookingId },
         `PAY-BKG-${bookingId}`
       ),
-    onSuccess: (order) => {
+    onSuccess: async (order) => {
+      if (order.demoCompleted) {
+        await paymentService.verifyOrder({
+          orderId: order.orderId,
+          paymentId: `pay_demo_${Date.now()}`,
+          signature: 'demo_sig',
+        });
+        toast.success('Payment verified and booking confirmed!');
+        queryClient.invalidateQueries({ queryKey: ['bookings', bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        return;
+      }
       if (window.Razorpay) {
         const rzp = new window.Razorpay({
           key: order.keyId,

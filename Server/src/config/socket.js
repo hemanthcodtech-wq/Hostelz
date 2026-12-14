@@ -1,6 +1,7 @@
 import { Server as SocketIOServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import env from './env.js';
+import corsOptions from './cors.js';
 import logger from '../utils/logger.js';
 import User from '../models/User.js';
 import OrganizationMembership from '../models/OrganizationMembership.js';
@@ -10,10 +11,7 @@ let io = null;
 
 export function initSocket(httpServer) {
   io = new SocketIOServer(httpServer, {
-    cors: {
-      origin: env.corsOrigins,
-      credentials: true,
-    },
+    cors: corsOptions,
   });
 
   io.use(async (socket, next) => {

@@ -102,11 +102,22 @@ export function validateEnv(overrides = {}) {
     throw new Error('MONGO_URI is required unless USE_IN_MEMORY_DB=true');
   }
 
+  const corsOrigins = cfg.CORS_ORIGINS.split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  try {
+    const frontendOrigin = new URL(cfg.FRONTEND_URL).origin;
+    if (frontendOrigin && !corsOrigins.includes(frontendOrigin)) {
+      corsOrigins.push(frontendOrigin);
+    }
+  } catch {
+    // Invalid FRONTEND_URL already blocked by Zod schema
+  }
+
   return {
     ...cfg,
-    corsOrigins: cfg.CORS_ORIGINS.split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    corsOrigins,
     integrations: {
       googleOAuth: Boolean(cfg.GOOGLE_CLIENT_ID && cfg.GOOGLE_CLIENT_SECRET),
       razorpay: Boolean(cfg.RAZORPAY_KEY_ID && cfg.RAZORPAY_KEY_SECRET),

@@ -1,10 +1,13 @@
 import axios from 'axios';
+import { appEnv } from '../config/env';
+import { standaloneDemoAdapter } from '../demo/standaloneApiAdapter';
 import { useAuthStore } from '../store/useAuthStore';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: appEnv.apiBaseUrl,
   withCredentials: true,
   timeout: 20000,
+  ...(appEnv.standaloneDemo ? { adapter: standaloneDemoAdapter } : {}),
   headers: {
     'Content-Type': 'application/json',
   },
@@ -35,6 +38,9 @@ api.interceptors.response.use(
     const isAuthLoginCall = originalRequest?.url?.includes('/auth/login');
 
     if (status === 401 && !originalRequest?._retry && !isAuthRefreshCall && !isAuthLoginCall) {
+      if (appEnv.standaloneDemo) {
+        return Promise.reject(error);
+      }
       originalRequest._retry = true;
       try {
         if (!refreshPromise) {

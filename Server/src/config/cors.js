@@ -1,12 +1,40 @@
 import env from './env.js';
 
+function wildcardMatch(pattern, origin) {
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-zA-Z0-9-]+');
+  return new RegExp(`^${escaped}$`, 'i').test(origin);
+}
+
+export function isOriginAllowed(origin) {
+  if (!origin) return true;
+  const normalized = origin.trim().replace(/\/+$/, '');
+
+  for (const allowed of env.corsOrigins) {
+    if (allowed === normalized) return true;
+    if (allowed.includes('*') && wildcardMatch(allowed, normalized)) return true;
+
+    const vercelMatch = allowed.match(/^(https:\/\/)([a-z0-9-]+)\.vercel\.app$/i);
+    if (vercelMatch) {
+      const previewRegex = new RegExp(`^${vercelMatch[1]}${vercelMatch[2]}-[a-z0-9-]+\\.vercel\\.app$`, 'i');
+      if (previewRegex.test(normalized)) return true;
+    }
+  }
+
+  // On Render deployments without custom CORS_ORIGINS configured, allow the app's Vercel domains
+  // rather than throwing a 500 CORS error on preview/production URLs.
+  if (
+    process.env.RENDER === 'true' &&
+    /^https:\/\/hostelz{1,3}(?:-[a-z0-9-]+)*\.vercel\.app$/i.test(normalized)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 const corsOptions = {
   origin(origin, callback) {
-    if (!origin) return callback(null, true);
-    if (env.corsOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    return callback(null, isOriginAllowed(origin));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

@@ -1,4 +1,6 @@
 import api from './api';
+import { appEnv } from '../config/env';
+import { buildStandaloneReceiptUrl } from '../demo/standaloneApiAdapter';
 
 export const paymentService = {
   createOrder: async (payload, idempotencyKey) =>
@@ -11,5 +13,7 @@ export const paymentService = {
   getMyRentAccount: async () => (await api.get('/rent/my-account')).data.data,
   recordOffline: async (payload) => (await api.post('/payments/offline', payload)).data.data,
   getReceiptPdfUrl: (receiptId) =>
-    `${import.meta.env.VITE_API_BASE_URL}/payments/receipts/${receiptId}/pdf`,
+    appEnv.standaloneDemo
+      ? buildStandaloneReceiptUrl(receiptId)
+      : `${appEnv.apiBaseUrl}/payments/receipts/${receiptId}/pdf`,
 };

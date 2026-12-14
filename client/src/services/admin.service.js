@@ -1,4 +1,6 @@
 import api from './api';
+import { appEnv } from '../config/env';
+import { buildStandaloneCsvUrl } from '../demo/standaloneApiAdapter';
 
 export const adminService = {
   getOverview: async () => (await api.get('/admin/overview')).data.data,
@@ -22,5 +24,7 @@ export const adminService = {
   createTeamMember: async (payload) => (await api.post('/admin/team', payload)).data.data,
   upsertSetting: async (payload) => (await api.post('/admin/settings', payload)).data.data,
   getExportUrl: (resource, format = 'csv') =>
-    `${import.meta.env.VITE_API_BASE_URL}/admin/reports/${resource}?format=${format}`,
+    appEnv.standaloneDemo
+      ? buildStandaloneCsvUrl('admin', resource)
+      : `${appEnv.apiBaseUrl}/admin/reports/${resource}?format=${format}`,
 };

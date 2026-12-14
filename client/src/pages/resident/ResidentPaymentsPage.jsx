@@ -14,7 +14,18 @@ export default function ResidentPaymentsPage() {
   const payMut = useMutation({
     mutationFn: (invoiceId) =>
       paymentService.createOrder({ purpose: 'RENT_INVOICE', targetId: invoiceId }, `PAY-INV-${invoiceId}`),
-    onSuccess: (order) => {
+    onSuccess: async (order) => {
+      if (order.demoCompleted) {
+        await paymentService.verifyOrder({
+          orderId: order.orderId,
+          paymentId: `pay_demo_${Date.now()}`,
+          signature: 'demo_sig',
+        });
+        toast.success('Rent payment confirmed & digital receipt issued!');
+        queryClient.invalidateQueries({ queryKey: ['rent-account'] });
+        queryClient.invalidateQueries({ queryKey: ['my-stay'] });
+        return;
+      }
       if (window.Razorpay) {
         const rzp = new window.Razorpay({
           key: order.keyId,

@@ -65,6 +65,18 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     expect(authRes.status).toBe(200);
     expect(authRes.body.data.authenticated).toBe(true);
     expect(authRes.body.data.user.email).toBe('customer@hostelzzz.in');
+
+    const allowedCors = await request(app)
+      .get('/api/v1/auth/capabilities')
+      .set('Origin', 'http://localhost:5173');
+    expect(allowedCors.status).toBe(200);
+    expect(allowedCors.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+
+    const blockedCors = await request(app)
+      .get('/api/v1/auth/capabilities')
+      .set('Origin', 'https://untrusted.example.com');
+    expect(blockedCors.status).toBe(200);
+    expect(blockedCors.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   it('handles registration, login, refresh token rotation, and reuse revocation', async () => {

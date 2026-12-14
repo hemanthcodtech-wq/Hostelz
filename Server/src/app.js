@@ -32,8 +32,14 @@ function sanitizeObjectKeys(obj) {
 export function createApp() {
   const app = express();
 
-  if (env.TRUST_PROXY > 0) {
-    app.set('trust proxy', env.TRUST_PROXY);
+  const proxyHops =
+    env.TRUST_PROXY > 0
+      ? env.TRUST_PROXY
+      : env.NODE_ENV === 'production' || process.env.RENDER === 'true'
+        ? 1
+        : 0;
+  if (proxyHops > 0) {
+    app.set('trust proxy', proxyHops);
   }
 
   app.use(

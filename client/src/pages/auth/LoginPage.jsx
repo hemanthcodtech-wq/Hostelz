@@ -82,6 +82,10 @@ export default function LoginPage({ portal = 'CUSTOMER' }) {
   };
 
   const handleGoogleLogin = () => {
+    if (import.meta.env.VITE_STANDALONE_DEMO === 'true') {
+      toast.info('Standalone UI Mode: Click one of the Demo Accounts below to sign in instantly.');
+      return;
+    }
     if (!capabilitiesQuery.data?.integrations?.googleOAuth) {
       toast.warning(
         'Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). Please login with email/mobile & password.'

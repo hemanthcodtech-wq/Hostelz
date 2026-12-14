@@ -1,4 +1,6 @@
 import api from './api';
+import { appEnv } from '../config/env';
+import { buildStandaloneCsvUrl } from '../demo/standaloneApiAdapter';
 
 export const ownerService = {
   getDashboard: async (params) => (await api.get('/owner/dashboard', { params })).data.data,
@@ -47,5 +49,7 @@ export const ownerService = {
   getSubscriptionAndCommissions: async () => (await api.get('/subscriptions')).data.data,
   changeSubscriptionPlan: async (payload) => (await api.post('/subscriptions/change', payload)).data.data,
   getExportUrl: (reportType, format = 'csv') =>
-    `${import.meta.env.VITE_API_BASE_URL}/reports/owner/${reportType}?format=${format}`,
+    appEnv.standaloneDemo
+      ? buildStandaloneCsvUrl('owner', reportType)
+      : `${appEnv.apiBaseUrl}/reports/owner/${reportType}?format=${format}`,
 };

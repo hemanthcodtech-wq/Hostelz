@@ -16,23 +16,45 @@ import {
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { serviceUnavailable } from '../utils/ApiError.js';
 
-function setRefreshCookie(res, refreshToken) {
-  res.cookie('hz_refresh_token', refreshToken, {
+function getRefreshCookieOptions(req) {
+  const originHeader = req?.headers?.origin;
+  const reqHost = (req?.get?.('x-forwarded-host') || req?.get?.('host') || '').split(':')[0].toLowerCase();
+  let originHost = '';
+  let originIsHttps = false;
+  if (originHeader) {
+    try {
+      const parsed = new URL(originHeader);
+      originHost = parsed.hostname.toLowerCase();
+      originIsHttps = parsed.protocol === 'https:';
+    } catch {
+      // Ignore malformed Origin header
+    }
+  }
+  const isHttps = Boolean(req?.secure || req?.get?.('x-forwarded-proto') === 'https' || originIsHttps);
+  const isCrossSiteHttps = Boolean(isHttps && originHost && reqHost && originHost !== reqHost);
+
+  return {
     httpOnly: true,
-    secure: env.COOKIE_SECURE,
-    sameSite: env.COOKIE_SAME_SITE,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    secure: env.COOKIE_SECURE || isCrossSiteHttps,
+    sameSite: isCrossSiteHttps ? 'none' : env.COOKIE_SAME_SITE,
     path: '/api/v1/auth',
+  };
+}
+
+function setRefreshCookie(res, refreshToken, req) {
+  res.cookie('hz_refresh_token', refreshToken, {
+    ...getRefreshCookieOptions(req),
+    maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 }
 
-function clearRefreshCookie(res) {
-  res.clearCookie('hz_refresh_token', { path: '/api/v1/auth' });
+function clearRefreshCookie(res, req) {
+  res.clearCookie('hz_refresh_token', getRefreshCookieOptions(req));
 }
 
 export const registerCustomerCtrl = asyncHandler(async (req, res) => {
   const result = await registerCustomer(req.body, req);
-  setRefreshCookie(res, result.refreshToken);
+  setRefreshCookie(res, result.refreshToken, req);
   return sendResponse(res, {
     statusCode: 201,
     message: 'Account registered successfully',
@@ -42,7 +64,7 @@ export const registerCustomerCtrl = asyncHandler(async (req, res) => {
 
 export const registerOwnerCtrl = asyncHandler(async (req, res) => {
   const result = await registerOwner(req.body, req);
-  setRefreshCookie(res, result.refreshToken);
+  setRefreshCookie(res, result.refreshToken, req);
   return sendResponse(res, {
     statusCode: 201,
     message: 'Owner organization created successfully',
@@ -59,7 +81,7 @@ export const loginCtrl = asyncHandler(async (req, res) => {
       data: { mfaRequired: true, userId: result.userId },
     });
   }
-  setRefreshCookie(res, result.refreshToken);
+  setRefreshCookie(res, result.refreshToken, req);
   return sendResponse(res, {
     message: 'Logged in successfully',
     data: { user: result.user, memberships: result.memberships, accessToken: result.accessToken },
@@ -69,7 +91,7 @@ export const loginCtrl = asyncHandler(async (req, res) => {
 export const refreshCtrl = asyncHandler(async (req, res) => {
   const token = req.cookies?.hz_refresh_token || req.body?.refreshToken;
   const result = await refreshSession(token, req);
-  setRefreshCookie(res, result.refreshToken);
+  setRefreshCookie(res, result.refreshToken, req);
   return sendResponse(res, {
     message: 'Session refreshed',
     data: { user: result.user, memberships: result.memberships, accessToken: result.accessToken },
@@ -86,7 +108,7 @@ export const sessionCtrl = asyncHandler(async (req, res) => {
   }
   try {
     const result = await refreshSession(token, req);
-    setRefreshCookie(res, result.refreshToken);
+    setRefreshCookie(res, result.refreshToken, req);
     return sendResponse(res, {
       message: 'Session active',
       data: {
@@ -97,7 +119,7 @@ export const sessionCtrl = asyncHandler(async (req, res) => {
       },
     });
   } catch {
-    clearRefreshCookie(res);
+    clearRefreshCookie(res, req);
     return sendResponse(res, {
       message: 'Session expired or unavailable',
       data: { authenticated: false, user: null, memberships: [], accessToken: null },
@@ -108,7 +130,7 @@ export const sessionCtrl = asyncHandler(async (req, res) => {
 export const logoutCtrl = asyncHandler(async (req, res) => {
   const token = req.cookies?.hz_refresh_token;
   await logoutSession(token, req.user?._id, Boolean(req.body?.allDevices));
-  clearRefreshCookie(res);
+  clearRefreshCookie(res, req);
   return sendResponse(res, { message: 'Logged out successfully' });
 });
 
@@ -125,7 +147,7 @@ export const requestOtpCtrl = asyncHandler(async (req, res) => {
 export const verifyOtpCtrl = asyncHandler(async (req, res) => {
   const result = await verifyOtpCode(req.body, req);
   if (result.refreshToken) {
-    setRefreshCookie(res, result.refreshToken);
+    setRefreshCookie(res, result.refreshToken, req);
   }
   return sendResponse(res, {
     message: 'OTP verified successfully',
