@@ -191,7 +191,7 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     },
     {
       code: 'GROWTH',
-      name: 'Growth SaaS',
+      name: 'Growth Plan',
       description: 'Complete multi-property hostel, PG & co-living operations suite.',
       billingCycles: { monthlyPaise: 249900, quarterlyPaise: 679900, annualPaise: 2499900 },
       limits: { maxProperties: 10, maxBeds: 600, maxStaff: 30 },

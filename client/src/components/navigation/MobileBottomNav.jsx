@@ -3,11 +3,15 @@ import { Home, CalendarCheck2, Search, BedDouble, User } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 
-export default function MobileBottomNav() {
+export default function MobileBottomNav({
+  items,
+  visibilityClass = 'md:hidden',
+  layoutGroupId = 'mobileBottomActiveGlow',
+}) {
   const { t } = useTranslation();
   const location = useLocation();
 
-  const navItems = [
+  const navItems = items || [
     { to: '/', label: t('navHome'), icon: Home, exact: true },
     { to: '/bookings', label: t('navBookings'), icon: CalendarCheck2 },
     { to: '/explore', label: t('navExplore'), icon: Search, isCenter: true },
@@ -18,7 +22,7 @@ export default function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none"
+      className={`${visibilityClass} fixed bottom-0 inset-x-0 z-40 pointer-events-none`}
     >
       <div className="relative w-full pointer-events-auto">
         {/* Flush White Notched Footer SVG — Zero gap below */}
@@ -85,7 +89,7 @@ export default function MobileBottomNav() {
               >
                 {isActive && (
                   <motion.span
-                    layoutId="mobileBottomActiveGlow"
+                    layoutId={layoutGroupId}
                     transition={{ duration: 0.2 }}
                     className="absolute inset-x-2 top-0 bottom-0 rounded-2xl bg-[radial-gradient(circle,rgba(25,184,75,0.22)_0%,transparent_72%)] pointer-events-none"
                   />

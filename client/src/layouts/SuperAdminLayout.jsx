@@ -1,22 +1,25 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   BadgeCheck,
+  BedDouble,
+  Bell,
   Building2,
+  Calculator,
   CreditCard,
   FileBarChart,
+  FileText,
   Headphones,
+  Home,
   Image,
   Landmark,
   Layers,
   LayoutDashboard,
   ListChecks,
-  LogOut,
+  Lock,
   MapPin,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
+  MessageSquareWarning,
   ReceiptText,
   RefreshCcw,
   Settings,
@@ -24,44 +27,137 @@ import {
   Star,
   Tag,
   UserCog,
+  UserPlus,
   Users,
-  X,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { appEnv } from '../config/env';
 import { useAuthStore } from '../store/useAuthStore';
 import { authService } from '../services/auth.service';
-import HostelzzzLogo from '../components/common/HostelzzzLogo';
+import { adminService } from '../services/admin.service';
+import BrandHeader from '../components/common/BrandHeader';
+import PortalTopHeader from '../components/common/PortalTopHeader';
+import PortalWaveFooter from '../components/common/PortalWaveFooter';
+import {
+  BuildingHeaderArt,
+  CalendarHeaderArt,
+  ShieldCheckHeaderArt,
+} from '../components/common/HeaderIllustrations';
+import MobileBottomNav from '../components/navigation/MobileBottomNav';
+import PortalDrawer from '../components/navigation/PortalDrawer';
+import PortalSidebarPanel from '../components/navigation/PortalSidebarPanel';
 
-const ADMIN_NAV = [
-  { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { to: '/admin/owners', label: 'Owner Organizations', icon: Building2 },
-  { to: '/admin/brands', label: 'Brands', icon: Layers },
-  { to: '/admin/properties', label: 'Properties', icon: Building2 },
-  { to: '/admin/verifications', label: 'Verification Requests', icon: BadgeCheck },
-  { to: '/admin/customers', label: 'Customers', icon: Users },
-  { to: '/admin/residents', label: 'Residents', icon: Users },
-  { to: '/admin/bookings', label: 'Marketplace Bookings', icon: ListChecks },
-  { to: '/admin/plans', label: 'Subscription Plans', icon: CreditCard },
-  { to: '/admin/subscriptions', label: 'Subscriptions', icon: CreditCard },
-  { to: '/admin/commissions', label: 'Commissions', icon: Landmark },
-  { to: '/admin/settlements', label: 'Settlements', icon: Landmark },
-  { to: '/admin/transactions', label: 'Transactions', icon: ReceiptText },
-  { to: '/admin/refunds', label: 'Refunds', icon: RefreshCcw },
-  { to: '/admin/locations', label: 'Locations', icon: MapPin },
-  { to: '/admin/categories', label: 'Categories & Amenities', icon: Layers },
-  { to: '/admin/banners', label: 'Banners & Offers', icon: Image },
-  { to: '/admin/reviews', label: 'Reviews Moderation', icon: Star },
-  { to: '/admin/support', label: 'Support & Leads', icon: Headphones },
-  { to: '/admin/team', label: 'Internal Team', icon: UserCog },
-  { to: '/admin/reports', label: 'Reports & Analytics', icon: FileBarChart },
-  { to: '/admin/audit-logs', label: 'Audit Logs', icon: Activity },
-  { to: '/admin/settings', label: 'Platform Settings', icon: Settings },
+const ADMIN_SECTIONS = [
+  {
+    title: 'Users, Clients & Inventory',
+    items: [
+      { to: '/admin/dashboard', label: 'Dashboard Overview', icon: LayoutDashboard, color: 'text-[#19B84B]', exact: true },
+      { to: '/admin/customers', label: 'Customer Directory', icon: Users, color: 'text-[#007F80]' },
+      { to: '/admin/residents', label: 'Resident Directory', icon: Users, color: 'text-[#063B49]' },
+      { to: '/admin/owners', label: 'Property Owners (Clients)', icon: Building2, color: 'text-[#007F80]' },
+      { to: '/admin/brands', label: 'Brands', icon: Layers, color: 'text-indigo-500' },
+      { to: '/admin/properties', label: 'Properties', icon: Building2, color: 'text-sky-600' },
+      { to: '/admin/verifications', label: 'Verification Queue', icon: BadgeCheck, color: 'text-[#19B84B]' },
+      { to: '/admin/inventory', label: 'Rooms & Bed Inventory', icon: BedDouble, color: 'text-[#007F80]' },
+      { to: '/admin/bookings', label: 'Bookings', icon: ListChecks, color: 'text-amber-500' },
+    ],
+  },
+  {
+    title: 'Revenue, Plans & Finance',
+    items: [
+      { to: '/admin/finance', label: 'Revenue & Finance', icon: Landmark, color: 'text-[#19B84B]' },
+      { to: '/admin/plans', label: 'Subscription Plans', icon: CreditCard, color: 'text-[#007F80]' },
+      { to: '/admin/subscriptions', label: 'Owner Subscriptions', icon: CreditCard, color: 'text-[#19B84B]' },
+      { to: '/admin/commission-settings', label: 'Commission Settings', icon: Calculator, color: 'text-[#063B49]' },
+      { to: '/admin/commissions', label: 'Commissions', icon: Landmark, color: 'text-emerald-600' },
+      { to: '/admin/settlements', label: 'Settlements', icon: Landmark, color: 'text-[#063B49]' },
+      { to: '/admin/transactions', label: 'Transactions', icon: ReceiptText, color: 'text-sky-600' },
+      { to: '/admin/refunds', label: 'Cancellations & Refunds', icon: RefreshCcw, color: 'text-rose-500' },
+    ],
+  },
+  {
+    title: 'Operations, Team & Content',
+    items: [
+      { to: '/admin/leads', label: 'Owner Leads & Onboarding', icon: UserPlus, color: 'text-[#19B84B]' },
+      { to: '/admin/offers', label: 'Offers & Promotions', icon: Tag, color: 'text-amber-500' },
+      { to: '/admin/locations', label: 'Locations', icon: MapPin, color: 'text-[#19B84B]' },
+      { to: '/admin/categories', label: 'Categories', icon: Layers, color: 'text-[#007F80]' },
+      { to: '/admin/amenities', label: 'Amenities', icon: Layers, color: 'text-sky-600' },
+      { to: '/admin/banners', label: 'Banners', icon: Image, color: 'text-amber-500' },
+      { to: '/admin/content', label: 'CMS FAQs & Policies', icon: FileText, color: 'text-[#063B49]' },
+      { to: '/admin/notifications', label: 'Notifications Hub', icon: Bell, color: 'text-amber-500' },
+      { to: '/admin/support', label: 'Complaints & Support', icon: Headphones, color: 'text-[#19B84B]' },
+      { to: '/admin/community-moderation', label: 'Community Moderation', icon: MessageSquareWarning, color: 'text-rose-500' },
+      { to: '/admin/reviews', label: 'Reviews Moderation', icon: Star, color: 'text-amber-500' },
+    ],
+  },
+  {
+    title: 'Reports, Security & Settings',
+    items: [
+      { to: '/admin/reports', label: 'Reports & Analytics', icon: FileBarChart, color: 'text-[#19B84B]' },
+      { to: '/admin/team', label: 'Internal Team', icon: UserCog, color: 'text-[#007F80]' },
+      { to: '/admin/roles', label: 'Roles & Permissions', icon: Lock, color: 'text-[#063B49]' },
+      { to: '/admin/audit-logs', label: 'Audit Logs & Security', icon: Activity, color: 'text-rose-500' },
+      { to: '/admin/settings', label: 'General Settings', icon: Settings, color: 'text-slate-600' },
+    ],
+  },
 ];
+
+function resolveAdminMobileHeader(pathname) {
+  if (pathname.startsWith('/admin/verifications')) {
+    return {
+      title: 'Verification Queue',
+      subtitle: 'Approve or reject property compliance & KYC requests',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/admin/inventory')) {
+    return {
+      title: 'Bed Inventory',
+      subtitle: 'Synchronized room & bed availability monitor',
+      illustration: <BuildingHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/admin/owners') || pathname.startsWith('/admin/properties') || pathname.startsWith('/admin/brands') || pathname.startsWith('/admin/leads')) {
+    return {
+      title: 'Clients & Listings',
+      subtitle: 'Govern owner organizations, brands & live stays',
+      illustration: <BuildingHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/admin/finance') || pathname.startsWith('/admin/commissions') || pathname.startsWith('/admin/commission-settings') || pathname.startsWith('/admin/settlements') || pathname.startsWith('/admin/plans') || pathname.startsWith('/admin/subscriptions') || pathname.startsWith('/admin/transactions') || pathname.startsWith('/admin/refunds')) {
+    return {
+      title: 'Revenue & Finance',
+      subtitle: 'Platform revenue, plans, commissions & settlements',
+      illustration: <CalendarHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/admin/settings') || pathname.startsWith('/admin/audit-logs') || pathname.startsWith('/admin/team') || pathname.startsWith('/admin/roles')) {
+    return {
+      title: 'Team & Security',
+      subtitle: 'Internal roles, permissions & audit trail',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
+  return {
+    title: 'Super Admin',
+    subtitle: 'Central platform oversight, billing & marketplace health',
+    illustration: <ShieldCheckHeaderArt />,
+  };
+}
 
 export default function SuperAdminLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, clearAuth } = useAuthStore();
+
+  const overviewQuery = useQuery({
+    queryKey: ['admin', 'overview'],
+    queryFn: adminService.getOverview,
+    staleTime: 60000,
+  });
 
   const handleLogout = async () => {
     try {
@@ -73,147 +169,160 @@ export default function SuperAdminLayout() {
     navigate('/admin/login');
   };
 
+  const metrics = overviewQuery.data?.metrics || {};
+  const hasOwnerAccess = appEnv.standaloneDemo || user?.roles?.some((r) =>
+    ['OWNER', 'PROPERTY_MANAGER', 'WARDEN', 'ACCOUNTANT'].includes(r)
+  );
+  const mobileHeader = resolveAdminMobileHeader(location.pathname);
+
+  const adminBottomItems = [
+    { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
+    { to: '/admin/properties', label: 'Properties', icon: Building2 },
+    { to: '/admin/verifications', label: 'Verify', icon: BadgeCheck, isCenter: true },
+    { to: '/admin/finance', label: 'Finance', icon: Landmark },
+    { to: '/admin/settings', label: 'Settings', icon: Settings },
+  ];
+
+  const portalSwitches = [
+    { label: 'Customer Marketplace', to: '/', icon: Home, iconColor: 'text-[#19B84B]' },
+    ...(hasOwnerAccess
+      ? [{ label: 'Owner Portal', to: '/owner/dashboard', icon: Building2, iconColor: 'text-[#007F80]' }]
+      : []),
+  ];
+
   return (
-    <div className="min-h-dvh bg-[#F7FAFC] flex">
-      <aside
-        className={`hidden lg:flex flex-col bg-[#04232F] text-white transition-all duration-200 shrink-0 sticky top-0 h-dvh ${
-          collapsed ? 'w-20' : 'w-64'
-        }`}
-      >
-        <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
-          {!collapsed && <HostelzzzLogo theme="dark" size="sm" showTagline={false} />}
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            aria-label="Toggle sidebar"
-            className="p-2 rounded-xl hover:bg-white/10 cursor-pointer ml-auto"
-          >
-            {collapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
-          </button>
-        </div>
+    <div className="min-h-dvh flex flex-col bg-[#F7FAFC]">
+      {/* Mobile Customer-Matched Sticky Header + Animated Wave Sub-Header */}
+      <BrandHeader
+        badgeText="Super Admin Governance"
+        title={mobileHeader.title}
+        subtitle={mobileHeader.subtitle}
+        illustration={mobileHeader.illustration}
+        onMenuClick={() => setMobileOpen(true)}
+        logoTo="/admin/dashboard"
+        notificationsTo="/admin/notifications"
+        profileTo="/admin/settings"
+      />
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1 no-scrollbar">
-          {ADMIN_NAV.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition ${
-                    isActive
-                      ? 'bg-[#007F80] text-white font-semibold'
-                      : 'text-white/75 hover:bg-white/10 hover:text-white'
-                  }`
-                }
-                title={collapsed ? item.label : undefined}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </NavLink>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 border-t border-white/10 space-y-1">
-          <Link to="/" className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-white/80 hover:bg-white/10">
-            <Tag className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Marketplace</span>}
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-rose-300 hover:bg-white/10 cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Logout</span>}
-          </button>
-        </div>
-      </aside>
-
-      {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#04232F] text-white flex flex-col h-full">
-            <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
-              <HostelzzzLogo theme="dark" size="sm" showTagline={false} />
-              <button type="button" onClick={() => setMobileOpen(false)} className="p-2 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-              {ADMIN_NAV.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-xl text-sm ${
-                        isActive ? 'bg-[#007F80] text-white font-semibold' : 'text-white/80'
-                      }`
-                    }
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
-          </aside>
-        </div>
-      )}
-
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile Branded Header Strip */}
-        <div
-          className="lg:hidden sticky top-0 z-40 text-white px-4 pt-3 pb-6"
-          style={{ background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)' }}
-        >
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open admin menu"
-              className="p-2 -ml-2 rounded-xl hover:bg-white/10 cursor-pointer"
+      {/* Desktop & Tablet Sticky Forest-Teal Header (Exact Customer Design) */}
+      <PortalTopHeader
+        logoTo="/admin/dashboard"
+        onTabletDrawerOpen={() => setMobileOpen(true)}
+        leftSlot={(
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-[#A7F3D0]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#19B84B]" />
+            <span>Platform Control</span>
+          </div>
+        )}
+        navVisibilityClass="hidden xl:flex"
+        navItems={[
+          { to: '/admin/dashboard', label: 'Overview', exact: true },
+          { to: '/admin/properties', label: 'Properties' },
+          { to: '/admin/verifications', label: 'Verifications' },
+          { to: '/admin/finance', label: 'Finance' },
+          { to: '/admin/reports', label: 'Reports' },
+        ]}
+        rightSlot={(
+          <>
+            <Link
+              to="/"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition"
             >
-              <Menu className="w-6 h-6 text-white" />
-            </button>
-            <HostelzzzLogo theme="dark" size="sm" showTagline />
-            <div className="w-8 h-8 rounded-full bg-white/15 text-white text-xs font-bold flex items-center justify-center border border-white/50">
-              {user?.fullName?.slice(0, 2).toUpperCase()}
-            </div>
-          </div>
-          <svg viewBox="0 0 390 26" preserveAspectRatio="none" className="absolute bottom-0 left-0 right-0 w-full h-5 pointer-events-none">
-            <path d="M0 16 C115 26, 225 4, 390 12 L390 26 L0 26 Z" fill="#19B84B" fillOpacity="0.6" />
-            <path d="M0 18 C125 28, 240 8, 390 16 L390 26 L0 26 Z" fill="#FFFFFF" />
-          </svg>
-        </div>
+              <Home className="w-3.5 h-3.5 text-[#A3E635]" />
+              Marketplace
+            </Link>
+            {hasOwnerAccess && (
+              <Link
+                to="/owner/dashboard"
+                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#19B84B] text-white text-xs font-bold hover:opacity-95 transition"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                Owner Portal
+              </Link>
+            )}
+          </>
+        )}
+        user={user}
+        profileTo="/admin/settings"
+        profileSublabel="Super Admin"
+        loginTo="/admin/login"
+        notificationsTo="/admin/notifications"
+      />
 
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] text-xs font-bold">
-              <ShieldCheck className="w-4 h-4 text-[#19B84B]" />
-              Hostelzzz Super Admin Governance
-            </div>
-          </div>
+      {/* Centered Customer-Style Container with Collapsible Card Sidebar + Content */}
+      <div className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-4 md:py-7 flex items-start gap-6">
+        <PortalSidebarPanel
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((c) => !c)}
+          user={user}
+          portalRoleLabel="Super Admin"
+          profileTo="/admin/settings"
+          stats={[
+            { label: 'Owners', value: metrics.totalOwners ?? 0, color: 'text-[#063B49]' },
+            { label: 'Verified', value: metrics.verifiedProperties ?? 0, color: 'text-[#19B84B]' },
+            { label: 'Pending', value: metrics.pendingVerifications ?? 0, color: 'text-amber-600' },
+          ]}
+          portalSwitches={portalSwitches}
+          sections={ADMIN_SECTIONS}
+          onLogout={handleLogout}
+        />
 
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-bold text-[#101820]">{user?.fullName}</div>
-              <div className="text-[10px] text-[#007F80] font-semibold">{user?.roles?.join(', ')}</div>
-            </div>
-            <div className="w-8 h-8 rounded-full bg-[#063B49] text-white text-xs font-bold flex items-center justify-center">
-              {user?.fullName?.slice(0, 2).toUpperCase()}
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 min-w-0 pb-28 md:pb-6">
           <Outlet />
         </main>
       </div>
+
+      {/* Desktop Branded Wavy Forest-Teal Footer (Exact Customer Design) */}
+      <PortalWaveFooter
+        description="Hostelzzz Central Platform Administration for marketplace governance, subscription plan enforcement, first-month commissions & audit telemetry."
+        columns={[
+          {
+            heading: 'Marketplace Governance',
+            links: [
+              { to: '/admin/dashboard', label: 'Executive Overview' },
+              { to: '/admin/owners', label: 'Owner Organizations' },
+              { to: '/admin/properties', label: 'All Properties' },
+              { to: '/admin/verifications', label: 'Verification Queue' },
+            ],
+          },
+          {
+            heading: 'Plans & Commissions',
+            links: [
+              { to: '/admin/plans', label: 'Subscription Plans' },
+              { to: '/admin/commissions', label: 'Commission Ledger' },
+              { to: '/admin/settlements', label: 'Owner Settlements' },
+              { to: '/admin/refunds', label: 'Refund Moderation' },
+            ],
+          },
+          {
+            heading: 'Ecosystem & Logs',
+            links: [
+              { to: '/', label: 'Customer Marketplace' },
+              { to: '/owner/dashboard', label: 'Owner Portal' },
+              { to: '/admin/team', label: 'Internal Team' },
+              { to: '/admin/audit-logs', label: 'Audit Logs' },
+            ],
+          },
+        ]}
+      />
+
+      {/* Customer-Style Slide-Out Drawer (Mobile & Tablet) */}
+      <PortalDrawer
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        user={user}
+        onLogout={handleLogout}
+        profilePath="/admin/settings"
+        loginPath="/admin/login"
+        welcomeTitle="Hostelzzz Super Admin"
+        welcomeSubtitle="Central governance & platform control"
+        verifiedLabel="Super Admin"
+        portalSwitches={portalSwitches}
+        sections={ADMIN_SECTIONS}
+      />
+
+      {/* Mobile Notched 5-Tab Bottom Navigation */}
+      <MobileBottomNav items={adminBottomItems} visibilityClass="md:hidden" layoutGroupId="adminBottomGlow" />
     </div>
   );
 }

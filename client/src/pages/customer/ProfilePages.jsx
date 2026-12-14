@@ -323,7 +323,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   to="/owner/dashboard"
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#063B49] text-white text-xs font-bold"
                 >
-                  <Building2 className="w-4 h-4" /> Open Owner SaaS Dashboard
+                  <Building2 className="w-4 h-4" /> Open Owner Portal Dashboard
                 </Link>
               )}
               {user?.roles?.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_')) && (

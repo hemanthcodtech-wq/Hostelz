@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   BarChart3,
   BedDouble,
   Building2,
@@ -8,52 +9,149 @@ import {
   CreditCard,
   FileSpreadsheet,
   Headphones,
+  Home,
+  Landmark,
   Layers,
   LayoutDashboard,
+  Lock,
   LogOut,
   Megaphone,
-  Menu,
+  MessageSquare,
   MessageSquareWarning,
-  PanelLeftClose,
-  PanelLeftOpen,
   Receipt,
+  ReceiptText,
   Settings,
+  ShieldCheck,
+  Sparkles,
   Tag,
   UserCheck,
   Users,
   Utensils,
   Wallet,
-  Wrench,
-  X,
+  Wifi,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { appEnv } from '../config/env';
 import { useAuthStore } from '../store/useAuthStore';
 import { authService } from '../services/auth.service';
 import { ownerService } from '../services/owner.service';
-import HostelzzzLogo from '../components/common/HostelzzzLogo';
+import BrandHeader from '../components/common/BrandHeader';
+import PortalTopHeader from '../components/common/PortalTopHeader';
+import PortalWaveFooter from '../components/common/PortalWaveFooter';
+import {
+  BuildingHeaderArt,
+  CalendarHeaderArt,
+  MyStayHeaderArt,
+  ShieldCheckHeaderArt,
+} from '../components/common/HeaderIllustrations';
+import MobileBottomNav from '../components/navigation/MobileBottomNav';
+import PortalDrawer from '../components/navigation/PortalDrawer';
+import PortalSidebarPanel from '../components/navigation/PortalSidebarPanel';
 
-const OWNER_NAV = [
-  { to: '/owner/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/owner/brands', label: 'Brands', icon: Layers },
-  { to: '/owner/properties', label: 'Properties', icon: Building2 },
-  { to: '/owner/inventory', label: 'Rooms & Beds', icon: BedDouble },
-  { to: '/owner/bookings', label: 'Bookings', icon: CalendarCheck2 },
-  { to: '/owner/residents', label: 'Residents', icon: UserCheck },
-  { to: '/owner/rent', label: 'Rent & Collections', icon: Wallet },
-  { to: '/owner/food', label: 'Food & Meal RSVP', icon: Utensils },
-  { to: '/owner/complaints', label: 'Complaints & Services', icon: MessageSquareWarning },
-  { to: '/owner/staff', label: 'Staff Management', icon: Users },
-  { to: '/owner/expenses', label: 'Expenses', icon: Receipt },
-  { to: '/owner/offers', label: 'Offers & Coupons', icon: Tag },
-  { to: '/owner/announcements', label: 'Announcements', icon: Megaphone },
-  { to: '/owner/reports', label: 'Reports & Exports', icon: FileSpreadsheet },
-  { to: '/owner/subscription', label: 'Subscription & Billing', icon: CreditCard },
-  { to: '/owner/commissions', label: 'Commissions & Settlements', icon: BarChart3 },
-  { to: '/owner/settings', label: 'Settings', icon: Settings },
+const OWNER_SECTIONS = [
+  {
+    title: 'Portfolio & Inventory',
+    items: [
+      { to: '/owner/dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-[#19B84B]', exact: true },
+      { to: '/owner/brands', label: 'Brands', icon: Layers, color: 'text-indigo-500' },
+      { to: '/owner/properties', label: 'Properties', icon: Building2, color: 'text-sky-600' },
+      { to: '/owner/rooms', label: 'Floors & Rooms', icon: Building2, color: 'text-[#007F80]' },
+      { to: '/owner/inventory', label: 'Bed Inventory', icon: BedDouble, color: 'text-[#063B49]' },
+      { to: '/owner/vacancy', label: 'Vacancy Opportunities', icon: Sparkles, color: 'text-[#19B84B]' },
+    ],
+  },
+  {
+    title: 'Bookings & Resident Lifecycle',
+    items: [
+      { to: '/owner/bookings', label: 'Booking Requests', icon: CalendarCheck2, color: 'text-[#007F80]' },
+      { to: '/owner/check-ins', label: 'Check-In Desk', icon: UserCheck, color: 'text-[#19B84B]' },
+      { to: '/owner/residents', label: 'Active Residents', icon: Users, color: 'text-[#063B49]' },
+      { to: '/owner/checkouts', label: 'Checkouts & Notices', icon: LogOut, color: 'text-amber-600' },
+      { to: '/owner/property-services', label: 'Wi-Fi & Services', icon: Wifi, color: 'text-[#007F80]' },
+      { to: '/owner/community', label: 'Community Chat', icon: MessageSquare, color: 'text-sky-600' },
+    ],
+  },
+  {
+    title: 'Rent, Finance & Kitchen',
+    items: [
+      { to: '/owner/finance', label: 'Finance Dashboard', icon: Landmark, color: 'text-[#19B84B]' },
+      { to: '/owner/rent', label: 'Rent Management', icon: Wallet, color: 'text-[#19B84B]' },
+      { to: '/owner/dues', label: 'Pending Dues', icon: AlertCircle, color: 'text-rose-500' },
+      { to: '/owner/deposits', label: 'Security Deposits', icon: ShieldCheck, color: 'text-[#007F80]' },
+      { to: '/owner/payments', label: 'Payments History', icon: ReceiptText, color: 'text-sky-600' },
+      { to: '/owner/expenses', label: 'Expenses', icon: Receipt, color: 'text-orange-500' },
+      { to: '/owner/food', label: 'Food Menu & RSVP', icon: Utensils, color: 'text-amber-500' },
+    ],
+  },
+  {
+    title: 'Team, Growth & Billing',
+    items: [
+      { to: '/owner/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning, color: 'text-rose-500' },
+      { to: '/owner/announcements', label: 'Announcements', icon: Megaphone, color: 'text-[#007F80]' },
+      { to: '/owner/staff', label: 'Staff & Attendance', icon: Users, color: 'text-[#007F80]' },
+      { to: '/owner/roles', label: 'Staff Roles & Access', icon: Lock, color: 'text-[#063B49]' },
+      { to: '/owner/offers', label: 'Offers & Promotions', icon: Tag, color: 'text-amber-500', pill: 'Growth' },
+      { to: '/owner/reports', label: 'Reports & Downloads', icon: FileSpreadsheet, color: 'text-[#19B84B]' },
+      { to: '/owner/commissions', label: 'Commissions', icon: BarChart3, color: 'text-emerald-600' },
+      { to: '/owner/subscription', label: 'Subscription Plans', icon: CreditCard, color: 'text-[#063B49]' },
+      { to: '/owner/settings', label: 'Profile & Settings', icon: Settings, color: 'text-slate-600' },
+    ],
+  },
 ];
+
+function resolveOwnerMobileHeader(pathname) {
+  if (pathname.startsWith('/owner/properties') || pathname.startsWith('/owner/brands')) {
+    return {
+      title: 'Properties & Brands',
+      subtitle: 'Manage listings, amenities, policies & verification',
+      illustration: <BuildingHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/owner/inventory') || pathname.startsWith('/owner/rooms') || pathname.startsWith('/owner/beds')) {
+    return {
+      title: 'Rooms & Beds',
+      subtitle: 'Real-time bed inventory, block/unblock & monthly rent',
+      illustration: <MyStayHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/owner/bookings') || pathname.startsWith('/owner/residents')) {
+    return {
+      title: 'Bookings & Residents',
+      subtitle: 'Approvals, walk-in KYC, bed transfers & checkouts',
+      illustration: <CalendarHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/owner/rent') || pathname.startsWith('/owner/expenses') || pathname.startsWith('/owner/subscription') || pathname.startsWith('/owner/commissions')) {
+    return {
+      title: 'Rent & Finance',
+      subtitle: 'Collections, receipts, expenses & plan billing',
+      illustration: <CalendarHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/owner/food') || pathname.startsWith('/owner/complaints') || pathname.startsWith('/owner/staff')) {
+    return {
+      title: 'Daily Operations',
+      subtitle: 'Food RSVP & costs, service tickets & staff payroll',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
+  if (pathname.startsWith('/owner/settings') || pathname.startsWith('/owner/offers') || pathname.startsWith('/owner/announcements') || pathname.startsWith('/owner/reports')) {
+    return {
+      title: 'Growth & Control',
+      subtitle: 'Offers, announcements, CSV exports & preferences',
+      illustration: <ShieldCheckHeaderArt />,
+    };
+  }
+  return {
+    title: 'Owner Dashboard',
+    subtitle: 'Consolidated occupancy, rent & property metrics',
+    illustration: <BuildingHeaderArt />,
+  };
+}
 
 export default function OwnerLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const {
@@ -83,191 +181,220 @@ export default function OwnerLayout() {
   };
 
   const properties = propsQuery.data?.properties || [];
+  const totalBeds = properties.reduce((acc, p) => acc + (p.totalBedsCount ?? p.totalBeds ?? 0), 0);
+  const freeBeds = properties.reduce((acc, p) => acc + (p.availableBedsCount ?? p.availableBeds ?? 0), 0);
+  const hasAdminAccess = appEnv.standaloneDemo || user?.roles?.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_'));
 
-  return (
-    <div className="min-h-dvh bg-[#F7FAFC] flex">
-      {/* Desktop Collapsible Sidebar */}
-      <aside
-        className={`hidden lg:flex flex-col hz-header-gradient text-white transition-all duration-200 shrink-0 sticky top-0 h-dvh ${
-          collapsed ? 'w-20' : 'w-64'
-        }`}
-      >
-        <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
-          {!collapsed && <HostelzzzLogo theme="dark" size="sm" showTagline={false} />}
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            aria-label="Toggle sidebar"
-            className="p-2 rounded-xl hover:bg-white/10 transition cursor-pointer ml-auto"
-          >
-            {collapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
-          </button>
-        </div>
+  const mobileHeader = resolveOwnerMobileHeader(location.pathname);
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1 no-scrollbar">
-          {OWNER_NAV.map((item) => {
-            const Icon = item.icon;
+  const ownerBottomItems = [
+    { to: '/owner/dashboard', label: 'Home', icon: LayoutDashboard, exact: true },
+    { to: '/owner/properties', label: 'Properties', icon: Building2 },
+    { to: '/owner/inventory', label: 'Beds', icon: BedDouble, isCenter: true },
+    { to: '/owner/residents', label: 'Residents', icon: UserCheck },
+    { to: '/owner/finance', label: 'Finance', icon: Landmark },
+  ];
+
+  const portalSwitches = [
+    { label: 'Customer Marketplace', to: '/', icon: Home, iconColor: 'text-[#19B84B]' },
+    ...(hasAdminAccess
+      ? [{ label: 'Super Admin Portal', to: '/admin/dashboard', icon: ShieldCheck, iconColor: 'text-[#007F80]' }]
+      : []),
+  ];
+
+  const renderContextSelectors = (variant = 'header') => {
+    const isHeader = variant === 'header';
+    const cls = isHeader
+      ? 'px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-semibold cursor-pointer max-w-[165px] [&>option]:text-[#101820]'
+      : 'flex-1 min-w-[130px] px-3 py-2 rounded-xl border border-slate-200 bg-[#F7FAFC] text-xs font-semibold text-[#063B49]';
+
+    return (
+      <div className={isHeader ? 'flex items-center gap-2' : 'flex flex-wrap gap-2'}>
+        <select
+          aria-label="Organization"
+          value={activeOrganizationId || ''}
+          onChange={(e) => setActiveOrganizationId(e.target.value)}
+          className={cls}
+        >
+          {memberships.map((m) => {
+            const orgId = m.organization?._id || m.organization;
+            const orgName = m.organization?.name || 'Organization';
             return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${
-                    isActive
-                      ? 'bg-[#19B84B] text-white font-semibold shadow-sm'
-                      : 'text-white/80 hover:bg-white/10 hover:text-white'
-                  }`
-                }
-                title={collapsed ? item.label : undefined}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </NavLink>
+              <option key={orgId} value={orgId}>
+                {orgName} ({m.role})
+              </option>
             );
           })}
-        </nav>
+        </select>
 
-        <div className="p-3 border-t border-white/10 space-y-1">
-          <Link
-            to="/"
-            className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-white/80 hover:bg-white/10"
-          >
-            <Wrench className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Customer Marketplace</span>}
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-rose-200 hover:bg-white/10 cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Logout</span>}
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 w-72 max-w-[85vw] hz-header-gradient text-white flex flex-col h-full">
-            <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
-              <HostelzzzLogo theme="dark" size="sm" showTagline={false} />
-              <button type="button" onClick={() => setMobileOpen(false)} className="p-2 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-              {OWNER_NAV.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm ${
-                        isActive ? 'bg-[#19B84B] text-white font-semibold' : 'text-white/85'
-                      }`
-                    }
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
-          </aside>
-        </div>
-      )}
-
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile Branded Header Strip */}
-        <div
-          className="lg:hidden sticky top-0 z-40 text-white px-4 pt-3 pb-6"
-          style={{ background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)' }}
+        <select
+          aria-label="Property Filter"
+          value={activePropertyId || ''}
+          onChange={(e) => setActivePropertyId(e.target.value || null)}
+          className={cls}
         >
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open owner menu"
-              className="p-2 -ml-2 rounded-xl hover:bg-white/10 cursor-pointer"
+          <option value="">All Properties ({properties.length})</option>
+          {properties.map((p) => (
+            <option key={p._id} value={p._id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-[#F7FAFC]">
+      {/* Mobile Customer-Matched Sticky Header + Animated Wave Sub-Header */}
+      <BrandHeader
+        badgeText="Owner Portal"
+        title={mobileHeader.title}
+        subtitle={mobileHeader.subtitle}
+        illustration={mobileHeader.illustration}
+        onMenuClick={() => setMobileOpen(true)}
+        logoTo="/owner/dashboard"
+        notificationsTo="/owner/complaints"
+        profileTo="/owner/settings"
+      />
+
+      {/* Desktop & Tablet Sticky Forest-Teal Header (Exact Customer Design) */}
+      <PortalTopHeader
+        logoTo="/owner/dashboard"
+        onTabletDrawerOpen={() => setMobileOpen(true)}
+        leftSlot={renderContextSelectors('header')}
+        navVisibilityClass="hidden xl:flex"
+        navItems={[
+          { to: '/owner/dashboard', label: 'Dashboard', exact: true },
+          { to: '/owner/properties', label: 'Properties' },
+          { to: '/owner/inventory', label: 'Beds' },
+          { to: '/owner/bookings', label: 'Bookings' },
+          { to: '/owner/rent', label: 'Rent' },
+        ]}
+        rightSlot={(
+          <>
+            <Link
+              to="/"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition"
             >
-              <Menu className="w-6 h-6 text-white" />
-            </button>
-            <HostelzzzLogo theme="dark" size="sm" showTagline />
-            <div className="w-8 h-8 rounded-full bg-white/15 text-white font-bold text-xs flex items-center justify-center border border-white/50">
-              {user?.fullName?.slice(0, 2).toUpperCase()}
-            </div>
-          </div>
-          <svg viewBox="0 0 390 26" preserveAspectRatio="none" className="absolute bottom-0 left-0 right-0 w-full h-5 pointer-events-none">
-            <path d="M0 16 C115 26, 225 4, 390 12 L390 26 L0 26 Z" fill="#19B84B" fillOpacity="0.6" />
-            <path d="M0 18 C125 28, 240 8, 390 16 L390 26 L0 26 Z" fill="#FFFFFF" />
-          </svg>
-        </div>
-
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <select
-                aria-label="Organization"
-                value={activeOrganizationId || ''}
-                onChange={(e) => setActiveOrganizationId(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-[#F7FAFC] text-xs font-semibold text-[#063B49] max-w-[180px]"
+              <Home className="w-3.5 h-3.5 text-[#A3E635]" />
+              Marketplace
+            </Link>
+            {hasAdminAccess && (
+              <Link
+                to="/admin/dashboard"
+                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#00CFC1] text-[#052D3D] text-xs font-bold hover:opacity-95 transition"
               >
-                {memberships.map((m) => {
-                  const orgId = m.organization?._id || m.organization;
-                  const orgName = m.organization?.name || 'Organization';
-                  return (
-                    <option key={orgId} value={orgId}>
-                      {orgName} ({m.role})
-                    </option>
-                  );
-                })}
-              </select>
-
-              <select
-                aria-label="Property Filter"
-                value={activePropertyId || ''}
-                onChange={(e) => setActivePropertyId(e.target.value || null)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-[#101820] max-w-[200px]"
-              >
-                <option value="">All Properties ({properties.length})</option>
-                {properties.map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Super Admin
+              </Link>
+            )}
             <Link
               to="/help"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-[#007F80]"
+              aria-label="Help & Support"
+              className="p-2 rounded-full hover:bg-white/10 transition"
             >
-              <Headphones className="w-4 h-4" />
-              Support
+              <Headphones className="w-4 h-4 text-white" />
             </Link>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-[#EAF9F6] text-[#007F80] font-bold text-xs flex items-center justify-center">
-                {user?.fullName?.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="hidden sm:block text-left">
-                <div className="text-xs font-bold text-[#101820]">{user?.fullName}</div>
-                <div className="text-[10px] text-[#64748B]">Owner SaaS Portal</div>
-              </div>
-            </div>
-          </div>
-        </header>
+          </>
+        )}
+        user={user}
+        profileTo="/owner/settings"
+        profileSublabel="Owner Portal"
+        loginTo="/owner/login"
+        notificationsTo="/owner/complaints"
+      />
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+      {/* Centered Customer-Style Container with Collapsible Card Sidebar + Content */}
+      <div className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-4 md:py-7 flex items-start gap-6">
+        <PortalSidebarPanel
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((c) => !c)}
+          user={user}
+          portalRoleLabel="Owner Portal"
+          profileTo="/owner/settings"
+          stats={[
+            { label: 'Properties', value: properties.length, color: 'text-[#063B49]' },
+            { label: 'Vacant Beds', value: freeBeds, color: 'text-[#19B84B]' },
+            { label: 'Total Beds', value: totalBeds, color: 'text-[#007F80]' },
+          ]}
+          portalSwitches={portalSwitches}
+          sections={OWNER_SECTIONS}
+          onLogout={handleLogout}
+        />
+
+        <main className="flex-1 min-w-0 pb-28 md:pb-6">
+          {/* Compact Mobile Context Switcher Bar (matching Customer floating utility card feel) */}
+          <div className="md:hidden hz-card p-3 mb-4">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#007F80] mb-1.5">
+              Active Organization & Property
+            </div>
+            {renderContextSelectors('card')}
+          </div>
+
           <Outlet />
         </main>
       </div>
+
+      {/* Desktop Branded Wavy Forest-Teal Footer (Exact Customer Design) */}
+      <PortalWaveFooter
+        description="Multi-brand & multi-property hostel, PG and co-living management workspace integrated directly with Hostelzzz Marketplace inventory."
+        columns={[
+          {
+            heading: 'Property Operations',
+            links: [
+              { to: '/owner/dashboard', label: 'Analytics Dashboard' },
+              { to: '/owner/properties', label: 'Properties & Policies' },
+              { to: '/owner/inventory', label: 'Rooms & Bed Inventory' },
+              { to: '/owner/bookings', label: 'Bookings & Residents' },
+            ],
+          },
+          {
+            heading: 'Finance & Kitchen',
+            links: [
+              { to: '/owner/rent', label: 'Rent & Collections' },
+              { to: '/owner/food', label: 'Food & Meal RSVP' },
+              { to: '/owner/staff', label: 'Staff & Payroll' },
+              { to: '/owner/subscription', label: 'Subscription Plan' },
+            ],
+          },
+          {
+            heading: 'Ecosystem & Support',
+            links: [
+              { to: '/', label: 'Customer Marketplace' },
+              { to: '/owner/offers', label: 'Offers & Coupons' },
+              { to: '/help', label: 'Owner Help & FAQ' },
+              { to: '/terms', label: 'Terms & Privacy' },
+            ],
+          },
+        ]}
+      />
+
+      {/* Customer-Style Slide-Out Drawer (Mobile & Tablet) */}
+      <PortalDrawer
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        user={user}
+        onLogout={handleLogout}
+        profilePath="/owner/settings"
+        loginPath="/owner/login"
+        welcomeTitle="Hostelzzz Owner Portal"
+        welcomeSubtitle="Sign in to manage properties & residents"
+        verifiedLabel="Owner Portal"
+        headerControls={(
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#007F80]">
+              Workspace Context
+            </div>
+            {renderContextSelectors('card')}
+          </div>
+        )}
+        portalSwitches={portalSwitches}
+        sections={OWNER_SECTIONS}
+      />
+
+      {/* Mobile Notched 5-Tab Bottom Navigation */}
+      <MobileBottomNav items={ownerBottomItems} visibilityClass="md:hidden" layoutGroupId="ownerBottomGlow" />
     </div>
   );
 }

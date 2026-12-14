@@ -109,6 +109,39 @@ const OwnerSubscriptionPage = lazy(() =>
 const OwnerReportsAndExtrasPage = lazy(() =>
   import('../pages/owner/OwnerOperationsPages').then((m) => ({ default: m.OwnerReportsAndExtrasPage }))
 );
+const OwnerSettingsPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsPages').then((m) => ({ default: m.OwnerSettingsPage }))
+);
+const OwnerCheckInsPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsHubPages').then((m) => ({ default: m.OwnerCheckInsPage }))
+);
+const OwnerPendingDuesPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsHubPages').then((m) => ({ default: m.OwnerPendingDuesPage }))
+);
+const OwnerDepositsPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsHubPages').then((m) => ({ default: m.OwnerDepositsPage }))
+);
+const OwnerCheckoutsPage = lazy(() =>
+  import('../pages/owner/OwnerOperationsHubPages').then((m) => ({ default: m.OwnerCheckoutsPage }))
+);
+const OwnerPropertyServicesPage = lazy(() =>
+  import('../pages/owner/OwnerGrowthAndServicesPages').then((m) => ({ default: m.OwnerPropertyServicesPage }))
+);
+const OwnerCommunityPage = lazy(() =>
+  import('../pages/owner/OwnerGrowthAndServicesPages').then((m) => ({ default: m.OwnerCommunityPage }))
+);
+const OwnerVacancyPage = lazy(() =>
+  import('../pages/owner/OwnerGrowthAndServicesPages').then((m) => ({ default: m.OwnerVacancyPage }))
+);
+const OwnerFinanceDashboardPage = lazy(() =>
+  import('../pages/owner/OwnerGrowthAndServicesPages').then((m) => ({ default: m.OwnerFinanceDashboardPage }))
+);
+const OwnerPaymentsHistoryPage = lazy(() =>
+  import('../pages/owner/OwnerGrowthAndServicesPages').then((m) => ({ default: m.OwnerPaymentsHistoryPage }))
+);
+const OwnerStaffRolesPage = lazy(() =>
+  import('../pages/owner/OwnerGrowthAndServicesPages').then((m) => ({ default: m.OwnerStaffRolesPage }))
+);
 
 const AdminDashboardPage = lazy(() => import('../pages/superadmin/AdminDashboardPage'));
 const AdminVerificationsPage = lazy(() =>
@@ -122,6 +155,31 @@ const AdminSettingsPage = lazy(() =>
 );
 const AdminResourceExplorerPage = lazy(() =>
   import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminResourceExplorerPage }))
+);
+const AdminReportsPage = lazy(() => import('../pages/superadmin/AdminReportsPage'));
+const AdminInventoryMonitorPage = lazy(() =>
+  import('../pages/superadmin/AdminInventoryAndFinancePages').then((m) => ({ default: m.AdminInventoryMonitorPage }))
+);
+const AdminCommissionSettingsPage = lazy(() =>
+  import('../pages/superadmin/AdminInventoryAndFinancePages').then((m) => ({ default: m.AdminCommissionSettingsPage }))
+);
+const AdminFinanceDashboardPage = lazy(() =>
+  import('../pages/superadmin/AdminInventoryAndFinancePages').then((m) => ({ default: m.AdminFinanceDashboardPage }))
+);
+const AdminCommunityModerationPage = lazy(() =>
+  import('../pages/superadmin/AdminOperationsSuitePages').then((m) => ({ default: m.AdminCommunityModerationPage }))
+);
+const AdminOwnerLeadsPage = lazy(() =>
+  import('../pages/superadmin/AdminOperationsSuitePages').then((m) => ({ default: m.AdminOwnerLeadsPage }))
+);
+const AdminNotificationsPage = lazy(() =>
+  import('../pages/superadmin/AdminOperationsSuitePages').then((m) => ({ default: m.AdminNotificationsPage }))
+);
+const AdminContentCmsPage = lazy(() =>
+  import('../pages/superadmin/AdminOperationsSuitePages').then((m) => ({ default: m.AdminContentCmsPage }))
+);
+const AdminRolesPermissionsPage = lazy(() =>
+  import('../pages/superadmin/AdminOperationsSuitePages').then((m) => ({ default: m.AdminRolesPermissionsPage }))
 );
 
 const ForbiddenPage = lazy(() =>
@@ -199,7 +257,7 @@ export default function AppRoutes() {
                 title="About Hostelzzz"
                 subtitle="Book • Stay • Manage — Building India's trusted digital infrastructure for shared living."
                 sections={[
-                  { heading: 'Our Mission', body: 'Hostelzzz unites marketplace bed discovery, transparent digital payments, resident stay management, and property owner SaaS in one connected platform.' },
+                  { heading: 'Our Mission', body: 'Hostelzzz unites marketplace bed discovery, transparent digital payments, resident stay management, and property owner operations in one connected platform.' },
                   { heading: 'Verified Properties', body: 'Every verified Hostel, PG, and Co-Living space undergoes document review, safety verification, and maintains real-time bed-level inventory.' },
                   { heading: 'All-in-One Resident Experience', body: 'From digital rent invoices and meal RSVPs to instant maintenance tracking and resident communities, My Stay simplifies every day of shared living.' },
                 ]}
@@ -242,7 +300,7 @@ export default function AppRoutes() {
             element={
               <StaticInfoPage
                 title="Terms & Conditions"
-                subtitle="Platform terms governing bookings, residencies, and SaaS subscriptions."
+                subtitle="Platform terms governing bookings, residencies, and partner subscriptions."
                 sections={[
                   { heading: 'Bookings & Verification', body: 'All bookings are subject to owner acceptance and configured property payment rules.' },
                   { heading: 'House Rules & Conduct', body: 'Residents agree to abide by the property biometric access hours, visitor policies, and shared community decorum.' },
@@ -313,7 +371,7 @@ export default function AppRoutes() {
           <Route path="/my-stay/checkout" element={<ProtectedRoute><CheckoutNoticePage /></ProtectedRoute>} />
         </Route>
 
-        {/* Property Owner SaaS Portal */}
+        {/* Property Owner Portal */}
         <Route
           path="/owner"
           element={
@@ -333,23 +391,34 @@ export default function AppRoutes() {
           <Route path="rooms" element={<OwnerInventoryPage />} />
           <Route path="beds" element={<OwnerInventoryPage />} />
           <Route path="bookings" element={<OwnerBookingsPage />} />
+          <Route path="check-ins" element={<OwnerCheckInsPage />} />
           <Route path="residents" element={<OwnerResidentsPage />} />
           <Route path="residents/:id" element={<OwnerResidentsPage />} />
+          <Route path="checkouts" element={<OwnerCheckoutsPage />} />
           <Route path="rent" element={<OwnerRentPage />} />
           <Route path="collections" element={<OwnerRentPage />} />
+          <Route path="dues" element={<OwnerPendingDuesPage />} />
+          <Route path="deposits" element={<OwnerDepositsPage />} />
+          <Route path="payments" element={<OwnerPaymentsHistoryPage />} />
+          <Route path="finance" element={<OwnerFinanceDashboardPage />} />
+          <Route path="vacancy" element={<OwnerVacancyPage />} />
           <Route path="food" element={<OwnerFoodPage />} />
           <Route path="meal-rsvp" element={<OwnerFoodPage />} />
+          <Route path="food-analytics" element={<OwnerFoodPage />} />
           <Route path="complaints" element={<OwnerComplaintsPage />} />
           <Route path="service-requests" element={<OwnerComplaintsPage />} />
+          <Route path="property-services" element={<OwnerPropertyServicesPage />} />
           <Route path="staff" element={<OwnerStaffPage />} />
+          <Route path="staff-attendance" element={<OwnerStaffPage />} />
+          <Route path="roles" element={<OwnerStaffRolesPage />} />
           <Route path="expenses" element={<OwnerExpensesPage />} />
           <Route path="offers" element={<OwnerReportsAndExtrasPage mode="offers" />} />
           <Route path="announcements" element={<OwnerReportsAndExtrasPage mode="announcements" />} />
-          <Route path="community" element={<OwnerReportsAndExtrasPage mode="announcements" />} />
+          <Route path="community" element={<OwnerCommunityPage />} />
           <Route path="reports" element={<OwnerReportsAndExtrasPage mode="reports" />} />
           <Route path="subscription" element={<OwnerSubscriptionPage />} />
           <Route path="commissions" element={<OwnerSubscriptionPage />} />
-          <Route path="settings" element={<OwnerSubscriptionPage />} />
+          <Route path="settings" element={<OwnerSettingsPage />} />
         </Route>
 
         {/* Hostelzzz Super Admin Portal */}
@@ -369,24 +438,32 @@ export default function AppRoutes() {
           <Route path="brands" element={<AdminResourceExplorerPage resource="brands" title="Hospitality Brands" />} />
           <Route path="properties" element={<AdminResourceExplorerPage resource="properties" title="All Properties" />} />
           <Route path="verifications" element={<AdminVerificationsPage />} />
+          <Route path="inventory" element={<AdminInventoryMonitorPage />} />
           <Route path="customers" element={<AdminResourceExplorerPage resource="customers" title="Customers Directory" />} />
           <Route path="residents" element={<AdminResourceExplorerPage resource="residents" title="Active & Past Residents" />} />
           <Route path="bookings" element={<AdminResourceExplorerPage resource="bookings" title="Marketplace Bookings" />} />
           <Route path="plans" element={<AdminResourceExplorerPage resource="plans" title="Subscription Plans" />} />
           <Route path="subscriptions" element={<AdminResourceExplorerPage resource="subscriptions" title="Organization Subscriptions" />} />
+          <Route path="commission-settings" element={<AdminCommissionSettingsPage />} />
           <Route path="commissions" element={<AdminResourceExplorerPage resource="commissions" title="Marketplace Commissions" />} />
           <Route path="settlements" element={<AdminResourceExplorerPage resource="settlements" title="Owner Settlements" />} />
+          <Route path="finance" element={<AdminFinanceDashboardPage />} />
           <Route path="transactions" element={<AdminResourceExplorerPage resource="transactions" title="Transactions Ledger" />} />
           <Route path="refunds" element={<AdminResourceExplorerPage resource="refunds" title="Refund Requests" />} />
           <Route path="locations" element={<AdminResourceExplorerPage resource="locations" title="Supported Cities & Localities" />} />
           <Route path="categories" element={<AdminResourceExplorerPage resource="categories" title="Categories" />} />
           <Route path="amenities" element={<AdminResourceExplorerPage resource="amenities" title="Amenities" />} />
           <Route path="banners" element={<AdminResourceExplorerPage resource="banners" title="Homepage & Explore Banners" />} />
+          <Route path="content" element={<AdminContentCmsPage />} />
           <Route path="offers" element={<AdminResourceExplorerPage resource="offers" title="Offers & Coupons" />} />
           <Route path="reviews" element={<AdminResourceExplorerPage resource="reviews" title="Reviews Moderation" />} />
           <Route path="support" element={<AdminResourceExplorerPage resource="support" title="Support Tickets" />} />
+          <Route path="community-moderation" element={<AdminCommunityModerationPage />} />
+          <Route path="leads" element={<AdminOwnerLeadsPage />} />
+          <Route path="notifications" element={<AdminNotificationsPage />} />
           <Route path="team" element={<AdminTeamPage />} />
-          <Route path="reports" element={<AdminResourceExplorerPage resource="bookings" title="Platform Reports & Exports" />} />
+          <Route path="roles" element={<AdminRolesPermissionsPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
           <Route path="audit-logs" element={<AdminResourceExplorerPage resource="audit-logs" title="Immutable Audit Logs" />} />
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>

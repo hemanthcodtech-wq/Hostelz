@@ -59,7 +59,7 @@ export function PartnerWithUsPage() {
       <div className="hz-header-gradient text-white rounded-[28px] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-7 space-y-4">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold text-[#00CFC1]">
-            <Building2 className="w-4 h-4" /> Hostelzzz SaaS + Marketplace
+            <Building2 className="w-4 h-4" /> Hostelzzz Partner + Marketplace
           </span>
           <h1 className="font-heading text-3xl sm:text-4xl font-extrabold">
             Digitize Your Hostel, PG or Co-Living Chain
@@ -99,10 +99,10 @@ export function PartnerWithUsPage() {
         </form>
       </div>
 
-      {/* SaaS Subscription Plans */}
+      {/* Partner Subscription Plans */}
       <div className="space-y-4">
         <h2 className="font-heading text-2xl font-extrabold text-center text-[#101820]">
-          Transparent SaaS Plans for Property Owners
+          Transparent Subscription Plans for Property Owners
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {plans.map((plan) => (

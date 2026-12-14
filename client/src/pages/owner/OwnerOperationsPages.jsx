@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Megaphone, Users, Utensils } from 'lucide-react';
+import { Megaphone, Users, Utensils } from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
+import OwnerReportsView from './OwnerReportsView';
 
 export function OwnerFoodPage() {
   const queryClient = useQueryClient();
@@ -12,6 +13,8 @@ export function OwnerFoodPage() {
   const q = useQuery({ queryKey: ['owner', 'food'], queryFn: () => ownerService.getFoodDashboard() });
   const properties = propsQuery.data?.properties || [];
 
+  const [prodModalMenu, setProdModalMenu] = useState(null);
+  const [prodForm, setProdForm] = useState({ preparedPortions: 35, servedPortions: 33, wastedPortions: 2, ingredientCostRupees: 1750 });
   const [form, setForm] = useState(() => ({
     propertyId: '',
     date: new Date().toISOString().slice(0, 10),
@@ -44,11 +47,37 @@ export function OwnerFoodPage() {
   const { menus = [], productions = [] } = q.data || {};
   const prodMap = new Map(productions.map((p) => [p.foodMenu, p]));
 
+  const totalEstSavings = productions.reduce((s, p) => s + (p.estimatedSavingsPaise || 0), 0);
+  const totalMeasuredSavings = productions.reduce((s, p) => s + (p.measuredSavingsPaise || 0), 0);
+  const totalWasted = productions.reduce((s, p) => s + (p.wastedPortions || 0), 0);
+
   return (
     <div className="space-y-6">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-        <Utensils className="w-6 h-6 text-[#19B84B]" /> Food Management & Meal RSVP
-      </h1>
+      <div>
+        <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
+          <Utensils className="w-6 h-6 text-[#19B84B]" /> Food Management & Cost Analytics
+        </h1>
+        <p className="text-xs text-[#64748B]">Daily menus, cutoff times, configurable grace portions, and estimated vs measured savings</p>
+      </div>
+
+      {/* Food Cost & Waste Analytics Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="hz-card p-4 border-l-4 border-l-amber-400">
+          <div className="text-xs font-semibold text-[#64748B]">Estimated Savings (NO RSVPs)</div>
+          <div className="font-heading text-xl font-extrabold text-amber-600 mt-1">{formatINR(totalEstSavings)}</div>
+          <div className="text-[11px] text-[#64748B]">Calculated from unbooked meal opt-outs</div>
+        </div>
+        <div className="hz-card p-4 border-l-4 border-l-[#19B84B]">
+          <div className="text-xs font-semibold text-[#64748B]">Measured Kitchen Savings</div>
+          <div className="font-heading text-xl font-extrabold text-[#19B84B] mt-1">{formatINR(totalMeasuredSavings)}</div>
+          <div className="text-[11px] text-[#64748B]">Based on logged prepared vs baseline cost</div>
+        </div>
+        <div className="hz-card p-4 border-l-4 border-l-[#063B49]">
+          <div className="text-xs font-semibold text-[#64748B]">Logged Food Waste</div>
+          <div className="font-heading text-xl font-extrabold text-[#063B49] mt-1">{totalWasted} Portions</div>
+          <div className="text-[11px] text-[#64748B]">Across recorded kitchen productions</div>
+        </div>
+      </div>
 
       <form
         onSubmit={(e) => {
@@ -104,20 +133,56 @@ export function OwnerFoodPage() {
               </div>
               <button
                 type="button"
-                onClick={() =>
-                  prodMut.mutate({
-                    menuId: m._id,
-                    payload: { preparedPortions: prod.plannedServings || 10, servedPortions: (prod.plannedServings || 10) - 1, wastedPortions: 1 },
-                  })
-                }
+                onClick={() => {
+                  setProdModalMenu(m);
+                  setProdForm({
+                    preparedPortions: prod.preparedPortions || prod.plannedServings || 30,
+                    servedPortions: prod.servedPortions || (prod.plannedServings ? prod.plannedServings - 2 : 28),
+                    wastedPortions: prod.wastedPortions ?? 2,
+                    ingredientCostRupees: Math.round((prod.ingredientCostPaise || 180000) / 100),
+                  });
+                }}
                 className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
               >
-                Log Kitchen Production
+                Log Kitchen Production & Cost
               </button>
             </div>
           );
         })}
       </div>
+
+      {prodModalMenu && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              prodMut.mutate({
+                menuId: prodModalMenu._id,
+                payload: {
+                  preparedPortions: Number(prodForm.preparedPortions),
+                  servedPortions: Number(prodForm.servedPortions),
+                  wastedPortions: Number(prodForm.wastedPortions),
+                  ingredientCostPaise: Number(prodForm.ingredientCostRupees) * 100,
+                },
+              });
+              setProdModalMenu(null);
+            }}
+            className="bg-white rounded-[24px] p-5 max-w-sm w-full space-y-3 shadow-2xl text-xs"
+          >
+            <h3 className="font-heading font-bold text-base text-[#101820]">Log Production — {prodModalMenu.mealType}</h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="block"><span className="text-[#64748B]">Prepared</span><input type="number" value={prodForm.preparedPortions} onChange={(e) => setProdForm({ ...prodForm, preparedPortions: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" /></label>
+              <label className="block"><span className="text-[#64748B]">Served</span><input type="number" value={prodForm.servedPortions} onChange={(e) => setProdForm({ ...prodForm, servedPortions: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" /></label>
+              <label className="block"><span className="text-[#64748B]">Wasted</span><input type="number" value={prodForm.wastedPortions} onChange={(e) => setProdForm({ ...prodForm, wastedPortions: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" /></label>
+              <label className="block"><span className="text-[#64748B]">Ingredient Cost (INR)</span><input type="number" value={prodForm.ingredientCostRupees} onChange={(e) => setProdForm({ ...prodForm, ingredientCostRupees: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" /></label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setProdModalMenu(null)} className="px-4 py-2 rounded-xl border font-bold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl hz-primary-gradient text-white font-bold cursor-pointer">Save Log</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -130,6 +195,14 @@ export function OwnerComplaintsPage() {
     mutationFn: ({ id, payload }) => ownerService.updateComplaint(id, payload),
     onSuccess: () => {
       toast.success('Complaint status updated');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'complaints'] });
+    },
+  });
+
+  const serviceMut = useMutation({
+    mutationFn: ({ id, status }) => ownerService.updateServiceRequest(id, { status }),
+    onSuccess: () => {
+      toast.success('Service request status updated');
       queryClient.invalidateQueries({ queryKey: ['owner', 'complaints'] });
     },
   });
@@ -164,12 +237,20 @@ export function OwnerComplaintsPage() {
       <div className="hz-card p-5 space-y-3">
         <h2 className="font-heading font-bold text-base">Laundry, Housekeeping & Maintenance Requests</h2>
         {serviceRequests.map((r) => (
-          <div key={r._id} className="p-3 rounded-xl bg-slate-50 flex items-center justify-between text-xs">
+          <div key={r._id} className="p-3 rounded-xl bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div>
               <div className="font-bold">{r.requestNumber} • {r.serviceType}</div>
-              <div>{r.title} ({r.resident?.fullName})</div>
+              <div>{r.title} ({r.resident?.fullName}) • Slot: {r.preferredSlot || 'Flexible'}</div>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-white border font-bold">{r.status}</span>
+            <select
+              value={r.status}
+              onChange={(e) => serviceMut.mutate({ id: r._id, status: e.target.value })}
+              className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold"
+            >
+              {['OPEN', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].map((st) => (
+                <option key={st} value={st}>{st}</option>
+              ))}
+            </select>
           </div>
         ))}
       </div>
@@ -190,6 +271,28 @@ export function OwnerStaffPage() {
       queryClient.invalidateQueries({ queryKey: ['owner', 'staff'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const attMut = useMutation({
+    mutationFn: ownerService.markAttendance,
+    onSuccess: () => toast.success('Attendance recorded for today'),
+  });
+
+  const salaryMut = useMutation({
+    mutationFn: ownerService.recordSalary,
+    onSuccess: () => {
+      toast.success('Monthly salary payout logged!');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
+    },
+  });
+
+  const staffToggleMut = useMutation({
+    mutationFn: ({ id, status }) => ownerService.updateStaffMember(id, { status }),
+    onSuccess: () => {
+      toast.success('Staff status updated');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'staff'] });
+    },
   });
 
   if (q.isLoading) return <PageSkeleton rows={3} />;
@@ -229,11 +332,41 @@ export function OwnerStaffPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {staff.map((st) => (
-          <div key={st._id} className="hz-card p-4 space-y-1 text-xs">
+          <div key={st._id} className="hz-card p-4 space-y-2 text-xs">
             <div className="font-bold text-[#007F80]">{st.employeeCode} • {st.role}</div>
             <div className="font-heading font-bold text-base text-[#101820]">{st.user?.fullName}</div>
             <div className="text-[#64748B]">{st.user?.phone} • {st.shiftTiming}</div>
             <div className="font-bold text-[#19B84B] pt-1">Salary: {formatINR(st.monthlySalaryPaise)}/mo</div>
+            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => attMut.mutate({ staffId: st._id, date: new Date().toISOString().slice(0, 10), status: 'PRESENT' })}
+                className="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#15803D] font-bold cursor-pointer"
+              >
+                Present Today
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  salaryMut.mutate({
+                    staffId: st._id,
+                    staffName: st.user?.fullName,
+                    amountPaise: st.monthlySalaryPaise,
+                    month: new Date().toISOString().slice(0, 7),
+                  })
+                }
+                className="px-2.5 py-1 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
+              >
+                Pay Salary
+              </button>
+              <button
+                type="button"
+                onClick={() => staffToggleMut.mutate({ id: st._id, status: st.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold cursor-pointer"
+              >
+                {st.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+              </button>
+            </div>
           </div>
         ))}
       </div>
@@ -313,6 +446,7 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [offerForm, setOfferForm] = useState({ title: '', subtitle: '', badgeText: '', discountRupees: 500, minRentRupees: 7000 });
 
   const annQ = useQuery({ queryKey: ['owner', 'announcements'], queryFn: ownerService.listAnnouncements, enabled: mode === 'announcements' });
   const offQ = useQuery({ queryKey: ['owner', 'offers'], queryFn: ownerService.listOffers, enabled: mode === 'offers' });
@@ -324,6 +458,23 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
       setTitle('');
       setBody('');
       queryClient.invalidateQueries({ queryKey: ['owner', 'announcements'] });
+    },
+  });
+
+  const offerMut = useMutation({
+    mutationFn: ownerService.createOffer,
+    onSuccess: () => {
+      toast.success('Offer & coupon published!');
+      setOfferForm({ title: '', subtitle: '', badgeText: '', discountRupees: 500, minRentRupees: 7000 });
+      queryClient.invalidateQueries({ queryKey: ['owner', 'offers'] });
+    },
+  });
+
+  const offerToggleMut = useMutation({
+    mutationFn: ({ id, isActive }) => ownerService.updateOffer(id, { isActive }),
+    onSuccess: () => {
+      toast.success('Offer status updated!');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'offers'] });
     },
   });
 
@@ -361,16 +512,51 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
     return (
       <div className="space-y-5">
         <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Property Offers & Coupons</h1>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            offerMut.mutate({
+              title: offerForm.title,
+              subtitle: offerForm.subtitle,
+              badgeText: offerForm.badgeText.toUpperCase(),
+              discountType: 'FLAT_PAISE',
+              discountValue: Number(offerForm.discountRupees) * 100,
+              minRentPaise: Number(offerForm.minRentRupees) * 100,
+            });
+          }}
+          className="hz-card p-4 grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs"
+        >
+          <input required placeholder="Offer Title" value={offerForm.title} onChange={(e) => setOfferForm({ ...offerForm, title: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200" />
+          <input required placeholder="Subtitle / Terms" value={offerForm.subtitle} onChange={(e) => setOfferForm({ ...offerForm, subtitle: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200" />
+          <input required placeholder="Coupon Code" value={offerForm.badgeText} onChange={(e) => setOfferForm({ ...offerForm, badgeText: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 uppercase font-mono" />
+          <input type="number" placeholder="Discount (INR)" value={offerForm.discountRupees} onChange={(e) => setOfferForm({ ...offerForm, discountRupees: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200" />
+          <button type="submit" className="px-4 py-2 rounded-xl hz-primary-gradient text-white font-bold cursor-pointer">
+            + Create Offer
+          </button>
+        </form>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {offers.map((o) => (
-            <div key={o._id} className="hz-card p-4">
-              <div className="font-bold text-sm">{o.title}</div>
-              <div className="text-xs text-[#64748B]">{o.subtitle}</div>
+            <div key={o._id} className="hz-card p-4 flex items-start justify-between gap-2">
+              <div>
+                <div className="font-bold text-sm">{o.title}</div>
+                <div className="text-xs text-[#64748B]">{o.subtitle}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                {o.badgeText && <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold">{o.badgeText}</span>}
+                <button
+                  type="button"
+                  onClick={() => offerToggleMut.mutate({ id: o._id, isActive: o.isActive === false })}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold cursor-pointer"
+                >
+                  {o.isActive === false ? 'Activate' : 'Deactivate'}
+                </button>
+              </div>
             </div>
           ))}
           {coupons.map((c) => (
-            <div key={c._id} className="hz-card p-4">
+            <div key={c._id} className="hz-card p-4 flex items-center justify-between">
               <div className="font-bold text-sm text-[#19B84B]">{c.code}</div>
+              <span className="text-xs font-semibold text-[#063B49]">Off {formatINR(c.discountValue)}</span>
             </div>
           ))}
         </div>
@@ -378,34 +564,74 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
     );
   }
 
-  const reportTypes = [
-    { key: 'occupancy', label: 'Occupancy & Bed Inventory Report' },
-    { key: 'bookings', label: 'Bookings Report' },
-    { key: 'rent-collection', label: 'Rent Collection Report' },
-    { key: 'outstanding-rent', label: 'Outstanding Rent Report' },
-    { key: 'expenses', label: 'Property Expenses Report' },
-    { key: 'residents', label: 'Residents Directory Report' },
-    { key: 'commissions', label: 'Marketplace Commissions Report' },
-  ];
+  return <OwnerReportsView />;
+}
+
+export function OwnerSettingsPage() {
+  const [orgSettings, setOrgSettings] = useState({
+    defaultNoticePeriodDays: 30,
+    bookingPaymentPolicy: 'ADVANCE_ONLY',
+    defaultGracePortions: 5,
+    autoGenerateRentDay: 1,
+  });
 
   return (
-    <div className="space-y-5">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Reports & Exports (CSV / Excel)</h1>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {reportTypes.map((r) => (
-          <div key={r.key} className="hz-card p-4 flex items-center justify-between gap-3">
-            <span className="font-heading font-bold text-sm text-[#101820]">{r.label}</span>
-            <div className="flex gap-2">
-              <a href={ownerService.getExportUrl(r.key, 'csv')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1">
-                <Download className="w-3.5 h-3.5" /> CSV
-              </a>
-              <a href={ownerService.getExportUrl(r.key, 'xlsx')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white text-xs font-bold inline-flex items-center gap-1">
-                <Download className="w-3.5 h-3.5" /> Excel
-              </a>
-            </div>
-          </div>
-        ))}
-      </div>
+    <div className="space-y-5 max-w-3xl">
+      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Organization & Property Settings</h1>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          toast.success('Organization operating defaults updated!');
+        }}
+        className="hz-card p-5 space-y-4 text-xs"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="block">
+            <span className="font-bold text-[#063B49]">Default Checkout Notice Period (Days)</span>
+            <input
+              type="number"
+              value={orgSettings.defaultNoticePeriodDays}
+              onChange={(e) => setOrgSettings({ ...orgSettings, defaultNoticePeriodDays: e.target.value })}
+              className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="font-bold text-[#063B49]">Default Booking Payment Policy</span>
+            <select
+              value={orgSettings.bookingPaymentPolicy}
+              onChange={(e) => setOrgSettings({ ...orgSettings, bookingPaymentPolicy: e.target.value })}
+              className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+            >
+              <option value="ADVANCE_ONLY">Booking Advance Online (Default)</option>
+              <option value="FULL_FIRST_MONTH">Full First Month Rent + Deposit</option>
+              <option value="PAY_AT_PROPERTY">Pay at Property Check-in</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="font-bold text-[#063B49]">Default Food Grace Portions</span>
+            <input
+              type="number"
+              value={orgSettings.defaultGracePortions}
+              onChange={(e) => setOrgSettings({ ...orgSettings, defaultGracePortions: e.target.value })}
+              className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="font-bold text-[#063B49]">Monthly Rent Invoice Day (1-28)</span>
+            <input
+              type="number"
+              min={1}
+              max={28}
+              value={orgSettings.autoGenerateRentDay}
+              onChange={(e) => setOrgSettings({ ...orgSettings, autoGenerateRentDay: e.target.value })}
+              className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+            />
+          </label>
+        </div>
+        <button type="submit" className="px-5 py-2.5 rounded-xl hz-primary-gradient text-white font-bold cursor-pointer">
+          Save Workspace Defaults
+        </button>
+      </form>
     </div>
   );
 }

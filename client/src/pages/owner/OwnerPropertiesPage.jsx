@@ -12,6 +12,7 @@ export function OwnerBrandsPage() {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [tagline, setTagline] = useState('');
+  const [editingBrand, setEditingBrand] = useState(null);
   const q = useQuery({ queryKey: ['owner', 'brands'], queryFn: ownerService.listBrands });
 
   const createMut = useMutation({
@@ -25,12 +26,24 @@ export function OwnerBrandsPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
+  const updateMut = useMutation({
+    mutationFn: ({ id, payload }) => ownerService.updateBrand(id, payload),
+    onSuccess: () => {
+      toast.success('Brand updated!');
+      setEditingBrand(null);
+      queryClient.invalidateQueries({ queryKey: ['owner', 'brands'] });
+    },
+  });
+
   if (q.isLoading) return <PageSkeleton rows={3} />;
   const brands = q.data?.brands || [];
 
   return (
     <div className="space-y-5">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Hospitality Brands</h1>
+      <div>
+        <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Hospitality Brands</h1>
+        <p className="text-xs text-[#64748B]">Manage multiple hostel & PG brands, occupancy & brand-wise monthly revenue</p>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -46,9 +59,33 @@ export function OwnerBrandsPage() {
       </form>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {brands.map((b) => (
-          <div key={b._id} className="hz-card p-4">
-            <h3 className="font-heading font-bold text-base text-[#063B49]">{b.name}</h3>
-            <p className="text-xs text-[#64748B] mt-1">{b.tagline || 'Active hospitality brand'}</p>
+          <div key={b._id} className="hz-card p-4 space-y-3 text-xs">
+            {editingBrand?._id === b._id ? (
+              <div className="space-y-2">
+                <input value={editingBrand.name} onChange={(e) => setEditingBrand({ ...editingBrand, name: e.target.value })} className="w-full px-3 py-1.5 rounded-lg border border-slate-200 font-bold" />
+                <input value={editingBrand.tagline || ''} onChange={(e) => setEditingBrand({ ...editingBrand, tagline: e.target.value })} className="w-full px-3 py-1.5 rounded-lg border border-slate-200" />
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => updateMut.mutate({ id: b._id, payload: { name: editingBrand.name, tagline: editingBrand.tagline } })} className="px-3 py-1 rounded-lg bg-[#19B84B] text-white font-bold cursor-pointer">Save</button>
+                  <button type="button" onClick={() => setEditingBrand(null)} className="px-3 py-1 rounded-lg border font-bold cursor-pointer">Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <h3 className="font-heading font-bold text-base text-[#063B49]">{b.name}</h3>
+                  <p className="text-xs text-[#64748B] mt-1">{b.tagline || 'Active hospitality brand'}</p>
+                </div>
+                <div className="grid grid-cols-3 gap-2 bg-[#F7FAFC] p-2.5 rounded-xl text-center">
+                  <div><div className="font-bold text-[#063B49]">{b.propertiesCount ?? 0}</div><div className="text-[10px] text-[#64748B]">Props</div></div>
+                  <div><div className="font-bold text-[#19B84B]">{b.occupancyPercent ?? 0}%</div><div className="text-[10px] text-[#64748B]">Occ</div></div>
+                  <div><div className="font-bold text-[#007F80]">{formatINR(b.monthlyRevenuePaise || 0)}</div><div className="text-[10px] text-[#64748B]">Rev/mo</div></div>
+                </div>
+                <div className="flex justify-between items-center pt-1">
+                  <Link to="/owner/properties" className="font-bold text-[#007F80] hover:underline">View Properties →</Link>
+                  <button type="button" onClick={() => setEditingBrand(b)} className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold cursor-pointer">Edit Brand</button>
+                </div>
+              </>
+            )}
           </div>
         ))}
       </div>
@@ -60,6 +97,7 @@ export function OwnerPropertiesPage() {
   const queryClient = useQueryClient();
   const activeOrganizationId = useAuthStore((s) => s.activeOrganizationId);
   const [showForm, setShowForm] = useState(false);
+  const [editTarget, setEditTarget] = useState(null);
   const [form, setForm] = useState({
     name: '',
     propertyType: 'PG',
@@ -110,13 +148,26 @@ export function OwnerPropertiesPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
+  const updatePropMut = useMutation({
+    mutationFn: ({ id, payload }) => ownerService.updateProperty(id, payload),
+    onSuccess: () => {
+      toast.success('Property details & policies saved!');
+      setEditTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
   if (q.isLoading) return <PageSkeleton rows={4} />;
   const properties = q.data?.properties || [];
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Properties & Branches</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Properties & Branches</h1>
+          <p className="text-xs text-[#64748B]">Manage onboarding details, amenities, policies, verification & marketplace publishing</p>
+        </div>
         <button
           type="button"
           onClick={() => setShowForm((s) => !s)}
@@ -175,7 +226,9 @@ export function OwnerPropertiesPage() {
             </div>
 
             <div className="flex justify-between text-xs bg-[#F7FAFC] p-3 rounded-xl">
-              <span>Beds: <strong>{p.availableBedsCount}/{p.totalBedsCount} Free</strong></span>
+              <span>
+                Beds: <strong>{p.availableBedsCount ?? p.availableBeds ?? 0}/{p.totalBedsCount ?? p.totalBeds ?? 0} Free</strong>
+              </span>
               <span className="font-bold text-[#19B84B]">{formatINR(p.startingRentPaise)}/mo</span>
             </div>
 
@@ -183,6 +236,27 @@ export function OwnerPropertiesPage() {
               <Link to={`/owner/inventory?propertyId=${p._id}`} className="px-3 py-1.5 rounded-lg bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1">
                 <Building2 className="w-3.5 h-3.5" /> Inventory
               </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  setEditTarget({
+                    _id: p._id,
+                    name: p.name,
+                    tagline: p.tagline || '',
+                    startingRentRupees: Math.round((p.startingRentPaise || 850000) / 100),
+                    securityDepositRupees: Math.round((p.securityDepositPaise || 850000) / 100),
+                    noticePeriodDays: p.noticePeriodDays ?? 30,
+                    genderEligibility: p.genderEligibility || 'UNISEX',
+                    hasFood: Boolean(p.hasFood),
+                    hasWifi: Boolean(p.hasWifi),
+                    hasAc: Boolean(p.hasAc),
+                    hasLaundry: Boolean(p.hasLaundry),
+                  })
+                }
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                Edit Policies
+              </button>
               {!p.isVerified && p.verificationStatus !== 'PENDING' && (
                 <button type="button" onClick={() => verifyMut.mutate(p._id)} className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
                   <BadgeCheck className="w-3.5 h-3.5" /> Request Verification
@@ -201,6 +275,65 @@ export function OwnerPropertiesPage() {
           </div>
         ))}
       </div>
+
+      {editTarget && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updatePropMut.mutate({
+                id: editTarget._id,
+                payload: {
+                  tagline: editTarget.tagline,
+                  startingRentPaise: Number(editTarget.startingRentRupees) * 100,
+                  securityDepositPaise: Number(editTarget.securityDepositRupees) * 100,
+                  noticePeriodDays: Number(editTarget.noticePeriodDays),
+                  genderEligibility: editTarget.genderEligibility,
+                  hasFood: editTarget.hasFood,
+                  hasWifi: editTarget.hasWifi,
+                  hasAc: editTarget.hasAc,
+                  hasLaundry: editTarget.hasLaundry,
+                },
+              });
+            }}
+            className="bg-white rounded-[24px] p-5 w-full max-w-md space-y-3 shadow-2xl text-xs"
+          >
+            <h3 className="font-heading font-bold text-lg text-[#101820]">Configure {editTarget.name}</h3>
+            <input placeholder="Tagline" value={editTarget.tagline} onChange={(e) => setEditTarget({ ...editTarget, tagline: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            <div className="grid grid-cols-3 gap-2">
+              <label className="block">
+                <span className="text-[#64748B]">Rent (INR)</span>
+                <input type="number" value={editTarget.startingRentRupees} onChange={(e) => setEditTarget({ ...editTarget, startingRentRupees: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" />
+              </label>
+              <label className="block">
+                <span className="text-[#64748B]">Deposit (INR)</span>
+                <input type="number" value={editTarget.securityDepositRupees} onChange={(e) => setEditTarget({ ...editTarget, securityDepositRupees: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" />
+              </label>
+              <label className="block">
+                <span className="text-[#64748B]">Notice Days</span>
+                <input type="number" value={editTarget.noticePeriodDays} onChange={(e) => setEditTarget({ ...editTarget, noticePeriodDays: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-3 pt-1">
+              {[
+                { key: 'hasFood', label: 'Food Included' },
+                { key: 'hasWifi', label: 'Wi-Fi' },
+                { key: 'hasAc', label: 'AC' },
+                { key: 'hasLaundry', label: 'Laundry' },
+              ].map((flag) => (
+                <label key={flag.key} className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input type="checkbox" checked={editTarget[flag.key]} onChange={(e) => setEditTarget({ ...editTarget, [flag.key]: e.target.checked })} />
+                  {flag.label}
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditTarget(null)} className="px-4 py-2 rounded-xl border font-bold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl hz-primary-gradient text-white font-bold cursor-pointer">Save Settings</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

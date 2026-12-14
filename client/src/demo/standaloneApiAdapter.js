@@ -224,6 +224,31 @@ export function buildStandaloneCsvUrl(scope, key) {
     for (const e of db.expenses) {
       rows.push([e.category, e.title, e.amountPaise / 100, e.paymentMethod, e.expenseDate?.slice(0, 10) || '']);
     }
+  } else if (key === 'customers') {
+    rows = [['Full Name', 'Email', 'Phone', 'Roles', 'City', 'Verified', 'Status', 'Joined']];
+    for (const u of db.users.filter((x) => x.roles.includes('CUSTOMER'))) {
+      rows.push([u.fullName, u.email, u.phone || '', (u.roles || []).join('/'), u.preferredCity || '', u.isEmailVerified ? 'YES' : 'NO', u.status, u.createdAt?.slice(0, 10) || '']);
+    }
+  } else if (key === 'owners') {
+    rows = [['Client Organization', 'Legal Name', 'Owner Contact', 'Email', 'City', 'Plan', 'Verification', 'Status']];
+    for (const org of db.organizations) {
+      const owner = db.users.find((u) => u._id === org.ownerUser);
+      const sub = db.subscriptions.find((s) => s.organization === org._id);
+      const plan = sub ? db.plans.find((p) => p._id === sub.plan) : null;
+      rows.push([org.name, org.legalName || org.name, owner?.fullName || '', owner?.email || '', org.city || '', plan?.name || 'Trial', org.verificationStatus, org.status]);
+    }
+  } else if (key === 'residents') {
+    rows = [['Resident Code', 'Full Name', 'Phone', 'Email', 'Occupation', 'KYC Status', 'Status']];
+    for (const r of db.residents) {
+      rows.push([r.residentCode, r.fullName, r.phone, r.email || '', r.occupation || '', r.kycStatus, r.status]);
+    }
+  } else if (key === 'commissions') {
+    rows = [['Commission #', 'Client Org', 'Property', 'Base Rent (INR)', 'Rate %', 'Commission (INR)', 'Status']];
+    for (const c of db.commissions) {
+      const org = db.organizations.find((o) => o._id === c.organization);
+      const prop = db.properties.find((p) => p._id === c.property);
+      rows.push([c.commissionNumber, org?.name || '', prop?.name || '', (c.baseAmountPaise || 0) / 100, c.commissionRatePercent, (c.netCommissionPaise || 0) / 100, c.status]);
+    }
   } else {
     rows = [['Module', 'Export Scope', 'Generated At', 'Records']];
     rows.push([key, scope, new Date().toISOString(), db[key]?.length || db.properties.length]);
@@ -821,7 +846,7 @@ export async function standaloneDemoAdapter(config) {
   }
 
   if (method === 'POST' && path === '/payments/offline') {
-    const inv = db.invoices.find((i) => i._id === body.invoiceId);
+    const inv = db.invoices.find((i) => i._id === (body.rentInvoiceId || body.invoiceId));
     const amountPaise = Number(body.amountPaise || inv?.balanceAmountPaise || 0);
     if (inv) {
       inv.paidAmountPaise += amountPaise;
@@ -837,35 +862,49 @@ export async function standaloneDemoAdapter(config) {
     return ok(config, { payment: pay }, { status: 201 });
   }
 
-  // ---------------- OWNER SAAS PORTAL ----------------
+  // ---------------- OWNER PORTAL ----------------
   if (method === 'GET' && path === '/owner/dashboard') {
-    const totalBeds = db.beds.length;
-    const occupiedBeds = db.beds.filter((b) => b.status === 'OCCUPIED').length;
-    const availableBeds = db.beds.filter((b) => b.status === 'AVAILABLE').length;
-    const blockedBeds = db.beds.filter((b) => ['MAINTENANCE', 'BLOCKED'].includes(b.status)).length;
-    const rentCollectedPaise = db.payments.filter((p) => p.status === 'PAID').reduce((sum, p) => sum + p.amountPaise, 0);
-    const monthlyRentBilledPaise = db.invoices.reduce((sum, i) => sum + i.totalAmountPaise, 0);
-    const outstandingRentPaise = db.invoices.reduce((sum, i) => sum + i.balanceAmountPaise, 0);
-    const monthlyExpensesPaise = db.expenses.reduce((sum, e) => sum + e.amountPaise, 0);
-    const vacancyRevenuePaise = db.beds.filter((b) => b.status === 'AVAILABLE').reduce((sum, b) => sum + b.monthlyRentPaise, 0);
+    const propFilter = params.propertyId || null;
+    const matchProp = (id) => !propFilter || id === propFilter;
+    const scopedProps = db.properties.filter((p) => matchProp(p._id));
+    const scopedRooms = db.rooms.filter((r) => matchProp(r.property));
+    const scopedBeds = db.beds.filter((b) => matchProp(b.property));
+    const scopedStays = db.stays.filter((s) => matchProp(s.property));
+    const scopedBookings = db.bookings.filter((b) => matchProp(b.property));
+    const scopedInvoices = db.invoices.filter((i) => matchProp(i.property));
+    const scopedPayments = db.payments.filter((p) => matchProp(p.property));
+    const scopedExpenses = db.expenses.filter((e) => matchProp(e.property));
+    const scopedComplaints = db.complaints.filter((c) => matchProp(c.property));
+
+    const totalBeds = scopedBeds.length;
+    const occupiedBeds = scopedBeds.filter((b) => b.status === 'OCCUPIED').length;
+    const availableBeds = scopedBeds.filter((b) => b.status === 'AVAILABLE').length;
+    const blockedBeds = scopedBeds.filter((b) => ['MAINTENANCE', 'BLOCKED'].includes(b.status)).length;
+    const rentCollectedPaise = scopedPayments.filter((p) => p.status === 'PAID').reduce((sum, p) => sum + p.amountPaise, 0);
+    const monthlyRentBilledPaise = scopedInvoices.reduce((sum, i) => sum + i.totalAmountPaise, 0);
+    const outstandingRentPaise = scopedInvoices.reduce((sum, i) => sum + i.balanceAmountPaise, 0);
+    const monthlyExpensesPaise = scopedExpenses.reduce((sum, e) => sum + e.amountPaise, 0);
+    const vacancyRevenuePaise = scopedBeds.filter((b) => b.status === 'AVAILABLE').reduce((sum, b) => sum + b.monthlyRentPaise, 0);
 
     return ok(config, {
       summary: {
-        totalProperties: db.properties.length,
-        totalRooms: db.rooms.length,
+        totalBrands: db.brands.length,
+        totalProperties: scopedProps.length,
+        totalRooms: scopedRooms.length,
         totalBeds,
         occupiedBeds,
         availableBeds,
         blockedBeds,
         occupancyPercent: totalBeds ? Math.round((occupiedBeds / totalBeds) * 100) : 0,
-        activeResidents: db.stays.filter((s) => s.status === 'ACTIVE').length,
-        pendingBookings: db.bookings.filter((b) => ['PENDING_APPROVAL', 'HOLD'].includes(b.status)).length,
-        upcomingCheckIns: db.bookings.filter((b) => ['CONFIRMED', 'APPROVED'].includes(b.status)).length,
+        activeResidents: scopedStays.filter((s) => s.status === 'ACTIVE').length,
+        pendingBookings: scopedBookings.filter((b) => ['PENDING_APPROVAL', 'HOLD'].includes(b.status)).length,
+        upcomingCheckIns: scopedBookings.filter((b) => ['CONFIRMED', 'APPROVED'].includes(b.status)).length,
         upcomingCheckouts: db.checkoutNotices.filter((c) => c.status !== 'COMPLETED').length,
         rentCollectedPaise,
         monthlyRentBilledPaise,
         outstandingRentPaise,
-        openComplaints: db.complaints.filter((c) => !['RESOLVED', 'CLOSED'].includes(c.status)).length,
+        openComplaints: scopedComplaints.filter((c) => !['RESOLVED', 'CLOSED'].includes(c.status)).length,
+        dailyFoodPortions: db.mealProductions.reduce((sum, p) => sum + (p.plannedServings || 0), 0),
         monthlyExpensesPaise,
         netOperatingSurplusPaise: rentCollectedPaise - monthlyExpensesPaise,
         vacancyRevenueOpportunity: {
@@ -880,24 +919,68 @@ export async function standaloneDemoAdapter(config) {
           { month: 'Nov', incomeRupees: 178000, expenseRupees: 49500 },
           { month: 'Dec', incomeRupees: Math.round(rentCollectedPaise / 100), expenseRupees: Math.round(monthlyExpensesPaise / 100) },
         ],
-        propertyPerformance: db.properties.filter((p) => p.isPublished).map((p) => {
+        propertyPerformance: scopedProps.filter((p) => p.isPublished).map((p) => {
           const pBeds = db.beds.filter((b) => b.property === p._id);
           const occ = pBeds.filter((b) => b.status === 'OCCUPIED').length;
           return { name: p.name.split(' ')[0], occupancyPercent: pBeds.length ? Math.round((occ / pBeds.length) * 100) : 0 };
         }),
       },
+      bedBreakdown: {
+        occupiedBeds,
+        availableBeds,
+        pendingBeds: scopedBeds.filter((b) => ['HOLD', 'PENDING_APPROVAL', 'CONFIRMED'].includes(b.status)).length,
+        blockedBeds,
+      },
+      recentBookings: sortBookings(scopedBookings).slice(0, 5).map((b) => hydrateBooking(db, b)),
+      recentInvoices: scopedInvoices.slice(0, 5).map((inv) => ({
+        ...inv,
+        resident: db.residents.find((r) => r._id === inv.resident) || null,
+        property: db.properties.find((p) => p._id === inv.property) || null,
+      })),
     });
   }
 
-  if (method === 'GET' && path === '/brands') return ok(config, { brands: db.brands });
+  if (method === 'GET' && path === '/brands') {
+    return ok(config, {
+      brands: db.brands.map((b) => {
+        const bProps = db.properties.filter((p) => p.brand === b._id);
+        const bBeds = db.beds.filter((bd) => bProps.some((p) => p._id === bd.property));
+        const occ = bBeds.filter((bd) => bd.status === 'OCCUPIED').length;
+        const estRev = bBeds.filter((bd) => bd.status === 'OCCUPIED').reduce((s, bd) => s + (bd.monthlyRentPaise || 0), 0);
+        return {
+          ...b,
+          propertiesCount: bProps.length,
+          totalBeds: bBeds.length,
+          occupiedBeds: occ,
+          occupancyPercent: bBeds.length ? Math.round((occ / bBeds.length) * 100) : 0,
+          monthlyRevenuePaise: estRev,
+        };
+      }),
+    });
+  }
   if (method === 'POST' && path === '/brands') {
     const brand = { _id: uid('brand'), organization: 'org-deccan', ...body, createdAt: new Date().toISOString() };
     db.brands.unshift(brand);
     saveStandaloneDb(db);
     return ok(config, { brand }, { status: 201 });
   }
+  if (method === 'PATCH' && /^\/brands\/[^/]+$/.test(path)) {
+    const id = path.split('/')[2];
+    const brand = db.brands.find((b) => b._id === id);
+    if (brand) Object.assign(brand, body);
+    saveStandaloneDb(db);
+    return ok(config, { brand });
+  }
 
-  if (method === 'GET' && path === '/owner/properties') return ok(config, { properties: db.properties });
+  if (method === 'GET' && path === '/owner/properties') {
+    return ok(config, {
+      properties: db.properties.map((p) => ({
+        ...p,
+        totalBedsCount: p.totalBeds,
+        availableBedsCount: p.availableBeds,
+      })),
+    });
+  }
   if (method === 'POST' && path === '/owner/properties') {
     const rentPaise = Number(body.startingRentRupees || 8500) * 100;
     const prop = {
@@ -961,7 +1044,14 @@ export async function standaloneDemoAdapter(config) {
       buildings: db.buildings.filter((b) => b.property === propId),
       floors: db.floors.filter((f) => f.property === propId),
       rooms: db.rooms.filter((r) => r.property === propId),
-      beds: db.beds.filter((bd) => bd.property === propId),
+      beds: db.beds
+        .filter((bd) => bd.property === propId)
+        .map((bd) => ({
+          ...bd,
+          currentResident: bd.currentResident
+            ? db.residents.find((r) => r._id === bd.currentResident) || null
+            : null,
+        })),
     });
   }
 
@@ -984,7 +1074,7 @@ export async function standaloneDemoAdapter(config) {
   if (method === 'POST' && /^\/rooms\/[^/]+$/.test(path)) {
     const propId = path.split('/')[2];
     const floor = db.floors.find((f) => f._id === body.floorId) || db.floors.find((f) => f.property === propId);
-    const rentPaise = Number(body.baseRentRupees || 8500) * 100;
+    const rentPaise = Number(body.baseRentPaise || Number(body.baseRentRupees || 8500) * 100);
     const room = { _id: uid('rm'), organization: 'org-deccan', property: propId, building: floor?.building, floor: floor?._id, roomNumber: body.roomNumber, sharingType: body.sharingType || 'DOUBLE', capacity: Number(body.capacity || 2), baseRentPaise: rentPaise, isAc: true, hasAttachedBath: true };
     db.rooms.push(room);
     for (let i = 1; i <= room.capacity; i += 1) {
@@ -1070,6 +1160,29 @@ export async function standaloneDemoAdapter(config) {
     return ok(config, { stay: hydrateStay(db, stay) }, { status: 201 });
   }
 
+  if (method === 'POST' && /^\/residents\/stays\/[^/]+\/transfer$/.test(path)) {
+    const stayId = path.split('/')[3];
+    const stay = db.stays.find((s) => s._id === stayId);
+    const nextBed = db.beds.find((b) => b._id === body.newBedId);
+    if (!stay || !nextBed || nextBed.status !== 'AVAILABLE') {
+      return fail(config, 409, 'Target bed is unavailable for transfer');
+    }
+    const oldBed = db.beds.find((b) => b._id === stay.bed);
+    if (oldBed) {
+      oldBed.status = 'AVAILABLE';
+      oldBed.currentResident = null;
+    }
+    stay.bed = nextBed._id;
+    stay.room = nextBed.room;
+    stay.floor = nextBed.floor;
+    stay.monthlyRentPaise = nextBed.monthlyRentPaise;
+    nextBed.status = 'OCCUPIED';
+    nextBed.currentResident = stay.resident;
+    syncPropCounts(db, stay.property);
+    saveStandaloneDb(db);
+    return ok(config, { stay: hydrateStay(db, stay) });
+  }
+
   if (method === 'POST' && /^\/residents\/extensions\/[^/]+\/decide$/.test(path)) {
     const id = path.split('/')[3];
     const ext = db.stayExtensions.find((e) => e._id === id);
@@ -1119,6 +1232,173 @@ export async function standaloneDemoAdapter(config) {
     return ok(config, { createdCount, billingMonth: month });
   }
 
+  if (method === 'PATCH' && /^\/owner\/rent\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const inv = db.invoices.find((i) => i._id === id);
+    if (inv) {
+      const delta = Number(body.adjustmentPaise || 0);
+      inv.totalAmountPaise = Math.max(0, (inv.totalAmountPaise || 0) + delta);
+      inv.balanceAmountPaise = Math.max(0, inv.totalAmountPaise - (inv.paidAmountPaise || 0));
+      inv.adjustmentNote = body.note || '';
+    }
+    saveStandaloneDb(db);
+    return ok(config, { invoice: inv });
+  }
+
+  if (method === 'GET' && path === '/owner/deposits') {
+    return ok(config, {
+      deposits: db.deposits.map((d) => ({
+        ...d,
+        resident: db.residents.find((r) => r._id === d.resident) || null,
+        property: db.properties.find((p) => p._id === d.property) || null,
+        stay: db.stays.find((s) => s._id === d.stay) || null,
+      })),
+    });
+  }
+
+  if (method === 'POST' && /^\/owner\/deposits\/[^/]+\/refund$/.test(path)) {
+    const id = path.split('/')[3];
+    const dep = db.deposits.find((d) => d._id === id);
+    if (dep) {
+      const deductions = Number(body.deductionsPaise || 0);
+      dep.deductionsPaise = deductions;
+      dep.refundedPaise = Math.max(0, (dep.amountHeldPaise || 0) - deductions);
+      dep.status = 'REFUNDED';
+      dep.refundReference = body.reference || refCode('DEP');
+    }
+    saveStandaloneDb(db);
+    return ok(config, { deposit: dep });
+  }
+
+  if (method === 'GET' && path === '/owner/vacancy') {
+    const vacantBeds = db.beds.filter((b) => b.status === 'AVAILABLE').map((b) => ({
+      ...b,
+      propertyName: db.properties.find((p) => p._id === b.property)?.name || 'Property',
+      roomNumber: db.rooms.find((r) => r._id === b.room)?.roomNumber || '—',
+    }));
+    const propertyStats = db.properties.map((p) => {
+      const pBeds = db.beds.filter((b) => b.property === p._id);
+      const occ = pBeds.filter((b) => b.status === 'OCCUPIED').length;
+      const vac = pBeds.filter((b) => b.status === 'AVAILABLE');
+      return {
+        _id: p._id,
+        name: p.name,
+        city: p.city,
+        locality: p.locality,
+        totalBeds: pBeds.length,
+        occupiedBeds: occ,
+        vacantCount: vac.length,
+        occupancyPercent: pBeds.length ? Math.round((occ / pBeds.length) * 100) : 0,
+        potentialMonthlyPaise: vac.reduce((s, b) => s + (b.monthlyRentPaise || 0), 0),
+      };
+    });
+    return ok(config, {
+      vacantBeds,
+      propertyStats,
+      totalRentableVacant: vacantBeds.length,
+      totalPotentialMonthlyPaise: vacantBeds.reduce((s, b) => s + (b.monthlyRentPaise || 0), 0),
+      blockedExcludedCount: db.beds.filter((b) => ['BLOCKED', 'MAINTENANCE'].includes(b.status)).length,
+    });
+  }
+
+  if (method === 'GET' && path === '/owner/finance') {
+    const billed = db.invoices.reduce((s, i) => s + (i.totalAmountPaise || 0), 0);
+    const collected = db.payments.filter((p) => p.status === 'PAID').reduce((s, p) => s + (p.amountPaise || 0), 0);
+    const outstanding = db.invoices.reduce((s, i) => s + (i.balanceAmountPaise || 0), 0);
+    const expensesTotal = db.expenses.reduce((s, e) => s + (e.amountPaise || 0), 0);
+    const foodSpend = db.expenses.filter((e) => String(e.category).toLowerCase().includes('food')).reduce((s, e) => s + (e.amountPaise || 0), 0);
+    const salarySpend = db.expenses.filter((e) => String(e.category).toLowerCase().includes('salar')).reduce((s, e) => s + (e.amountPaise || 0), 0);
+    const depositsHeld = db.deposits.filter((d) => d.status === 'HELD').reduce((s, d) => s + (d.amountHeldPaise || 0), 0);
+    const commissionsDue = db.commissions.filter((c) => c.status !== 'SETTLED').reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
+
+    const propertyBreakdown = db.properties.map((p) => {
+      const pCollected = db.payments.filter((x) => x.property === p._id && x.status === 'PAID').reduce((s, x) => s + (x.amountPaise || 0), 0);
+      const pExp = db.expenses.filter((x) => x.property === p._id).reduce((s, x) => s + (x.amountPaise || 0), 0);
+      return { _id: p._id, name: p.name, city: p.city, collectedPaise: pCollected, expensesPaise: pExp, surplusPaise: pCollected - pExp };
+    });
+
+    return ok(config, {
+      summary: {
+        rentBilledPaise: billed,
+        rentCollectedPaise: collected,
+        outstandingRentPaise: outstanding,
+        operatingExpensesPaise: expensesTotal,
+        foodExpenditurePaise: foodSpend,
+        salaryExpenditurePaise: salarySpend,
+        depositsHeldPaise: depositsHeld,
+        commissionLiabilityPaise: commissionsDue,
+        netOperatingSurplusPaise: collected - expensesTotal,
+      },
+      propertyBreakdown,
+    });
+  }
+
+  if (method === 'PATCH' && /^\/owner\/properties\/[^/]+\/services$/.test(path)) {
+    const id = path.split('/')[3];
+    const prop = db.properties.find((p) => p._id === id);
+    if (prop) Object.assign(prop, body);
+    saveStandaloneDb(db);
+    return ok(config, { property: prop });
+  }
+
+  if (method === 'PATCH' && /^\/rooms\/[^/]+$/.test(path)) {
+    const id = path.split('/')[2];
+    const room = db.rooms.find((r) => r._id === id);
+    if (room) {
+      Object.assign(room, body);
+      if (body.status === 'MAINTENANCE') {
+        db.beds.filter((b) => b.room === id && b.status !== 'OCCUPIED').forEach((b) => { b.status = 'MAINTENANCE'; });
+      }
+      syncPropCounts(db, room.property);
+    }
+    saveStandaloneDb(db);
+    return ok(config, { room });
+  }
+
+  if (method === 'GET' && path === '/owner/community') {
+    return ok(config, {
+      properties: db.properties.map((p) => ({ _id: p._id, name: p.name, communityEnabled: p.communityEnabled !== false })),
+      conversations: db.conversations,
+      reports: db.messageReports || [],
+    });
+  }
+
+  if (method === 'POST' && path === '/owner/community/message') {
+    const msg = { _id: uid('msg'), propertyId: body.propertyId, sender: user?.fullName || 'Property Host', text: body.text, createdAt: new Date().toISOString() };
+    db.announcements.unshift({ _id: uid('ann'), title: 'Community Host Update', body: body.text, property: body.propertyId, createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { message: msg }, { status: 201 });
+  }
+
+  if (method === 'GET' && path === '/owner/roles') {
+    return ok(config, { roles: db.ownerStaffRoles || [] });
+  }
+
+  if (method === 'POST' && path === '/owner/roles') {
+    db.ownerStaffRoles = db.ownerStaffRoles || [];
+    const role = body._id ? db.ownerStaffRoles.find((r) => r._id === body._id) : null;
+    if (role) Object.assign(role, body);
+    else db.ownerStaffRoles.push({ _id: uid('orole'), ...body });
+    saveStandaloneDb(db);
+    return ok(config, { roles: db.ownerStaffRoles });
+  }
+
+  if (method === 'PATCH' && /^\/staff\/[^/]+$/.test(path)) {
+    const id = path.split('/')[2];
+    const st = db.staff.find((s) => s._id === id);
+    if (st) Object.assign(st, body);
+    saveStandaloneDb(db);
+    return ok(config, { staff: st });
+  }
+
+  if (method === 'PATCH' && /^\/owner\/offers\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const off = db.offers.find((o) => o._id === id);
+    if (off) Object.assign(off, body);
+    saveStandaloneDb(db);
+    return ok(config, { offer: off });
+  }
+
   if (method === 'GET' && path === '/owner/food') {
     return ok(config, {
       menus: db.foodMenus.map((m) => ({ ...m, property: db.properties.find((p) => p._id === m.property) })),
@@ -1161,6 +1441,14 @@ export async function standaloneDemoAdapter(config) {
     return ok(config, { complaint: c });
   }
 
+  if (method === 'PATCH' && /^\/owner\/service-requests\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const sr = db.serviceRequests.find((x) => x._id === id);
+    if (sr) Object.assign(sr, body);
+    saveStandaloneDb(db);
+    return ok(config, { serviceRequest: sr });
+  }
+
   if (method === 'GET' && path === '/staff') {
     return ok(config, {
       staff: db.staff.map((s) => ({ ...s, user: typeof s.user === 'string' ? sanitizeUser(db.users.find((u) => u._id === s.user)) : s.user })),
@@ -1172,6 +1460,17 @@ export async function standaloneDemoAdapter(config) {
     db.staff.unshift(st);
     saveStandaloneDb(db);
     return ok(config, { staff: st }, { status: 201 });
+  }
+
+  if (method === 'POST' && path === '/staff/attendance') {
+    return ok(config, { recorded: true, date: body.date, status: body.status });
+  }
+
+  if (method === 'POST' && path === '/staff/salaries') {
+    const exp = { _id: uid('exp'), organization: 'org-deccan', property: db.properties[0]?._id, category: 'Staff Salaries', title: `Salary Payout — ${body.staffName || 'Staff'} (${body.month || 'Current'})`, amountPaise: Number(body.amountPaise || 2000000), paymentMethod: 'BANK_TRANSFER', expenseDate: new Date().toISOString(), createdAt: new Date().toISOString() };
+    db.expenses.unshift(exp);
+    saveStandaloneDb(db);
+    return ok(config, { salaryPaid: true, expense: exp }, { status: 201 });
   }
 
   if (method === 'GET' && path === '/expenses') {
@@ -1223,27 +1522,74 @@ export async function standaloneDemoAdapter(config) {
 
   // ---------------- SUPER ADMIN PORTAL ----------------
   if (method === 'GET' && path === '/admin/overview') {
-    const totalBeds = db.beds.length;
-    const occupied = db.beds.filter((b) => b.status === 'OCCUPIED').length;
+    const cityFilter = params.city || '';
+    const scopedProps = cityFilter
+      ? db.properties.filter((p) => String(p.city || '').toLowerCase() === String(cityFilter).toLowerCase())
+      : db.properties;
+    const scopedPropIds = new Set(scopedProps.map((p) => p._id));
+    const scopedBeds = db.beds.filter((b) => scopedPropIds.has(b.property));
+    const totalBeds = scopedBeds.length;
+    const occupied = scopedBeds.filter((b) => b.status === 'OCCUPIED').length;
+    const available = scopedBeds.filter((b) => b.status === 'AVAILABLE').length;
+    const blocked = scopedBeds.filter((b) => ['BLOCKED', 'MAINTENANCE'].includes(b.status)).length;
     const subRev = db.subscriptions.reduce((s, x) => s + (x.amountPaise || 349900), 0);
     const comRev = db.commissions.reduce((s, c) => s + c.netCommissionPaise, 0);
+
+    const recentClients = db.organizations.map((org) => {
+      const ownerUser = sanitizeUser(db.users.find((u) => u._id === org.ownerUser));
+      const sub = db.subscriptions.find((s) => s.organization === org._id);
+      const plan = sub ? db.plans.find((p) => p._id === sub.plan) : null;
+      const propertiesCount = db.properties.filter((p) => p.organization === org._id).length;
+      return {
+        ...org,
+        ownerUser,
+        propertiesCount,
+        planName: plan?.name || 'Trial',
+        subscriptionStatus: sub?.status || 'NONE',
+      };
+    });
+
+    const recentUsers = db.users
+      .filter((u) => u.roles.includes('CUSTOMER') || u.roles.includes('RESIDENT'))
+      .map(sanitizeUser);
+
     return ok(config, {
       metrics: {
         totalUsers: db.users.length,
         activeCustomers: db.users.filter((u) => u.roles.includes('CUSTOMER')).length,
         activeResidents: db.stays.filter((s) => s.status === 'ACTIVE').length,
         totalOwners: db.organizations.length,
+        totalBrands: db.brands.length,
+        totalProperties: scopedProps.length,
+        totalRooms: db.rooms.filter((r) => scopedPropIds.has(r.property)).length,
+        totalBeds,
+        occupiedBeds: occupied,
+        availableBeds: available,
+        blockedBeds: blocked,
         activeSubscriptions: db.subscriptions.filter((s) => s.status === 'ACTIVE').length,
-        verifiedProperties: db.properties.filter((p) => p.isVerified).length,
+        expiredSubscriptions: db.subscriptions.filter((s) => s.status === 'EXPIRED').length,
+        verifiedProperties: scopedProps.filter((p) => p.isVerified).length,
         pendingVerifications: db.verifications.filter((v) => v.status === 'PENDING').length,
         totalMarketplaceBookings: db.bookings.length,
+        pendingBookings: db.bookings.filter((b) => ['HOLD', 'PENDING_APPROVAL'].includes(b.status)).length,
         bookingConversionRate: 78,
         platformOccupancyPercent: totalBeds ? Math.round((occupied / totalBeds) * 100) : 0,
         subscriptionRevenuePaise: subRev,
         commissionRevenuePaise: comRev,
         monthlyPlatformRevenuePaise: subRev + comRev,
         outstandingCommissionsPaise: db.commissions.filter((c) => c.status !== 'SETTLED').reduce((s, c) => s + c.netCommissionPaise, 0),
+        pendingSettlementsCount: db.settlements.filter((s) => s.status === 'PENDING').length,
+        pendingRefundsCount: db.refunds.filter((r) => r.status === 'REQUESTED').length,
         refundsTotalPaise: db.refunds.reduce((s, r) => s + r.amountPaise, 0),
+      },
+      bedBreakdown: {
+        AVAILABLE: available,
+        HELD: scopedBeds.filter((b) => b.status === 'HELD' || b.status === 'HOLD').length,
+        PENDING_APPROVAL: scopedBeds.filter((b) => b.status === 'PENDING_APPROVAL').length,
+        CONFIRMED: scopedBeds.filter((b) => b.status === 'CONFIRMED').length,
+        OCCUPIED: occupied,
+        BLOCKED: blocked,
+        NOTICE_PERIOD: scopedBeds.filter((b) => b.status === 'NOTICE_PERIOD').length,
       },
       charts: {
         revenueSeries: [
@@ -1252,34 +1598,169 @@ export async function standaloneDemoAdapter(config) {
           { month: 'Nov', subscriptionRupees: 21000, commissionRupees: 15400 },
           { month: 'Dec', subscriptionRupees: Math.round(subRev / 100), commissionRupees: Math.round(comRev / 100) },
         ],
+        userCohorts: [
+          { name: 'Customers', count: db.users.filter((u) => u.roles.includes('CUSTOMER')).length, fill: '#007F80' },
+          { name: 'Active Residents', count: db.stays.filter((s) => s.status === 'ACTIVE').length, fill: '#19B84B' },
+          { name: 'Client Owners', count: db.organizations.length, fill: '#063B49' },
+          { name: 'Platform Team', count: db.users.filter((u) => u.roles.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_'))).length, fill: '#00CFC1' },
+        ],
       },
+      recentClients,
+      recentUsers,
+      recentActivities: db.auditLogs.slice(0, 6),
+    });
+  }
+
+  if (method === 'GET' && /^\/admin\/customers\/[^/]+\/details$/.test(path)) {
+    const id = path.split('/')[3];
+    const targetUser = sanitizeUser(db.users.find((u) => u._id === id));
+    const bookings = db.bookings.filter((b) => b.customer === id).map((b) => hydrateBooking(db, b));
+    const payments = db.payments.filter((p) => p.user === id);
+    const tickets = db.supportTickets.filter((t) => t.user === id);
+    return ok(config, { user: targetUser, bookings, payments, tickets });
+  }
+
+  if (method === 'GET' && /^\/admin\/organizations\/[^/]+\/details$/.test(path)) {
+    const id = path.split('/')[3];
+    const organization = db.organizations.find((o) => o._id === id) || null;
+    const ownerUser = organization ? sanitizeUser(db.users.find((u) => u._id === organization.ownerUser)) : null;
+    const brands = db.brands.filter((b) => b.organization === id);
+    const properties = db.properties.filter((p) => p.organization === id);
+    const subscription = db.subscriptions.find((s) => s.organization === id) || null;
+    const plan = subscription ? db.plans.find((p) => p._id === subscription.plan) || null : null;
+    const commissions = db.commissions.filter((c) => c.organization === id);
+    return ok(config, { organization, ownerUser, brands, properties, subscription, plan, commissions });
+  }
+
+  if (method === 'GET' && path === '/admin/inventory') {
+    const propFilter = params.propertyId || '';
+    const beds = propFilter ? db.beds.filter((b) => b.property === propFilter) : db.beds;
+    const rooms = propFilter ? db.rooms.filter((r) => r.property === propFilter) : db.rooms;
+    return ok(config, {
+      properties: db.properties,
+      buildings: db.buildings,
+      floors: db.floors,
+      rooms,
+      beds: beds.map((bd) => ({
+        ...bd,
+        propertyName: db.properties.find((p) => p._id === bd.property)?.name || 'Property',
+        roomNumber: db.rooms.find((r) => r._id === bd.room)?.roomNumber || '—',
+        residentName: bd.currentResident ? db.residents.find((r) => r._id === bd.currentResident)?.fullName || '' : '',
+      })),
+    });
+  }
+
+  if (method === 'GET' && path === '/admin/finance') {
+    const subRev = db.subscriptions.reduce((s, x) => s + (x.amountPaise || 0), 0);
+    const comRev = db.commissions.reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
+    const ownerRentTotal = db.payments.filter((p) => p.purpose === 'RENT_INVOICE').reduce((s, p) => s + (p.amountPaise || 0), 0);
+    const pendingComms = db.commissions.filter((c) => c.status !== 'SETTLED').reduce((s, c) => s + c.netCommissionPaise, 0);
+    const completedSettlements = db.settlements.filter((s) => s.status === 'SETTLED').reduce((s, x) => s + x.amountPaise, 0);
+    const refundTotal = db.refunds.reduce((s, r) => s + (r.amountPaise || 0), 0);
+
+    const ownerBreakdown = db.organizations.map((org) => {
+      const sub = db.subscriptions.find((s) => s.organization === org._id);
+      const subPaid = sub?.amountPaise || 0;
+      const orgComms = db.commissions.filter((c) => c.organization === org._id).reduce((s, c) => s + c.netCommissionPaise, 0);
+      return {
+        _id: org._id,
+        organizationName: org.name,
+        city: org.city,
+        subscriptionPaise: subPaid,
+        commissionPaise: orgComms,
+        totalPlatformRevenuePaise: subPaid + orgComms,
+        status: org.status,
+      };
+    });
+
+    return ok(config, {
+      summary: {
+        totalPlatformRevenuePaise: subRev + comRev,
+        subscriptionRevenuePaise: subRev,
+        commissionRevenuePaise: comRev,
+        pendingCommissionsPaise: pendingComms,
+        completedCollectionsPaise: completedSettlements + subRev,
+        refundAdjustmentsPaise: refundTotal,
+        ownerCollectedRentNotePaise: ownerRentTotal,
+      },
+      series: [
+        { period: 'Sep', subscriptionRupees: 14000, commissionRupees: 9500 },
+        { period: 'Oct', subscriptionRupees: 17500, commissionRupees: 12000 },
+        { period: 'Nov', subscriptionRupees: 21000, commissionRupees: 15400 },
+        { period: 'Dec', subscriptionRupees: Math.round(subRev / 100), commissionRupees: Math.round(comRev / 100) },
+      ],
+      ownerBreakdown,
     });
   }
 
   if (method === 'GET' && /^\/admin\/resources\/[^/]+$/.test(path)) {
     const resource = path.split('/')[3];
     const resourceMap = {
-      owners: db.organizations,
-      brands: db.brands.map((b) => ({ ...b, organization: db.organizations.find((o) => o._id === b.organization) })),
-      properties: db.properties.map((p) => ({ ...p, organization: db.organizations.find((o) => o._id === p.organization) })),
+      owners: db.organizations.map((org) => {
+        const ownerUser = sanitizeUser(db.users.find((u) => u._id === org.ownerUser));
+        const sub = db.subscriptions.find((s) => s.organization === org._id);
+        const plan = sub ? db.plans.find((p) => p._id === sub.plan) : null;
+        return {
+          ...org,
+          ownerUser,
+          propertiesCount: db.properties.filter((p) => p.organization === org._id).length,
+          planName: plan?.name || 'Trial',
+          subscriptionStatus: sub?.status || 'TRIAL',
+        };
+      }),
+      brands: db.brands.map((b) => {
+        const bProps = db.properties.filter((p) => p.brand === b._id);
+        const bBeds = db.beds.filter((bd) => bProps.some((p) => p._id === bd.property));
+        const occ = bBeds.filter((bd) => bd.status === 'OCCUPIED').length;
+        return {
+          ...b,
+          organization: db.organizations.find((o) => o._id === b.organization),
+          propertiesCount: bProps.length,
+          occupancyPercent: bBeds.length ? Math.round((occ / bBeds.length) * 100) : 0,
+        };
+      }),
+      properties: db.properties.map((p) => ({ ...p, organization: db.organizations.find((o) => o._id === p.organization), brand: db.brands.find((b) => b._id === p.brand) })),
       verifications: db.verifications.map((v) => ({ ...v, organization: db.organizations.find((o) => o._id === v.organization), property: db.properties.find((p) => p._id === v.property) })),
-      customers: db.users.filter((u) => u.roles.includes('CUSTOMER')).map(sanitizeUser),
-      residents: db.residents.map((r) => ({ ...r, property: db.properties.find((p) => p._id === r.property) })),
-      bookings: db.bookings.map((b) => hydrateBooking(db, b)),
+      customers: db.users.filter((u) => u.roles.includes('CUSTOMER') || u.roles.includes('RESIDENT')).map(sanitizeUser),
+      residents: db.residents.map((r) => {
+        const activeStay = db.stays.find((s) => s.resident === r._id) || null;
+        const propId = activeStay?.property || r.property;
+        const bedId = activeStay?.bed || null;
+        return {
+          ...r,
+          stayId: activeStay?._id || null,
+          stayNumber: activeStay?.stayNumber || '',
+          stayStatus: activeStay?.status || r.status,
+          monthlyRentPaise: activeStay?.monthlyRentPaise || null,
+          bed: bedId ? db.beds.find((bd) => bd._id === bedId) || null : null,
+          resident: r,
+          property: db.properties.find((p) => p._id === propId) || null,
+          myStayRestricted: Boolean(r.myStayRestricted),
+        };
+      }),
+      bookings: db.bookings.map((b) => ({
+        ...hydrateBooking(db, b),
+        customer: sanitizeUser(db.users.find((u) => u._id === b.customer)),
+      })),
       plans: db.plans,
       subscriptions: db.subscriptions.map((s) => ({ ...s, organization: db.organizations.find((o) => o._id === s.organization), plan: db.plans.find((p) => p._id === s.plan) })),
-      commissions: db.commissions.map((c) => ({ ...c, organization: db.organizations.find((o) => o._id === c.organization), property: db.properties.find((p) => p._id === c.property) })),
+      commissions: db.commissions.map((c) => ({ ...c, organization: db.organizations.find((o) => o._id === c.organization), property: db.properties.find((p) => p._id === c.property), booking: db.bookings.find((b) => b._id === c.booking) })),
       settlements: db.settlements.map((s) => ({ ...s, organization: db.organizations.find((o) => o._id === s.organization) })),
-      transactions: db.payments.map((p) => ({ ...p, property: db.properties.find((pr) => pr._id === p.property) })),
-      refunds: db.refunds.map((r) => ({ ...r, property: db.properties.find((p) => p._id === r.property) })),
+      transactions: db.payments.map((p) => ({
+        ...p,
+        organization: db.organizations.find((o) => o._id === p.organization),
+        property: db.properties.find((pr) => pr._id === p.property),
+        user: sanitizeUser(db.users.find((u) => u._id === p.user)),
+      })),
+      refunds: db.refunds.map((r) => ({ ...r, organization: db.organizations.find((o) => o._id === r.organization), property: db.properties.find((p) => p._id === r.property) })),
       locations: db.locations,
       categories: db.categories,
       amenities: db.amenities,
       banners: db.banners,
       offers: { offers: db.offers },
-      reviews: db.reviews.map((r) => ({ ...r, property: db.properties.find((p) => p._id === r.property) })),
-      support: db.supportTickets,
-      'audit-logs': db.auditLogs,
+      reviews: db.reviews.map((r) => ({ ...r, property: db.properties.find((p) => p._id === r.property), user: sanitizeUser(db.users.find((u) => u._id === r.user)) })),
+      support: db.supportTickets.map((t) => ({ ...t, user: sanitizeUser(db.users.find((u) => u._id === t.user)), assignee: sanitizeUser(db.users.find((u) => u._id === t.assignedTo)) })),
+      'audit-logs': db.auditLogs.map((a) => ({ ...a, actor: sanitizeUser(db.users.find((u) => u.email === a.actorEmail)) })),
       settings: db.platformSettings,
     };
     return ok(config, { items: resourceMap[resource] || [] });
@@ -1305,8 +1786,248 @@ export async function standaloneDemoAdapter(config) {
     const id = path.split('/')[3];
     const prop = db.properties.find((p) => p._id === id);
     if (prop) Object.assign(prop, body);
+    db.auditLogs.unshift({ _id: uid('aud'), action: 'PROPERTY_MODERATED', resourceType: 'Property', description: `Updated ${prop?.name || id}`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
     saveStandaloneDb(db);
     return ok(config, { property: prop });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/organizations\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const org = db.organizations.find((o) => o._id === id);
+    if (org) Object.assign(org, body);
+    db.auditLogs.unshift({ _id: uid('aud'), category: 'APPROVAL', action: 'ORG_UPDATED', resourceType: 'Organization', description: `${org?.name || id} updated`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { organization: org });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/brands\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const brand = db.brands.find((b) => b._id === id);
+    if (brand) Object.assign(brand, body);
+    saveStandaloneDb(db);
+    return ok(config, { brand });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/residents\/[^/]+\/access$/.test(path)) {
+    const id = path.split('/')[3];
+    const r = db.residents.find((x) => x._id === id);
+    if (r) Object.assign(r, body);
+    db.auditLogs.unshift({ _id: uid('aud'), category: 'SUSPENSION', action: 'RESIDENT_ACCESS_UPDATED', resourceType: 'Resident', description: `${r?.fullName || id} My Stay access updated`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { resident: r });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/bookings\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const bkg = db.bookings.find((b) => b._id === id);
+    if (bkg) Object.assign(bkg, body);
+    saveStandaloneDb(db);
+    return ok(config, { booking: bkg });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/plans\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const plan = db.plans.find((p) => p._id === id);
+    if (plan) Object.assign(plan, body);
+    db.auditLogs.unshift({ _id: uid('aud'), category: 'SUBSCRIPTION', action: 'PLAN_UPDATED', resourceType: 'SubscriptionPlan', description: `Updated plan ${plan?.name || id}`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { plan });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/subscriptions\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const sub = db.subscriptions.find((s) => s._id === id);
+    if (sub) {
+      if (body.sendReminder) {
+        db.dispatchedNotifications.unshift({ _id: uid('ndisp'), title: `Renewal reminder sent to Org ${sub.organization}`, audience: 'OWNERS', channel: 'IN_APP', recipientCount: 1, status: 'SENT', createdAt: new Date().toISOString() });
+      } else {
+        Object.assign(sub, body);
+      }
+    }
+    db.auditLogs.unshift({ _id: uid('aud'), category: 'SUBSCRIPTION', action: 'SUBSCRIPTION_UPDATED', resourceType: 'Subscription', description: `Subscription ${id} action recorded`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { subscription: sub });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/commissions\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const com = db.commissions.find((c) => c._id === id);
+    if (com) Object.assign(com, body);
+    saveStandaloneDb(db);
+    return ok(config, { commission: com });
+  }
+
+  if (method === 'PATCH' && /^\/settlements\/[^/]+$/.test(path)) {
+    const id = path.split('/')[2];
+    const stl = db.settlements.find((s) => s._id === id);
+    if (stl) Object.assign(stl, body);
+    saveStandaloneDb(db);
+    return ok(config, { settlement: stl });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/transactions\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const pay = db.payments.find((p) => p._id === id);
+    if (pay) Object.assign(pay, body);
+    saveStandaloneDb(db);
+    return ok(config, { transaction: pay });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/catalog\/[^/]+\/[^/]+$/.test(path)) {
+    const [, , , kind, id] = path.split('/');
+    const collMap = { offers: db.offers, banners: db.banners, locations: db.locations, categories: db.categories, amenities: db.amenities };
+    const arr = collMap[kind] || [];
+    const target = arr.find((x) => x._id === id);
+    if (target) Object.assign(target, body);
+    saveStandaloneDb(db);
+    return ok(config, { item: target });
+  }
+
+  if (method === 'GET' && path === '/admin/community-moderation') {
+    return ok(config, { reports: db.messageReports || [] });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/community-moderation\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const rep = (db.messageReports || []).find((x) => x._id === id);
+    if (rep) {
+      Object.assign(rep, body);
+      if (body.suspendAccount && rep.reportedUser) {
+        const u = db.users.find((x) => x._id === rep.reportedUser);
+        if (u) u.status = 'SUSPENDED';
+      }
+      db.auditLogs.unshift({ _id: uid('aud'), category: 'SUSPENSION', action: 'COMMUNITY_MODERATED', resourceType: 'MessageReport', description: `${rep.reportedUserName}: ${rep.status}`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    }
+    saveStandaloneDb(db);
+    return ok(config, { report: rep });
+  }
+
+  if (method === 'GET' && path === '/admin/leads') {
+    const team = db.users.filter((u) => u.roles.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_'))).map(sanitizeUser);
+    return ok(config, { leads: db.ownerLeads || [], team });
+  }
+
+  if (method === 'POST' && path === '/admin/leads') {
+    const lead = { _id: uid('lead'), stage: 'NEW', verificationStatus: 'DRAFT', ...body, createdAt: new Date().toISOString() };
+    db.ownerLeads = db.ownerLeads || [];
+    db.ownerLeads.unshift(lead);
+    saveStandaloneDb(db);
+    return ok(config, { lead }, { status: 201 });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/leads\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const lead = (db.ownerLeads || []).find((l) => l._id === id);
+    if (lead) Object.assign(lead, body);
+    saveStandaloneDb(db);
+    return ok(config, { lead });
+  }
+
+  if (method === 'GET' && path === '/admin/notifications') {
+    return ok(config, { templates: db.notificationTemplates || [], history: db.dispatchedNotifications || [] });
+  }
+
+  if (method === 'POST' && path === '/admin/notifications') {
+    const entry = { _id: uid('ndisp'), title: body.title, audience: body.audience || 'ALL', channel: body.channel || 'IN_APP', recipientCount: body.audience === 'OWNERS' ? db.organizations.length : db.users.length, status: 'SENT', createdAt: new Date().toISOString() };
+    db.dispatchedNotifications = db.dispatchedNotifications || [];
+    db.dispatchedNotifications.unshift(entry);
+    db.notifications.unshift({ _id: uid('ntf'), user: 'user-customer', title: body.title, message: body.body || body.title, type: 'SYSTEM', isRead: false, createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { notification: entry }, { status: 201 });
+  }
+
+  if (method === 'GET' && path === '/admin/content') {
+    return ok(config, { pages: db.cmsPages || [] });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/content\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const page = (db.cmsPages || []).find((p) => p._id === id);
+    if (page) Object.assign(page, body, { updatedAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { page });
+  }
+
+  if (method === 'GET' && path === '/admin/roles') {
+    return ok(config, { roles: db.adminRoles || [] });
+  }
+
+  if (method === 'POST' && path === '/admin/roles') {
+    db.adminRoles = db.adminRoles || [];
+    let role = body._id ? db.adminRoles.find((r) => r._id === body._id) : null;
+    if (role) Object.assign(role, body);
+    else {
+      role = { _id: uid('role'), activeUsersCount: 0, isSystem: false, ...body };
+      db.adminRoles.push(role);
+    }
+    db.auditLogs.unshift({ _id: uid('aud'), category: 'ROLE_CHANGE', action: 'ROLE_PERMISSIONS_SAVED', resourceType: 'Role', description: `Saved permissions for ${role.label}`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { role });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/team\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const member = db.users.find((u) => u._id === id);
+    if (member) Object.assign(member, body);
+    saveStandaloneDb(db);
+    return ok(config, { member: sanitizeUser(member) });
+  }
+
+  if (method === 'POST' && /^\/admin\/catalog\/[^/]+$/.test(path)) {
+    const kind = path.split('/')[3];
+    const createdAt = new Date().toISOString();
+    let item = { _id: uid(kind.slice(0, 3)), ...body, isActive: true, createdAt };
+    if (kind === 'plans') {
+      item = { _id: uid('plan'), code: body.code || 'CUSTOM', name: body.name, tagline: 'Custom Partner tier', billingCycles: { monthlyPaise: Number(body.monthlyPaise || 249900), quarterlyPaise: Number(body.monthlyPaise || 249900) * 3, annualPaise: Number(body.monthlyPaise || 249900) * 10 }, limits: { maxProperties: 5, maxBeds: 300, maxStaff: 20 }, isActive: true, createdAt };
+      db.plans.push(item);
+    } else if (kind === 'locations') {
+      item = { _id: uid('loc'), city: body.city || body.name, locality: body.locality || body.subtitle || 'Central', state: 'India', isActive: true, createdAt };
+      db.locations.unshift(item);
+    } else if (kind === 'categories') {
+      db.categories.push(item);
+    } else if (kind === 'amenities') {
+      db.amenities.push(item);
+    } else if (kind === 'banners') {
+      item = { _id: uid('ban'), placement: 'HOME_HERO', title: body.title || body.name, highlightText: 'Hostelzzz', subtitle: body.subtitle || '', imageUrl: '/images/room-colive.jpg', ctaUrl: '/explore', isActive: true, createdAt };
+      db.banners.unshift(item);
+    } else if (kind === 'offers') {
+      item = { _id: uid('off'), title: body.title || body.name, subtitle: body.subtitle || '', badgeText: body.code || 'SPECIAL', discountType: 'FLAT_PAISE', discountValue: 50000, isActive: true, createdAt };
+      db.offers.unshift(item);
+    }
+    saveStandaloneDb(db);
+    return ok(config, { item }, { status: 201 });
+  }
+
+  if (method === 'POST' && path === '/admin/commissions/invoice') {
+    const com = db.commissions.find((c) => c._id === body.commissionId);
+    if (com) com.status = 'INVOICED';
+    db.auditLogs.unshift({ _id: uid('aud'), action: 'COMMISSION_INVOICED', resourceType: 'Commission', description: `Invoiced ${com?.commissionNumber || body.commissionId}`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { commission: com });
+  }
+
+  if (method === 'POST' && path === '/settlements') {
+    const stl = { _id: uid('stl'), settlementNumber: refCode('STL'), organization: db.organizations[0]?._id || 'org-deccan', amountPaise: Number(body.amountPaise || 100000), reference: body.reference, status: 'SETTLED', createdAt: new Date().toISOString() };
+    db.settlements.unshift(stl);
+    db.auditLogs.unshift({ _id: uid('aud'), action: 'SETTLEMENT_RECORDED', resourceType: 'Settlement', description: `${stl.settlementNumber} settled`, actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { settlement: stl }, { status: 201 });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/reviews\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const rev = db.reviews.find((r) => r._id === id);
+    if (rev) rev.moderationStatus = body.moderationStatus;
+    saveStandaloneDb(db);
+    return ok(config, { review: rev });
+  }
+
+  if (method === 'PATCH' && /^\/admin\/support\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const tic = db.supportTickets.find((t) => t._id === id);
+    if (tic) Object.assign(tic, body);
+    saveStandaloneDb(db);
+    return ok(config, { ticket: tic });
   }
 
   if (method === 'PATCH' && /^\/admin\/users\/[^/]+\/status$/.test(path)) {

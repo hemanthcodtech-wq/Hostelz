@@ -7,7 +7,7 @@ const options = {
       title: 'Hostelzzz API',
       version: '1.0.0',
       description:
-        'Full-stack MERN API powering Hostelzzz Customer & Resident Portal, Property Owner SaaS Portal, and Super Admin Portal.',
+        'Full-stack MERN API powering Hostelzzz Customer & Resident Portal, Property Owner Portal, and Super Admin Portal.',
     },
     servers: [{ url: '/api/v1', description: 'API v1 Base' }],
     components: {
@@ -38,7 +38,7 @@ const options = {
       '/stays/my-stay': { get: { summary: 'Resident My Stay dashboard (requires active stay)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Stay overview' } } } },
       '/meal-rsvp': { post: { summary: 'Submit or update meal RSVP before cutoff', security: [{ bearerAuth: [] }], responses: { 200: { description: 'RSVP saved' } } } },
       '/complaints': { post: { summary: 'Submit resident complaint', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Complaint created' } } } },
-      '/owner/dashboard': { get: { summary: 'Owner SaaS analytics & charts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Owner dashboard' } } } },
+      '/owner/dashboard': { get: { summary: 'Owner analytics & charts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Owner dashboard' } } } },
       '/admin/overview': { get: { summary: 'Super Admin platform analytics', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Platform overview' } } } },
     },
   },

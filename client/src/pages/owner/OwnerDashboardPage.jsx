@@ -1,16 +1,21 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowUpRight,
   BedDouble,
   Building2,
   CalendarCheck2,
+  FileSpreadsheet,
   IndianRupee,
+  Receipt,
+  Sparkles,
   TrendingUp,
   UserCheck,
-  Utensils,
   Wallet,
 } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -23,14 +28,14 @@ import {
 import { ownerService } from '../../services/owner.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ErrorState, PageSkeleton } from '../../components/common/StateFeedback';
-import { formatINR } from '../../utils/format';
+import { formatDateIN, formatINR } from '../../utils/format';
 
 export default function OwnerDashboardPage() {
   const { activeOrganizationId, activePropertyId } = useAuthStore();
 
   const dashQuery = useQuery({
     queryKey: ['owner', 'dashboard', activeOrganizationId, activePropertyId],
-    queryFn: () => ownerService.getDashboard(),
+    queryFn: () => ownerService.getDashboard(activePropertyId ? { propertyId: activePropertyId } : undefined),
     enabled: Boolean(activeOrganizationId),
   });
 
@@ -39,106 +44,286 @@ export default function OwnerDashboardPage() {
 
   const s = dashQuery.data?.summary || {};
   const charts = dashQuery.data?.charts || {};
+  const bedBreakdown = dashQuery.data?.bedBreakdown || {
+    occupiedBeds: s.occupiedBeds ?? 0,
+    availableBeds: s.availableBeds ?? 0,
+    pendingBeds: s.pendingBookings ?? 0,
+    blockedBeds: s.blockedBeds ?? 0,
+  };
+  const recentBookings = dashQuery.data?.recentBookings || [];
+  const recentInvoices = dashQuery.data?.recentInvoices || [];
+
+  const billed = s.monthlyRentBilledPaise || 0;
+  const collected = s.rentCollectedPaise || 0;
+  const collectionPercent = billed > 0 ? Math.min(100, Math.round((collected / billed) * 100)) : 0;
 
   const kpis = [
-    { label: 'Properties', value: s.totalProperties ?? 0, sub: `${s.totalRooms ?? 0} Rooms`, icon: Building2, color: 'text-[#007F80]', bg: 'bg-[#EAF9F6]' },
-    { label: 'Bed Occupancy', value: `${s.occupancyPercent ?? 0}%`, sub: `${s.occupiedBeds ?? 0}/${s.totalBeds ?? 0} Occupied (${s.availableBeds ?? 0} Free)`, icon: BedDouble, color: 'text-[#19B84B]', bg: 'bg-[#DCFCE7]' },
-    { label: 'Active Residents', value: s.activeResidents ?? 0, sub: `${s.pendingBookings ?? 0} Pending Approvals`, icon: UserCheck, color: 'text-sky-600', bg: 'bg-sky-50' },
-    { label: 'Rent Collected (Mo)', value: formatINR(s.rentCollectedPaise), sub: `Billed: ${formatINR(s.monthlyRentBilledPaise)}`, icon: IndianRupee, color: 'text-[#19B84B]', bg: 'bg-[#DCFCE7]' },
-    { label: 'Outstanding Rent', value: formatINR(s.outstandingRentPaise), sub: `${s.openComplaints ?? 0} Open Complaints`, icon: Wallet, color: 'text-amber-600', bg: 'bg-amber-50' },
-    { label: 'Monthly Expenses', value: formatINR(s.monthlyExpensesPaise), sub: `Net Surplus: ${formatINR(s.netOperatingSurplusPaise)}`, icon: TrendingUp, color: 'text-[#063B49]', bg: 'bg-slate-100' },
+    {
+      label: 'Properties & Rooms',
+      value: s.totalProperties ?? 0,
+      sub: `${s.totalRooms ?? 0} Configured Rooms`,
+      icon: Building2,
+      color: 'text-[#007F80]',
+      bg: 'bg-[#EAF9F6]',
+      to: '/owner/properties',
+    },
+    {
+      label: 'Bed Occupancy',
+      value: `${s.occupancyPercent ?? 0}%`,
+      sub: `${s.occupiedBeds ?? 0}/${s.totalBeds ?? 0} Occupied • ${s.availableBeds ?? 0} Free`,
+      icon: BedDouble,
+      color: 'text-[#19B84B]',
+      bg: 'bg-[#DCFCE7]',
+      to: '/owner/inventory',
+    },
+    {
+      label: 'Active Residents',
+      value: s.activeResidents ?? 0,
+      sub: `${s.pendingBookings ?? 0} Pending Booking Approvals`,
+      icon: UserCheck,
+      color: 'text-sky-600',
+      bg: 'bg-sky-50',
+      to: '/owner/residents',
+    },
+    {
+      label: 'Rent Collected (Mo)',
+      value: formatINR(collected),
+      sub: `Billed Total: ${formatINR(billed)}`,
+      icon: IndianRupee,
+      color: 'text-[#19B84B]',
+      bg: 'bg-[#DCFCE7]',
+      to: '/owner/rent',
+    },
+    {
+      label: 'Outstanding Rent',
+      value: formatINR(s.outstandingRentPaise),
+      sub: `${s.openComplaints ?? 0} Open Resident Tickets`,
+      icon: Wallet,
+      color: 'text-amber-600',
+      bg: 'bg-amber-50',
+      to: '/owner/rent',
+    },
+    {
+      label: 'Monthly Expenses',
+      value: formatINR(s.monthlyExpensesPaise),
+      sub: `Net Surplus: ${formatINR(s.netOperatingSurplusPaise)}`,
+      icon: TrendingUp,
+      color: 'text-[#063B49]',
+      bg: 'bg-slate-100',
+      to: '/owner/expenses',
+    },
+  ];
+
+  const totalBeds = Math.max(
+    1,
+    (bedBreakdown.occupiedBeds || 0) +
+      (bedBreakdown.availableBeds || 0) +
+      (bedBreakdown.pendingBeds || 0) +
+      (bedBreakdown.blockedBeds || 0)
+  );
+
+  const bedBars = [
+    { label: 'Occupied Beds', count: bedBreakdown.occupiedBeds || 0, bar: 'bg-[#19B84B]', badge: 'text-[#15803D] bg-[#DCFCE7]' },
+    { label: 'Rentable Vacant', count: bedBreakdown.availableBeds || 0, bar: 'bg-[#00CFC1]', badge: 'text-[#063B49] bg-[#EAF9F6]' },
+    { label: 'Hold / Pending', count: bedBreakdown.pendingBeds || 0, bar: 'bg-amber-400', badge: 'text-amber-700 bg-amber-50' },
+    { label: 'Blocked / Maint.', count: bedBreakdown.blockedBeds || 0, bar: 'bg-slate-400', badge: 'text-slate-700 bg-slate-100' },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Owner SaaS Dashboard</h1>
-          <p className="text-xs text-[#64748B]">Real-time multi-property occupancy, collections, expenses & food analytics</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/owner/bookings" className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#063B49]">
-            Review Bookings ({s.pendingBookings ?? 0})
-          </Link>
-          <Link to="/owner/inventory" className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold">
-            Manage Rooms & Beds
-          </Link>
-        </div>
-      </div>
+      {/* Executive Forest-Teal Wavy Hero Banner */}
+      <section
+        className="rounded-[24px] text-white p-5 sm:p-7 relative overflow-hidden shadow-md"
+        style={{
+          background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)',
+        }}
+      >
+        <svg
+          viewBox="0 0 600 180"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-35"
+        >
+          <path d="M360 0 C430 45, 490 95, 600 40 L600 180 L280 180 C340 120, 390 60, 360 0 Z" fill="#00CFC1" />
+          <path d="M430 180 C470 110, 520 85, 600 100 L600 180 Z" fill="#19B84B" fillOpacity="0.65" />
+        </svg>
 
-      {/* KPI Grid */}
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold text-[#A7F3D0]">
+              <Sparkles className="w-3.5 h-3.5 text-[#19B84B]" />
+              Live Operations Overview
+            </span>
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Owner Operations Dashboard
+            </h1>
+            <p className="text-xs sm:text-sm text-white/80 max-w-2xl">
+              Monitor real-time bed occupancy, rent collections, resident onboarding & monthly cash flow across your portfolio.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/owner/residents"
+              className="px-3.5 py-2 rounded-xl bg-white text-[#063B49] hover:bg-[#EAF9F6] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+            >
+              <UserCheck className="w-4 h-4 text-[#007F80]" />
+              + Add Resident
+            </Link>
+            <Link
+              to="/owner/bookings"
+              className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+            >
+              <CalendarCheck2 className="w-4 h-4 text-[#A3E635]" />
+              Bookings ({s.pendingBookings ?? 0})
+            </Link>
+            <Link
+              to="/owner/rent"
+              className="px-3.5 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+            >
+              <IndianRupee className="w-4 h-4" />
+              Collect Rent
+            </Link>
+            <Link
+              to="/owner/food"
+              className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-[#00CFC1]" />
+              Food Menu ({s.dailyFoodPortions ?? 0})
+            </Link>
+          </div>
+        </div>
+
+        {/* 4 Live Performance Gauges inside Hero */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
+            <div className="flex items-center justify-between text-[11px] text-white/75 font-semibold">
+              <span>Occupancy Rate</span>
+              <span className="text-[#A3E635] font-bold">{s.occupancyPercent ?? 0}%</span>
+            </div>
+            <div className="mt-2 h-2 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#19B84B] transition-all duration-500"
+                style={{ width: `${Math.min(100, s.occupancyPercent ?? 0)}%` }}
+              />
+            </div>
+            <div className="text-[11px] text-white/70 mt-1.5">
+              {s.occupiedBeds ?? 0} of {s.totalBeds ?? 0} total beds
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
+            <div className="flex items-center justify-between text-[11px] text-white/75 font-semibold">
+              <span>Rent Collection</span>
+              <span className="text-[#00CFC1] font-bold">{collectionPercent}%</span>
+            </div>
+            <div className="mt-2 h-2 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#00CFC1] transition-all duration-500"
+                style={{ width: `${collectionPercent}%` }}
+              />
+            </div>
+            <div className="text-[11px] text-white/70 mt-1.5">
+              {formatINR(collected)} collected
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
+            <div className="text-[11px] text-white/75 font-semibold">Vacancy Estimate</div>
+            <div className="font-heading text-lg font-extrabold text-white mt-0.5">
+              {formatINR(s.vacancyRevenueOpportunity?.amountPaise)}
+              <span className="text-[11px] font-normal text-white/70">/mo</span>
+            </div>
+            <div className="text-[10px] text-[#A7F3D0] mt-0.5 truncate">
+              {s.availableBeds ?? 0} rentable empty beds
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
+            <div className="text-[11px] text-white/75 font-semibold">Upcoming Turnovers</div>
+            <div className="font-heading text-lg font-extrabold text-white mt-0.5">
+              {s.upcomingCheckIns ?? 0} In / {s.upcomingCheckouts ?? 0} Out
+            </div>
+            <div className="text-[10px] text-white/70 mt-0.5">
+              {s.totalBrands ?? 2} Brands • {s.openComplaints ?? 0} Open Complaints
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6 Actionable KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="hz-card p-4 flex items-start justify-between">
+            <Link
+              key={k.label}
+              to={k.to}
+              className="hz-card p-4 flex items-start justify-between hover:shadow-md hover:-translate-y-0.5 transition group"
+            >
               <div>
-                <div className="text-xs font-semibold text-[#64748B]">{k.label}</div>
+                <div className="text-xs font-semibold text-[#64748B] flex items-center gap-1">
+                  {k.label}
+                  <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#007F80] transition-opacity" />
+                </div>
                 <div className="font-heading text-2xl font-extrabold text-[#101820] mt-1">{k.value}</div>
                 <div className="text-[11px] text-[#64748B] mt-1">{k.sub}</div>
               </div>
-              <div className={`w-10 h-10 rounded-xl ${k.bg} ${k.color} flex items-center justify-center shrink-0`}>
+              <div className={`w-11 h-11 rounded-2xl ${k.bg} ${k.color} flex items-center justify-center shrink-0`}>
                 <Icon className="w-5 h-5" />
               </div>
-            </div>
+            </Link>
           );
         })}
       </div>
 
-      {/* Vacancy Revenue Opportunity Estimate + Quick Ops */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="hz-card p-4 border-l-4 border-l-[#00CFC1]">
+      {/* Analytics Row: Cashflow Trend + Property Occupancy + Inventory Mix */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-5 hz-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#007F80]">Vacancy Revenue Opportunity (Estimate)</span>
-            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">Estimated</span>
+            <div>
+              <h2 className="font-heading font-bold text-base text-[#101820]">Cashflow Trend (INR)</h2>
+              <p className="text-[11px] text-[#64748B]">Monthly rent collected vs operating expenses</p>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#007F80] text-[10px] font-bold">
+              4 Months
+            </span>
           </div>
-          <div className="font-heading text-2xl font-extrabold text-[#101820] mt-1">
-            {formatINR(s.vacancyRevenueOpportunity?.amountPaise)}
-            <span className="text-xs font-medium text-[#64748B]">/month</span>
-          </div>
-          <p className="text-[11px] text-[#64748B] mt-1">
-            {s.vacancyRevenueOpportunity?.label} ({s.blockedBeds ?? 0} blocked/maintenance beds excluded).
-          </p>
-        </div>
-
-        <div className="hz-card p-4 flex items-center justify-between">
-          <div>
-            <div className="text-xs font-bold text-[#063B49]">Upcoming Check-ins (7 Days)</div>
-            <div className="font-heading text-2xl font-extrabold text-[#19B84B] mt-1">{s.upcomingCheckIns ?? 0}</div>
-          </div>
-          <CalendarCheck2 className="w-8 h-8 text-[#19B84B]/40" />
-        </div>
-
-        <div className="hz-card p-4 flex items-center justify-between">
-          <div>
-            <div className="text-xs font-bold text-[#063B49]">Upcoming Checkouts (7 Days)</div>
-            <div className="font-heading text-2xl font-extrabold text-amber-600 mt-1">{s.upcomingCheckouts ?? 0}</div>
-          </div>
-          <Utensils className="w-8 h-8 text-amber-500/40" />
-        </div>
-      </div>
-
-      {/* Recharts Visual Analytics */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="hz-card p-5 space-y-3">
-          <h2 className="font-heading font-bold text-base text-[#101820]">Income vs Expenses (INR)</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={charts.monthlySeries || []}>
+              <AreaChart data={charts.monthlySeries || []}>
+                <defs>
+                  <linearGradient id="ownerIncomeGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#19B84B" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#19B84B" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="ownerExpGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#063B49" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#063B49" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="incomeRupees" name="Rent Collected (₹)" fill="#19B84B" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="expenseRupees" name="Expenses (₹)" fill="#063B49" radius={[6, 6, 0, 0]} />
-              </BarChart>
+                <Area type="monotone" dataKey="incomeRupees" name="Rent Collected (₹)" stroke="#19B84B" strokeWidth={2.5} fill="url(#ownerIncomeGrad)" />
+                <Area type="monotone" dataKey="expenseRupees" name="Expenses (₹)" stroke="#063B49" strokeWidth={2} fill="url(#ownerExpGrad)" />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="hz-card p-5 space-y-3">
-          <h2 className="font-heading font-bold text-base text-[#101820]">Property-Wise Occupancy (%)</h2>
+        <div className="lg:col-span-4 hz-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-heading font-bold text-base text-[#101820]">Property Occupancy (%)</h2>
+              <p className="text-[11px] text-[#64748B]">Published properties performance</p>
+            </div>
+            <Link to="/owner/properties" className="text-[11px] font-bold text-[#007F80] hover:underline">
+              Properties →
+            </Link>
+          </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={charts.propertyPerformance || []}>
@@ -146,9 +331,131 @@ export default function OwnerDashboardPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="occupancyPercent" name="Occupancy %" fill="#007F80" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="occupancyPercent" name="Occupancy %" fill="#007F80" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="lg:col-span-3 hz-card p-5 flex flex-col justify-between space-y-4">
+          <div>
+            <h2 className="font-heading font-bold text-base text-[#101820]">Bed Status Breakdown</h2>
+            <p className="text-[11px] text-[#64748B]">Real-time inventory distribution</p>
+            <div className="space-y-3 mt-4">
+              {bedBars.map((b) => (
+                <div key={b.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[#101820]">{b.label}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${b.badge}`}>{b.count}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${b.bar}`}
+                      style={{ width: `${Math.round((b.count / totalBeds) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#EAF9F6] border border-[#00CFC1]/40 p-3.5 text-xs">
+            <div className="font-bold text-[#063B49]">Vacancy Opportunity Note</div>
+            <p className="text-[11px] text-[#64748B] mt-1 leading-relaxed">
+              {s.vacancyRevenueOpportunity?.label}. Excludes {s.blockedBeds ?? 0} blocked/maintenance beds (estimate only).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Resident & Collection Record Previews */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Recent Bookings */}
+        <div className="hz-card p-5 space-y-3.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-heading font-bold text-base text-[#101820]">Recent Bookings & Move-Ins</h2>
+              <p className="text-[11px] text-[#64748B]">Latest marketplace & direct booking activity</p>
+            </div>
+            <Link to="/owner/bookings" className="text-xs font-bold text-[#007F80] hover:underline">
+              View All →
+            </Link>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {recentBookings.map((b) => (
+              <div key={b._id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-[#EAF9F6] text-[#007F80] font-bold flex items-center justify-center shrink-0">
+                    {(b.residentDetails?.fullName || 'RS').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#101820] truncate">
+                      {b.residentDetails?.fullName || 'Resident'} • {b.bookingNumber}
+                    </div>
+                    <div className="text-[11px] text-[#64748B] truncate">
+                      {b.property?.name} (Bed {b.bed?.bedNumber || '—'}) • Move-in {formatDateIN(b.moveInDate)}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-bold text-[#19B84B]">{formatINR(b.pricing?.monthlyRentPaise)}</div>
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] text-[10px] font-bold">
+                    {b.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+            {recentBookings.length === 0 && (
+              <div className="py-6 text-center text-xs text-[#64748B]">No bookings recorded yet.</div>
+            )}
+          </div>
+        </div>
+
+        {/* Recent Rent Invoices */}
+        <div className="hz-card p-5 space-y-3.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-heading font-bold text-base text-[#101820] flex items-center gap-1.5">
+                <Receipt className="w-4 h-4 text-[#007F80]" />
+                Rent Billing & Collections
+              </h2>
+              <p className="text-[11px] text-[#64748B]">Current cycle invoices & outstanding resident balances</p>
+            </div>
+            <Link to="/owner/rent" className="text-xs font-bold text-[#007F80] hover:underline">
+              Collect Rent →
+            </Link>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {recentInvoices.map((inv) => (
+              <div key={inv._id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <div className="font-bold text-[#063B49] truncate">
+                    {inv.resident?.fullName || 'Resident'} • {inv.invoiceNumber}
+                  </div>
+                  <div className="text-[11px] text-[#64748B] truncate">
+                    {inv.property?.name || 'Property'} • Billing {inv.billingMonth}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-bold text-[#101820]">{formatINR(inv.totalAmountPaise)}</div>
+                  <span
+                    className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      inv.status === 'PAID'
+                        ? 'bg-[#DCFCE7] text-[#15803D]'
+                        : 'bg-amber-50 text-amber-700'
+                    }`}
+                  >
+                    {inv.status}
+                    {inv.balanceAmountPaise > 0 ? ` • Due ${formatINR(inv.balanceAmountPaise)}` : ''}
+                  </span>
+                </div>
+              </div>
+            ))}
+            {recentInvoices.length === 0 && (
+              <div className="py-6 text-center text-xs text-[#64748B]">No invoices generated for this cycle yet.</div>
+            )}
           </div>
         </div>
       </div>

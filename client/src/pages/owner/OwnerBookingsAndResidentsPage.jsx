@@ -8,6 +8,7 @@ import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
 
 export function OwnerBookingsPage() {
   const queryClient = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const q = useQuery({ queryKey: ['owner', 'bookings'], queryFn: () => ownerService.listBookings() });
 
   const decideMut = useMutation({
@@ -31,11 +32,28 @@ export function OwnerBookingsPage() {
   });
 
   if (q.isLoading) return <PageSkeleton rows={4} />;
-  const bookings = q.data?.bookings || [];
+  const allBookings = q.data?.bookings || [];
+  const bookings = statusFilter === 'ALL' ? allBookings : allBookings.filter((b) => b.status === statusFilter);
 
   return (
     <div className="space-y-5">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Bookings & Approvals</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Bookings & Approvals</h1>
+        <div className="flex flex-wrap gap-1.5">
+          {['ALL', 'PENDING_APPROVAL', 'CONFIRMED', 'APPROVED', 'CHECKED_IN', 'COMPLETED'].map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                statusFilter === st ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
+              }`}
+            >
+              {st.replace('_', ' ')}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="hz-card overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -110,7 +128,18 @@ export function OwnerBookingsPage() {
 export function OwnerResidentsPage() {
   const queryClient = useQueryClient();
   const [showWalkIn, setShowWalkIn] = useState(false);
-  const [walkIn, setWalkIn] = useState({ propertyId: '', bedId: '', fullName: '', phone: '', email: '' });
+  const [transferTarget, setTransferTarget] = useState(null);
+  const [transferBedId, setTransferBedId] = useState('');
+  const [walkIn, setWalkIn] = useState({
+    propertyId: '',
+    bedId: '',
+    fullName: '',
+    phone: '',
+    email: '',
+    gender: 'MALE',
+    occupation: '',
+    emergencyContactPhone: '',
+  });
 
   const q = useQuery({ queryKey: ['owner', 'residents'], queryFn: () => ownerService.listResidents() });
   const propsQuery = useQuery({ queryKey: ['owner', 'properties'], queryFn: ownerService.listProperties });
@@ -118,9 +147,21 @@ export function OwnerResidentsPage() {
   const chosenPropId = walkIn.propertyId || properties[0]?._id || '';
 
   const invQuery = useQuery({
-    queryKey: ['owner', 'inventory', chosenPropId],
-    queryFn: () => ownerService.getInventory(chosenPropId),
-    enabled: showWalkIn && Boolean(chosenPropId),
+    queryKey: ['owner', 'inventory', transferTarget?.property?._id || chosenPropId],
+    queryFn: () => ownerService.getInventory(transferTarget?.property?._id || chosenPropId),
+    enabled: (showWalkIn && Boolean(chosenPropId)) || Boolean(transferTarget),
+  });
+
+  const transferMut = useMutation({
+    mutationFn: ({ stayId, newBedId }) => ownerService.transferResident(stayId, { newBedId, reason: 'Owner bed transfer' }),
+    onSuccess: () => {
+      toast.success('Resident transferred to new bed cleanly!');
+      setTransferTarget(null);
+      setTransferBedId('');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'residents'] });
+      queryClient.invalidateQueries({ queryKey: ['owner', 'inventory'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const walkInMut = useMutation({
@@ -186,6 +227,8 @@ export function OwnerResidentsPage() {
           <input required placeholder="Full Name" value={walkIn.fullName} onChange={(e) => setWalkIn({ ...walkIn, fullName: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input required placeholder="Phone" value={walkIn.phone} onChange={(e) => setWalkIn({ ...walkIn, phone: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input type="email" placeholder="Email (for My Stay access)" value={walkIn.email} onChange={(e) => setWalkIn({ ...walkIn, email: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <input placeholder="Occupation / College (KYC)" value={walkIn.occupation} onChange={(e) => setWalkIn({ ...walkIn, occupation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <input placeholder="Emergency Contact Phone" value={walkIn.emergencyContactPhone} onChange={(e) => setWalkIn({ ...walkIn, emergencyContactPhone: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <button type="submit" className="px-4 py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer">
             Allocate Bed & Activate Stay
           </button>
@@ -243,6 +286,7 @@ export function OwnerResidentsPage() {
               <th className="p-3.5">Check-In</th>
               <th className="p-3.5">Rent</th>
               <th className="p-3.5">Status</th>
+              <th className="p-3.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -262,11 +306,51 @@ export function OwnerResidentsPage() {
                 <td className="p-3.5">
                   <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] font-bold">{s.status}</span>
                 </td>
+                <td className="p-3.5 text-right">
+                  {s.status === 'ACTIVE' && (
+                    <button
+                      type="button"
+                      onClick={() => setTransferTarget(s)}
+                      className="px-2.5 py-1 rounded-lg bg-[#EAF9F6] text-[#063B49] text-[11px] font-bold cursor-pointer"
+                    >
+                      Transfer Bed
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {transferTarget && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              transferMut.mutate({ stayId: transferTarget._id, newBedId: transferBedId });
+            }}
+            className="bg-white rounded-[24px] p-5 max-w-sm w-full space-y-3 shadow-2xl text-xs"
+          >
+            <h3 className="font-heading font-bold text-base text-[#101820]">
+              Transfer {transferTarget.resident?.fullName} ({transferTarget.stayNumber})
+            </h3>
+            <p className="text-[#64748B]">
+              Current Bed: <strong>{transferTarget.bed?.bedNumber}</strong> ({transferTarget.property?.name})
+            </p>
+            <select required value={transferBedId} onChange={(e) => setTransferBedId(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200">
+              <option value="">Choose Target Available Bed ({freeBeds.length})</option>
+              {freeBeds.map((b) => (
+                <option key={b._id} value={b._id}>{b.bedNumber} — {formatINR(b.monthlyRentPaise)}/mo</option>
+              ))}
+            </select>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setTransferTarget(null)} className="px-4 py-2 rounded-xl border font-bold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl hz-primary-gradient text-white font-bold cursor-pointer">Confirm Transfer</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

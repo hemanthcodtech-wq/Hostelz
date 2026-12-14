@@ -100,11 +100,18 @@ export default function LoginPage({ portal = 'CUSTOMER' }) {
     setValue('password', password);
   };
 
+  const heroImage =
+    portal === 'OWNER'
+      ? '/images/building-hero.jpg'
+      : portal === 'ADMIN'
+        ? '/images/room-colive.jpg'
+        : '/images/room-lakeview.jpg';
+
   const portalTitle =
     portal === 'ADMIN'
       ? 'Super Admin Portal'
       : portal === 'OWNER'
-        ? 'Property Owner SaaS'
+        ? 'Property Owner Portal'
         : t('welcomeBack');
 
   return (
@@ -113,8 +120,8 @@ export default function LoginPage({ portal = 'CUSTOMER' }) {
       <div className="lg:hidden relative overflow-hidden">
         <div className="relative h-56 sm:h-64 bg-[#052D3D]">
           <img
-            src="/images/room-lakeview.jpg"
-            alt="Hostelzzz Room"
+            src={heroImage}
+            alt="Hostelzzz Property"
             className="w-full h-full object-cover opacity-85"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#042431]/90 via-[#052D3D]/55 to-transparent" />
@@ -179,6 +186,12 @@ export default function LoginPage({ portal = 'CUSTOMER' }) {
       {/* Main Centered Auth Card Content */}
       <div className="px-6 sm:px-10 py-4 lg:py-8 max-w-md w-full mx-auto flex-1 flex flex-col justify-center">
         <div className="text-center mb-6">
+          {portal !== 'CUSTOMER' && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAF9F6] text-[#007F80] text-[11px] font-bold mb-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#19B84B]" />
+              {portal === 'OWNER' ? 'Multi-Property Management Workspace' : 'Central Governance & Monetization'}
+            </span>
+          )}
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#101820]">
             {portalTitle}
           </h1>

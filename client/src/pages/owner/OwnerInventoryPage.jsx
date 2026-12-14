@@ -61,6 +61,16 @@ export default function OwnerInventoryPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
+  const updateRoomMut = useMutation({
+    mutationFn: ({ roomId, payload }) => ownerService.updateRoom(roomId, payload),
+    onSuccess: () => {
+      toast.success('Room updated');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'inventory', activePropId] });
+      queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
   const updateBedMut = useMutation({
     mutationFn: ({ bedId, payload }) => ownerService.updateBed(bedId, payload),
     onSuccess: () => {
@@ -173,12 +183,21 @@ export default function OwnerInventoryPage() {
             const roomBeds = beds.filter((b) => b.room === room._id);
             return (
               <div key={room._id} className="hz-card p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="font-heading font-bold text-base text-[#101820]">Room {room.roomNumber}</h3>
                     <span className="text-xs text-[#64748B]">{room.sharingType} • {room.capacity} Beds</span>
                   </div>
-                  <span className="text-xs font-bold text-[#007F80]">Base: {formatINR(room.baseRentPaise)}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-[#007F80]">Base: {formatINR(room.baseRentPaise)}</span>
+                    <button
+                      type="button"
+                      onClick={() => updateRoomMut.mutate({ roomId: room._id, payload: { status: room.status === 'MAINTENANCE' ? 'ACTIVE' : 'MAINTENANCE' } })}
+                      className="px-2 py-1 rounded-lg border border-slate-200 text-[10px] font-bold text-[#063B49] cursor-pointer"
+                    >
+                      {room.status === 'MAINTENANCE' ? 'Unblock Room' : 'Block Room'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -195,19 +214,46 @@ export default function OwnerInventoryPage() {
                         <div className="text-[11px] text-[#063B49] truncate">Resident: {bed.currentResident.fullName}</div>
                       )}
                       {['AVAILABLE', 'MAINTENANCE', 'BLOCKED'].includes(bed.status) && (
-                        <div className="flex gap-1 pt-1">
+                        <div className="flex flex-wrap gap-1 pt-1">
                           <button
                             type="button"
                             onClick={() =>
                               updateBedMut.mutate({
                                 bedId: bed._id,
-                                payload: { status: bed.status === 'MAINTENANCE' ? 'AVAILABLE' : 'MAINTENANCE' },
+                                payload: { status: bed.status === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE' },
                               })
                             }
                             className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Wrench className="w-3 h-3" />
-                            {bed.status === 'MAINTENANCE' ? 'Mark Available' : 'Maintenance'}
+                            {bed.status === 'AVAILABLE' ? 'Maintenance' : 'Make Available'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateBedMut.mutate({
+                                bedId: bed._id,
+                                payload: { status: bed.status === 'BLOCKED' ? 'AVAILABLE' : 'BLOCKED' },
+                              })
+                            }
+                            className="px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 text-[10px] font-semibold cursor-pointer"
+                          >
+                            {bed.status === 'BLOCKED' ? 'Unblock' : 'Block'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextRupees = window.prompt(`Monthly rent (INR) for ${bed.bedNumber}:`, String(Math.round((bed.monthlyRentPaise || 0) / 100)));
+                              if (nextRupees && !Number.isNaN(Number(nextRupees))) {
+                                updateBedMut.mutate({
+                                  bedId: bed._id,
+                                  payload: { monthlyRentPaise: Math.round(Number(nextRupees) * 100) },
+                                });
+                              }
+                            }}
+                            className="px-2 py-1 rounded-lg bg-[#EAF9F6] text-[#063B49] text-[10px] font-semibold cursor-pointer"
+                          >
+                            Edit Rent
                           </button>
                         </div>
                       )}

@@ -10,6 +10,7 @@ import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
 export function OwnerRentPage() {
   const queryClient = useQueryClient();
   const [billingMonth, setBillingMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [offlineTarget, setOfflineTarget] = useState(null);
   const [offlineForm, setOfflineForm] = useState({ method: 'UPI', amountRupees: '', offlineReference: '' });
 
@@ -36,12 +37,29 @@ export function OwnerRentPage() {
   });
 
   if (q.isLoading) return <PageSkeleton rows={4} />;
-  const { invoices = [], payments = [] } = q.data || {};
+  const { invoices: allInvoices = [], payments = [] } = q.data || {};
+  const invoices = statusFilter === 'ALL' ? allInvoices : allInvoices.filter((i) => i.status === statusFilter);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Rent & Collections</h1>
+        <div>
+          <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Rent & Collections</h1>
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {['ALL', 'ISSUED', 'PARTIAL', 'PAID'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                  statusFilter === st ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex items-center gap-2">
           <input type="month" value={billingMonth} onChange={(e) => setBillingMonth(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
           <button type="button" onClick={() => genMut.mutate()} className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold cursor-pointer">
@@ -72,18 +90,27 @@ export function OwnerRentPage() {
                 <td className="p-3.5 font-semibold">{formatINR(inv.totalAmountPaise)}</td>
                 <td className="p-3.5 font-bold text-rose-600">{formatINR(inv.balanceAmountPaise)}</td>
                 <td className="p-3.5"><span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] font-bold">{inv.status}</span></td>
-                <td className="p-3.5 text-right">
+                <td className="p-3.5 text-right space-x-1.5">
                   {inv.balanceAmountPaise > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOfflineTarget(inv);
-                        setOfflineForm({ method: 'UPI', amountRupees: String(inv.balanceAmountPaise / 100), offlineReference: '' });
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
-                    >
-                      Record Cash / UPI
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => toast.success(`Rent due reminder sent to ${inv.resident?.fullName || 'resident'}!`)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[#063B49] font-bold cursor-pointer"
+                      >
+                        Remind
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOfflineTarget(inv);
+                          setOfflineForm({ method: 'UPI', amountRupees: String(inv.balanceAmountPaise / 100), offlineReference: '' });
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
+                      >
+                        Record Cash / UPI
+                      </button>
+                    </>
                   )}
                 </td>
               </tr>

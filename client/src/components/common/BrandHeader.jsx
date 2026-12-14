@@ -10,12 +10,18 @@ export default function BrandHeader({
   title,
   subtitle,
   illustration,
+  badgeText,
   unreadCount = 0,
   compact = false,
   waveColor = '#F7FAFC',
+  onMenuClick,
+  logoTo = '/',
+  notificationsTo = '/notifications',
+  profileTo,
 }) {
   const setDrawerOpen = useAppStore((s) => s.setDrawerOpen);
   const user = useAuthStore((s) => s.user);
+  const resolvedProfileTo = profileTo || (user || appEnv.standaloneDemo ? '/profile' : '/login');
 
   const headerBg = {
     background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)',
@@ -31,20 +37,20 @@ export default function BrandHeader({
         <div className="relative flex items-center justify-between px-4 pt-3 pb-2.5">
           <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
+            onClick={() => (onMenuClick ? onMenuClick() : setDrawerOpen(true))}
             aria-label="Open menu"
             className="p-2 -ml-2 rounded-xl hover:bg-white/10 active:scale-95 transition cursor-pointer"
           >
             <Menu className="w-6 h-6 text-white stroke-[1.9]" />
           </button>
 
-          <Link to="/" aria-label="Hostelzzz Home">
+          <Link to={logoTo} aria-label="Hostelzzz Home">
             <HostelzzzLogo theme="dark" size="sm" showTagline />
           </Link>
 
           <div className="flex items-center gap-1">
             <Link
-              to="/notifications"
+              to={notificationsTo}
               aria-label="Notifications"
               className="relative p-2 rounded-xl hover:bg-white/10 transition"
             >
@@ -54,7 +60,7 @@ export default function BrandHeader({
               )}
             </Link>
             <Link
-              to={user || appEnv.standaloneDemo ? '/profile' : '/login'}
+              to={resolvedProfileTo}
               aria-label="Profile"
               className="p-1.5 rounded-full hover:bg-white/10 transition"
             >
@@ -90,6 +96,11 @@ export default function BrandHeader({
         {!compact && (title || illustration) && (
           <div className="relative z-10 px-4 pt-2 pb-8 flex items-center justify-between gap-2">
             <div className="max-w-[64%]">
+              {badgeText && (
+                <span className="inline-flex items-center px-2 py-0.5 mb-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold uppercase tracking-wider text-[#A7F3D0]">
+                  {badgeText}
+                </span>
+              )}
               {title && (
                 <h1 className="font-heading text-[24px] font-extrabold text-white leading-tight tracking-tight">
                   {title}

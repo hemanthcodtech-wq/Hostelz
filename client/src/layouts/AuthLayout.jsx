@@ -22,7 +22,7 @@ export default function AuthLayout() {
             One platform to discover, book, stay & manage modern shared living.
           </h1>
           <p className="mt-3 text-sm text-white/80 leading-relaxed">
-            Real-time bed selection, verified properties, digital rent & receipts, daily meal RSVPs, and transparent multi-property SaaS operations.
+            Real-time bed selection, verified properties, digital rent & receipts, daily meal RSVPs, and transparent multi-property operations.
           </p>
         </div>
 
