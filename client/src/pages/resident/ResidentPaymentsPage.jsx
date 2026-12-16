@@ -79,7 +79,7 @@ export default function ResidentPaymentsPage() {
             {invoices.map((inv) => (
               <div key={inv._id} className="p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-[#007F80]">{inv.invoiceNumber} • {inv.billingMonth}</div>
+                  <div className="text-xs font-bold text-[#008B80]">{inv.invoiceNumber} • {inv.billingMonth}</div>
                   <div className="font-heading font-bold text-sm text-[#101820]">{inv.property?.name}</div>
                   <div className="text-xs text-[#64748B]">
                     Due: {formatDateIN(inv.dueDate)} • Total: {formatINR(inv.totalAmountPaise)} • Balance:{' '}
@@ -87,7 +87,7 @@ export default function ResidentPaymentsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] text-xs font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">
                     {inv.status}
                   </span>
                   {inv.balanceAmountPaise > 0 && (
@@ -115,7 +115,7 @@ export default function ResidentPaymentsPage() {
               <div className="font-bold text-[#101820]">{d.property?.name}</div>
               <div className="text-[#64748B]">Status: {d.status} • Deductions: {formatINR(d.deductionsPaise)}</div>
             </div>
-            <div className="font-heading font-extrabold text-sm text-[#19B84B]">{formatINR(d.amountHeldPaise)}</div>
+            <div className="font-heading font-extrabold text-sm text-[#006A62]">{formatINR(d.amountHeldPaise)}</div>
           </div>
         ))}
       </div>
@@ -126,19 +126,19 @@ export default function ResidentPaymentsPage() {
         {receipts.map((r) => (
           <div key={r._id} className="p-3.5 rounded-xl border border-slate-100 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2.5">
-              <Receipt className="w-4 h-4 text-[#007F80]" />
+              <Receipt className="w-4 h-4 text-[#008B80]" />
               <div>
                 <div className="font-bold text-[#101820]">{r.receiptNumber}</div>
                 <div className="text-[#64748B]">{r.property?.name} • {formatDateIN(r.issuedAt)}</div>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <span className="font-extrabold text-sm text-[#19B84B]">{formatINR(r.amountPaise)}</span>
+              <span className="font-extrabold text-sm text-[#006A62]">{formatINR(r.amountPaise)}</span>
               <a
                 href={paymentService.getReceiptPdfUrl(r._id)}
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-semibold inline-flex items-center gap-1"
+                className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-semibold inline-flex items-center gap-1"
               >
                 <Download className="w-3.5 h-3.5" /> PDF
               </a>

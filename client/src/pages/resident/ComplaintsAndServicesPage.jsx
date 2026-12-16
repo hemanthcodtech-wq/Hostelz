@@ -42,7 +42,7 @@ export function ComplaintsPage() {
         className="hz-card p-5 space-y-3"
       >
         <h2 className="font-heading font-bold text-base flex items-center gap-2">
-          <MessageSquareWarning className="w-5 h-5 text-[#007F80]" /> Raise New Complaint
+          <MessageSquareWarning className="w-5 h-5 text-[#008B80]" /> Raise New Complaint
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <select value={category} onChange={(e) => setCategory(e.target.value)} className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
@@ -64,16 +64,16 @@ export function ComplaintsPage() {
           <div key={c._id} className="hz-card p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <span className="text-xs font-bold text-[#007F80]">{c.ticketNumber} • {c.category}</span>
+                <span className="text-xs font-bold text-[#008B80]">{c.ticketNumber} • {c.category}</span>
                 <h3 className="font-heading font-bold text-base text-[#101820]">{c.title}</h3>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] text-xs font-bold">
+              <span className="px-3 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">
                 {c.status}
               </span>
             </div>
             <p className="text-xs text-[#64748B]">{c.description}</p>
             {c.resolutionNotes && (
-              <div className="p-2.5 rounded-xl bg-[#ECFDF5] text-xs text-[#063B49]">
+              <div className="p-2.5 rounded-xl bg-[#ECFDF5] text-xs text-[#06281F]">
                 <strong>Resolution:</strong> {c.resolutionNotes}
               </div>
             )}
@@ -109,7 +109,7 @@ export function ServiceRequestPage({ defaultType = 'LAUNDRY', pageTitle = 'Servi
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-5">
       <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-        <Wrench className="w-6 h-6 text-[#007F80]" /> {pageTitle}
+        <Wrench className="w-6 h-6 text-[#008B80]" /> {pageTitle}
       </h1>
 
       <form
@@ -139,11 +139,11 @@ export function ServiceRequestPage({ defaultType = 'LAUNDRY', pageTitle = 'Servi
         {requests.map((r) => (
           <div key={r._id} className="hz-card p-4 flex items-center justify-between">
             <div>
-              <div className="text-xs font-bold text-[#007F80]">{r.requestNumber} • {r.serviceType}</div>
+              <div className="text-xs font-bold text-[#008B80]">{r.requestNumber} • {r.serviceType}</div>
               <div className="font-heading font-bold text-sm text-[#101820]">{r.title}</div>
               <div className="text-xs text-[#64748B]">{r.preferredSlot} {r.notes && `• ${r.notes}`}</div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] text-xs font-bold">{r.status}</span>
+            <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">{r.status}</span>
           </div>
         ))}
       </div>

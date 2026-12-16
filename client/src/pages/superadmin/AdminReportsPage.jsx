@@ -266,7 +266,7 @@ export default function AdminReportsPage() {
             href={adminService.getExportUrl(activeTab, 'csv')}
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" /> Download CSV
           </a>
@@ -296,8 +296,8 @@ export default function AdminReportsPage() {
               }}
               className={`px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 active
-                  ? 'bg-[#063B49] text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-[#64748B] hover:border-[#007F80]'
+                  ? 'bg-[#06281F] text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-[#64748B] hover:border-[#008B80]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -321,7 +321,7 @@ export default function AdminReportsPage() {
                     <div className="text-[11px] font-semibold text-[#64748B]">{c.label}</div>
                     <div className="font-heading text-xl font-extrabold text-[#101820] mt-1">{c.value}</div>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#EAF9F6] text-[#007F80] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#008B80] flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                 </div>
@@ -338,7 +338,7 @@ export default function AdminReportsPage() {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Search by name, company, email, phone, city..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F7FAFC]"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F3FFF9]"
               />
             </div>
 
@@ -346,7 +346,7 @@ export default function AdminReportsPage() {
               aria-label="Filter report by city"
               value={cityFilter}
               onChange={(e) => setCityFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-[#063B49] bg-[#F7FAFC]"
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-[#06281F] bg-[#F3FFF9]"
             >
               <option value="">All Cities</option>
               <option value="Hyderabad">Hyderabad</option>
@@ -361,7 +361,7 @@ export default function AdminReportsPage() {
                   type="button"
                   onClick={() => setStatusFilter(st)}
                   className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    statusFilter === st ? 'bg-[#007F80] text-white' : 'bg-[#F7FAFC] text-[#64748B] border border-slate-200'
+                    statusFilter === st ? 'bg-[#008B80] text-white' : 'bg-[#F3FFF9] text-[#64748B] border border-slate-200'
                   }`}
                 >
                   {st}
@@ -388,11 +388,11 @@ export default function AdminReportsPage() {
                   <tr key={r.id} className="hover:bg-slate-50/70">
                     <td className="p-3.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-[#EAF9F6] text-[#007F80] font-bold flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-[#E6F7F2] text-[#008B80] font-bold flex items-center justify-center shrink-0">
                           {r.avatar}
                         </div>
                         <div>
-                          <div className="font-bold text-[#063B49]">{r.title}</div>
+                          <div className="font-bold text-[#06281F]">{r.title}</div>
                           <div className="text-[11px] text-[#64748B]">{r.subTitle}</div>
                         </div>
                       </div>
@@ -402,11 +402,11 @@ export default function AdminReportsPage() {
                       <div className="text-[11px] text-[#64748B]">{r.contactSub}</div>
                     </td>
                     <td className="p-3.5">
-                      <div className="font-semibold text-[#063B49]">{r.groupTitle}</div>
+                      <div className="font-semibold text-[#06281F]">{r.groupTitle}</div>
                       <div className="text-[11px] text-[#64748B]">{r.groupSub}</div>
                     </td>
                     <td className="p-3.5">
-                      <div className="font-bold text-[#19B84B]">{r.metric}</div>
+                      <div className="font-bold text-[#006A62]">{r.metric}</div>
                       <div className="text-[11px] text-[#64748B]">{r.metricSub}</div>
                     </td>
                     <td className="p-3.5">
@@ -414,7 +414,7 @@ export default function AdminReportsPage() {
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                           ['ACTIVE', 'VERIFIED', 'CHECKED_IN', 'PAID', 'INVOICED'].includes(r.status)
                             ? 'bg-[#DCFCE7] text-[#15803D]'
-                            : 'bg-[#EAF9F6] text-[#063B49]'
+                            : 'bg-[#E6F7F2] text-[#06281F]'
                         }`}
                       >
                         {r.status}
@@ -440,15 +440,15 @@ export default function AdminReportsPage() {
               <div key={r.id} className="hz-card p-4 space-y-2.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-[#EAF9F6] text-[#007F80] font-bold flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-[#E6F7F2] text-[#008B80] font-bold flex items-center justify-center shrink-0">
                       {r.avatar}
                     </div>
                     <div className="min-w-0">
-                      <div className="font-bold text-sm text-[#063B49] truncate">{r.title}</div>
+                      <div className="font-bold text-sm text-[#06281F] truncate">{r.title}</div>
                       <div className="text-[11px] text-[#64748B] truncate">{r.subTitle}</div>
                     </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] text-[10px] font-bold shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold shrink-0">
                     {r.status}
                   </span>
                 </div>
@@ -461,7 +461,7 @@ export default function AdminReportsPage() {
                   </div>
                   <div className="text-right">
                     <div className="text-[10px] text-[#64748B] uppercase">Details</div>
-                    <div className="font-bold text-[#19B84B]">{r.metric}</div>
+                    <div className="font-bold text-[#006A62]">{r.metric}</div>
                     <div className="text-[11px] text-[#64748B]">{r.groupTitle}</div>
                   </div>
                 </div>

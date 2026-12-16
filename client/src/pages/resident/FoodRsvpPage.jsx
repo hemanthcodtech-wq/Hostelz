@@ -38,7 +38,7 @@ export default function FoodRsvpPage() {
             <div key={m._id} className="hz-card p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-bold text-[#007F80]">{m.date}</span>
+                  <span className="text-[11px] font-bold text-[#008B80]">{m.date}</span>
                   <h3 className="font-heading font-bold text-base text-[#101820]">{m.mealType}</h3>
                 </div>
                 <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
@@ -48,7 +48,7 @@ export default function FoodRsvpPage() {
 
               <div className="flex flex-wrap gap-1.5">
                 {m.items?.map((item, idx) => (
-                  <span key={idx} className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] text-xs font-medium">
+                  <span key={idx} className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-medium">
                     {item}
                   </span>
                 ))}
@@ -70,7 +70,7 @@ export default function FoodRsvpPage() {
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-45 ${
                           active
                             ? choice === 'YES'
-                              ? 'bg-[#19B84B] text-white'
+                              ? 'bg-[#006A62] text-white'
                               : choice === 'NO'
                                 ? 'bg-[#DC2626] text-white'
                                 : 'bg-[#F59E0B] text-white'

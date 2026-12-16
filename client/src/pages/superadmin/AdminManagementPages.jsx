@@ -35,7 +35,7 @@ export function AdminVerificationsPage() {
         {items.map((v) => (
           <div key={v._id} className="hz-card p-4 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-xs font-bold text-[#007F80]">{v.organization?.name} • {v.status}</div>
+              <div className="text-xs font-bold text-[#008B80]">{v.organization?.name} • {v.status}</div>
               <div className="font-heading font-bold text-base text-[#101820]">
                 {v.property?.name} ({v.property?.locality}, {v.property?.city})
               </div>
@@ -46,7 +46,7 @@ export function AdminVerificationsPage() {
                 <button
                   type="button"
                   onClick={() => decideMut.mutate({ id: v._id, decision: 'APPROVE' })}
-                  className="px-3.5 py-2 rounded-xl bg-[#19B84B] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[#006A62] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" /> Approve & Publish
                 </button>
@@ -134,7 +134,7 @@ export function AdminTeamPage() {
           <div key={m._id} className="hz-card p-4 text-xs space-y-2.5 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[#007F80]">{m.roles?.join(', ')}</span>
+                <span className="font-bold text-[#008B80]">{m.roles?.join(', ')}</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${m.status === 'ACTIVE' ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-rose-50 text-[#DC2626]'}`}>
                   {m.status || 'ACTIVE'}
                 </span>
@@ -147,7 +147,7 @@ export function AdminTeamPage() {
                 aria-label={`Role for ${m.fullName}`}
                 value={m.roles?.[0] || 'PLATFORM_OPERATIONS'}
                 onChange={(e) => updateMut.mutate({ id: m._id, payload: { roles: [e.target.value] } })}
-                className="px-2 py-1 rounded-lg border border-slate-200 bg-[#F7FAFC] font-semibold"
+                className="px-2 py-1 rounded-lg border border-slate-200 bg-[#F3FFF9] font-semibold"
               >
                 {['SUPER_ADMIN', 'PLATFORM_MANAGER', 'PLATFORM_SALES', 'PLATFORM_ONBOARDING', 'PLATFORM_OPERATIONS', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE'].map((r) => (
                   <option key={r} value={r}>{r}</option>
@@ -196,7 +196,7 @@ export function AdminSettingsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-[#19B84B]" /> Platform General Settings & Rules
+          <ShieldCheck className="w-6 h-6 text-[#006A62]" /> Platform General Settings & Rules
         </h1>
         <p className="text-xs text-[#64748B]">Configure branding, payment gateways, booking hold windows, verification & notifications</p>
       </div>
@@ -208,7 +208,7 @@ export function AdminSettingsPage() {
             type="button"
             onClick={() => setCategoryFilter(cat)}
             className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-              categoryFilter === cat ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
+              categoryFilter === cat ? 'bg-[#06281F] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
             }`}
           >
             {cat}
@@ -236,20 +236,20 @@ export function AdminSettingsPage() {
           <div key={s._id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono font-bold text-[#063B49]">{s.key}</span>
+                <span className="font-mono font-bold text-[#06281F]">{s.key}</span>
                 <span className="px-2 py-0.5 rounded bg-slate-100 text-[#64748B] text-[10px] font-bold">{s.category || 'GENERAL'}</span>
               </div>
               <div className="text-[#64748B] mt-0.5">{s.description || s.category}</div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-[#EAF9F6] font-bold text-[#007F80]">{String(s.value)}</span>
+              <span className="px-3 py-1 rounded-full bg-[#E6F7F2] font-bold text-[#008B80]">{String(s.value)}</span>
               <button
                 type="button"
                 onClick={() => {
                   setKey(s.key);
                   setValue(String(s.value));
                 }}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold text-[#063B49] cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold text-[#06281F] cursor-pointer"
               >
                 Edit
               </button>
@@ -566,7 +566,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
         <button
           type="button"
           onClick={() => setInspectRecord(r)}
-          className="px-2.5 py-1 rounded-lg bg-[#EAF9F6] text-[#063B49] hover:bg-[#D1FAE5] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+          className="px-2.5 py-1 rounded-lg bg-[#E6F7F2] text-[#06281F] hover:bg-[#D1FAE5] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
         >
           <Eye className="w-3 h-3" /> {resource === 'plans' ? 'Edit' : 'Inspect'}
         </button>
@@ -611,7 +611,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
           <button
             type="button"
             onClick={() => propMut.mutate({ id: r._id, payload: { isPublished: !r.isPublished } })}
-            className="px-2.5 py-1 rounded-lg bg-[#EAF9F6] text-[#063B49] text-[11px] font-bold cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#E6F7F2] text-[#06281F] text-[11px] font-bold cursor-pointer"
           >
             {r.isPublished ? 'Unpublish' : 'Publish'}
           </button>
@@ -633,7 +633,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
           <button
             type="button"
             onClick={() => subMut.mutate({ id: r._id, payload: { sendReminder: true } })}
-            className="px-2.5 py-1 rounded-lg bg-[#EAF9F6] text-[#063B49] text-[11px] font-bold cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#E6F7F2] text-[#06281F] text-[11px] font-bold cursor-pointer"
           >
             Remind
           </button>
@@ -652,7 +652,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
             <button
               type="button"
               onClick={() => commissionInvoiceMut.mutate(r._id)}
-              className="px-2.5 py-1 rounded-lg bg-[#063B49] text-white text-[11px] font-bold cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-[#06281F] text-white text-[11px] font-bold cursor-pointer"
             >
               Issue Invoice
             </button>
@@ -661,7 +661,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
             <button
               type="button"
               onClick={() => commMut.mutate({ id: r._id, payload: { status: 'SETTLED' } })}
-              className="px-2.5 py-1 rounded-lg bg-[#19B84B] text-white text-[11px] font-bold cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-[#006A62] text-white text-[11px] font-bold cursor-pointer"
             >
               Mark Settled
             </button>
@@ -672,7 +672,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
         <button
           type="button"
           onClick={() => settlementMut.mutate({ id: r._id, payload: { status: 'SETTLED' } })}
-          className="px-2.5 py-1 rounded-lg bg-[#19B84B] text-white text-[11px] font-bold cursor-pointer"
+          className="px-2.5 py-1 rounded-lg bg-[#006A62] text-white text-[11px] font-bold cursor-pointer"
         >
           Reconcile Settled
         </button>
@@ -691,7 +691,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
           <button
             type="button"
             onClick={() => refundMut.mutate({ id: r._id, decision: 'APPROVE' })}
-            className="px-2.5 py-1 rounded-lg bg-[#19B84B] text-white text-[11px] font-bold cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#006A62] text-white text-[11px] font-bold cursor-pointer"
           >
             Approve
           </button>
@@ -743,7 +743,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
             <button
               type="button"
               onClick={() => ticketMut.mutate({ id: r._id, status: 'RESOLVED' })}
-              className="px-2.5 py-1 rounded-lg bg-[#19B84B] text-white text-[11px] font-bold cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-[#006A62] text-white text-[11px] font-bold cursor-pointer"
             >
               Resolve
             </button>
@@ -770,10 +770,10 @@ export function AdminResourceExplorerPage({ resource, title }) {
           <p className="text-xs text-[#64748B]">{rows.length} of {allRows.length} records displayed</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a href={adminService.getExportUrl(resource, 'csv')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1">
+          <a href={adminService.getExportUrl(resource, 'csv')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /> CSV
           </a>
-          <a href={adminService.getExportUrl(resource, 'xlsx')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white text-xs font-bold inline-flex items-center gap-1">
+          <a href={adminService.getExportUrl(resource, 'xlsx')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white text-xs font-bold inline-flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /> Excel
           </a>
         </div>
@@ -787,7 +787,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
         </div>
         <div className="hz-card p-3.5">
           <div className="text-[11px] font-semibold text-[#64748B]">Active / Verified</div>
-          <div className="font-heading text-lg sm:text-xl font-extrabold text-[#19B84B]">{activeCount}</div>
+          <div className="font-heading text-lg sm:text-xl font-extrabold text-[#006A62]">{activeCount}</div>
         </div>
         <div className="hz-card p-3.5">
           <div className="text-[11px] font-semibold text-[#64748B]">Pending / Review</div>
@@ -802,7 +802,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
           placeholder={`Search ${title.toLowerCase()}...`}
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
-          className="flex-1 min-w-[200px] max-w-md px-3.5 py-2 rounded-xl border border-slate-200 bg-[#F7FAFC] text-xs"
+          className="flex-1 min-w-[200px] max-w-md px-3.5 py-2 rounded-xl border border-slate-200 bg-[#F3FFF9] text-xs"
         />
         <div className="flex flex-wrap gap-1.5">
           {statuses.slice(0, 6).map((st) => (
@@ -811,7 +811,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
               type="button"
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                statusFilter === st ? 'bg-[#063B49] text-white' : 'bg-[#F7FAFC] text-[#64748B] border border-slate-200'
+                statusFilter === st ? 'bg-[#06281F] text-white' : 'bg-[#F3FFF9] text-[#64748B] border border-slate-200'
               }`}
             >
               {st}
@@ -888,11 +888,11 @@ export function AdminResourceExplorerPage({ resource, title }) {
               <tr key={r._id} className="hover:bg-slate-50/70">
                 <td className="p-3.5">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#EAF9F6] text-[#007F80] font-bold flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#E6F7F2] text-[#008B80] font-bold flex items-center justify-center shrink-0">
                       {meta.avatar}
                     </div>
                     <div>
-                      <div className="font-bold text-[#063B49]">{meta.primary}</div>
+                      <div className="font-bold text-[#06281F]">{meta.primary}</div>
                       {meta.primarySub && <div className="text-[11px] text-[#64748B]">{meta.primarySub}</div>}
                     </div>
                   </div>
@@ -902,7 +902,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
                   {meta.secondarySub && <div className="text-[11px] text-[#64748B] truncate">{meta.secondarySub}</div>}
                 </td>
                 <td className="p-3.5">
-                  <div className="font-bold text-[#19B84B]">{meta.metric}</div>
+                  <div className="font-bold text-[#006A62]">{meta.metric}</div>
                   {meta.metricSub && <div className="text-[11px] text-[#64748B] truncate max-w-[220px]">{meta.metricSub}</div>}
                 </td>
                 <td className="p-3.5">
@@ -910,7 +910,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                       ['ACTIVE', 'VERIFIED', 'APPROVED', 'CHECKED_IN', 'PAID', 'SETTLED', 'PUBLISHED'].includes(meta.status)
                         ? 'bg-[#DCFCE7] text-[#15803D]'
-                        : 'bg-[#EAF9F6] text-[#063B49]'
+                        : 'bg-[#E6F7F2] text-[#06281F]'
                     }`}
                   >
                     {meta.status}
@@ -937,15 +937,15 @@ export function AdminResourceExplorerPage({ resource, title }) {
           <div key={r._id} className="hz-card p-4 space-y-2.5 text-xs">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-full bg-[#EAF9F6] text-[#007F80] font-bold flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#E6F7F2] text-[#008B80] font-bold flex items-center justify-center shrink-0">
                   {meta.avatar}
                 </div>
                 <div className="min-w-0">
-                  <div className="font-bold text-sm text-[#063B49] truncate">{meta.primary}</div>
+                  <div className="font-bold text-sm text-[#06281F] truncate">{meta.primary}</div>
                   {meta.primarySub && <div className="text-[11px] text-[#64748B] truncate">{meta.primarySub}</div>}
                 </div>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] text-[10px] font-bold shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold shrink-0">
                 {meta.status}
               </span>
             </div>
@@ -958,7 +958,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
               </div>
               <div className="text-right">
                 <div className="text-[10px] text-[#64748B] uppercase">Metric</div>
-                <div className="font-bold text-[#19B84B]">{meta.metric}</div>
+                <div className="font-bold text-[#006A62]">{meta.metric}</div>
                 {meta.metricSub && <div className="text-[11px] text-[#64748B] truncate">{meta.metricSub}</div>}
               </div>
             </div>

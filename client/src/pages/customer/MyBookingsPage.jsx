@@ -126,7 +126,7 @@ export default function MyBookingsPage() {
   };
 
   return (
-    <div className="bg-[#F7FAFC] min-h-full">
+    <div className="bg-[#F3FFF9] min-h-full">
       <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-2 md:pt-8 space-y-4">
         <div className="hidden md:flex items-center justify-between">
           <div>
@@ -135,7 +135,7 @@ export default function MyBookingsPage() {
           </div>
           <Link
             to="/explore"
-            className="px-4 py-2.5 rounded-xl hz-primary-gradient text-white text-sm font-bold"
+            className="px-4 py-2.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white text-sm font-medium transition"
           >
             + Book New Stay
           </Link>
@@ -151,10 +151,10 @@ export default function MyBookingsPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[#064E5C] text-white shadow-sm'
-                    : 'bg-white text-[#101820] border border-slate-200 hover:border-[#007F80]'
+                    ? 'bg-[#006A62] text-white'
+                    : 'bg-white text-[#06281F] border border-[#D2E7DF] hover:border-[#006A62]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -204,7 +204,7 @@ export default function MyBookingsPage() {
                             {b.property?.name}
                           </h3>
                           <p className="text-[11px] sm:text-xs text-[#64748B] flex items-center gap-1 truncate mt-0.5">
-                            <MapPin className="w-3 h-3 text-[#007F80] shrink-0" />
+                            <MapPin className="w-3 h-3 text-[#008B80] shrink-0" />
                             {b.property?.locality}, {b.property?.city}
                           </p>
                         </div>
@@ -212,7 +212,7 @@ export default function MyBookingsPage() {
                         <div className="text-right shrink-0">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.statusCls}`}>
                             {meta.solidCheck ? (
-                              <span className="w-3.5 h-3.5 rounded-full bg-[#19B84B] text-white inline-flex items-center justify-center">
+                              <span className="w-3.5 h-3.5 rounded-full bg-[#006A62] text-white inline-flex items-center justify-center">
                                 <Check className="w-2.5 h-2.5 stroke-[3]" />
                               </span>
                             ) : (
@@ -233,14 +233,14 @@ export default function MyBookingsPage() {
                         {b.status !== 'COMPLETED' ? (
                           <>
                             <div className="flex items-center gap-1.5">
-                              <BedDouble className="w-3.5 h-3.5 text-[#007F80] shrink-0" />
+                              <BedDouble className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                               <span className="truncate">
                                 Bed: <strong className="text-[#101820]">{b.bed?.bedNumber}</strong> | Room:{' '}
                                 <strong className="text-[#101820]">{b.room?.roomNumber}</strong>
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <Calendar className="w-3.5 h-3.5 text-[#19B84B] shrink-0" />
+                              <Calendar className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
                               <span className="truncate">
                                 {b.status === 'CHECKED_IN' ? 'Check-in:' : 'Move-in:'}{' '}
                                 <strong className="text-[#101820]">{formatDateIN(b.checkedInAt || b.moveInDate)}</strong>
@@ -273,9 +273,9 @@ export default function MyBookingsPage() {
                       <>
                         <Link
                           to="/my-stay"
-                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#007F80]/35 text-[#063B49] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-[#EAF9F6]"
+                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/35 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-[#EAF9F6]"
                         >
-                          <BedDouble className="w-3.5 h-3.5 text-[#007F80] shrink-0" />
+                          <BedDouble className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                           <span className="truncate">My Stay</span>
                         </Link>
                         <Link
@@ -287,9 +287,9 @@ export default function MyBookingsPage() {
                         </Link>
                         <Link
                           to="/my-stay/complaints"
-                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#007F80]/25 text-[#101820] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50"
+                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/25 text-[#101820] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50"
                         >
-                          <Headphones className="w-3.5 h-3.5 text-[#007F80] shrink-0" />
+                          <Headphones className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                           <span className="truncate">Raise Issue</span>
                         </Link>
                       </>
@@ -299,9 +299,9 @@ export default function MyBookingsPage() {
                       <>
                         <Link
                           to={`/bookings/${b._id}`}
-                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#007F80]/35 text-[#063B49] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50"
+                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/35 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50"
                         >
-                          <Eye className="w-3.5 h-3.5 text-[#007F80] shrink-0" />
+                          <Eye className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                           <span className="truncate">View Details</span>
                         </Link>
                         <button
@@ -310,9 +310,9 @@ export default function MyBookingsPage() {
                             setRescheduleTarget(b);
                             setNewMoveInDate(new Date(b.moveInDate).toISOString().slice(0, 10));
                           }}
-                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#007F80]/30 text-[#063B49] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50 cursor-pointer"
+                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/30 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50 cursor-pointer"
                         >
-                          <Calendar className="w-3.5 h-3.5 text-[#007F80] shrink-0" />
+                          <Calendar className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                           <span className="truncate">Reschedule</span>
                         </button>
                         <button
@@ -332,9 +332,9 @@ export default function MyBookingsPage() {
                     {b.status === 'COMPLETED' && (
                       <Link
                         to={`/bookings/${b._id}`}
-                        className="py-1.5 sm:py-2 px-3.5 rounded-full border border-[#007F80]/35 text-[#063B49] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#EAF9F6]"
+                        className="py-1.5 sm:py-2 px-3.5 rounded-full border border-[#008B80]/35 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#EAF9F6]"
                       >
-                        <FileText className="w-3.5 h-3.5 text-[#007F80]" /> View History
+                        <FileText className="w-3.5 h-3.5 text-[#008B80]" /> View History
                       </Link>
                     )}
                   </div>

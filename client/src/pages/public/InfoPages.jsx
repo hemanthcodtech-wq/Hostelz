@@ -17,7 +17,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
       <div className="hz-card p-5 sm:p-6 space-y-5">
         {sections.map((s) => (
           <div key={s.heading} className="pb-4 border-b border-slate-100 last:border-b-0 last:pb-0">
-            <h2 className="font-heading font-bold text-base sm:text-lg text-[#063B49]">{s.heading}</h2>
+            <h2 className="font-heading font-bold text-base sm:text-lg text-[#06281F]">{s.heading}</h2>
             <p className="text-xs sm:text-sm text-[#64748B] mt-1.5 leading-relaxed">{s.body}</p>
           </div>
         ))}
@@ -25,7 +25,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
           <Link to="/explore" className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold">
             Explore Verified Stays
           </Link>
-          <Link to="/support" className="px-4 py-2 rounded-xl border border-slate-200 text-[#063B49] text-xs font-bold hover:bg-slate-50">
+          <Link to="/support" className="px-4 py-2 rounded-xl border border-slate-200 text-[#06281F] text-xs font-bold hover:bg-slate-50">
             Contact Support
           </Link>
         </div>
@@ -58,7 +58,7 @@ export function PartnerWithUsPage() {
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-10">
       <div className="hz-header-gradient text-white rounded-[28px] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-7 space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold text-[#00CFC1]">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold text-[#02D8B4]">
             <Building2 className="w-4 h-4" /> Hostelzzz Partner + Marketplace
           </span>
           <h1 className="font-heading text-3xl sm:text-4xl font-extrabold">
@@ -109,12 +109,12 @@ export function PartnerWithUsPage() {
             <div
               key={plan._id}
               className={`hz-card p-6 flex flex-col justify-between ${
-                plan.isFeatured ? 'ring-2 ring-[#19B84B]' : ''
+                plan.isFeatured ? 'ring-2 ring-[#006A62]' : ''
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <h3 className="font-heading font-bold text-lg text-[#063B49]">{plan.name}</h3>
+                  <h3 className="font-heading font-bold text-lg text-[#06281F]">{plan.name}</h3>
                   {plan.isFeatured && (
                     <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold">
                       Most Popular
@@ -128,22 +128,22 @@ export function PartnerWithUsPage() {
                 </div>
                 <ul className="mt-4 space-y-2 text-xs text-[#101820]">
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#19B84B]" /> Up to {plan.limits?.maxProperties} Properties
+                    <CheckCircle2 className="w-4 h-4 text-[#006A62]" /> Up to {plan.limits?.maxProperties} Properties
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#19B84B]" /> Up to {plan.limits?.maxBeds} Beds
+                    <CheckCircle2 className="w-4 h-4 text-[#006A62]" /> Up to {plan.limits?.maxBeds} Beds
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#19B84B]" /> Up to {plan.limits?.maxStaff} Staff Accounts
+                    <CheckCircle2 className="w-4 h-4 text-[#006A62]" /> Up to {plan.limits?.maxStaff} Staff Accounts
                   </li>
                   <li className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-[#007F80]" /> Automated Rent, Food RSVP & Reports
+                    <ShieldCheck className="w-4 h-4 text-[#008B80]" /> Automated Rent, Food RSVP & Reports
                   </li>
                 </ul>
               </div>
               <Link
                 to="/owner/register"
-                className="mt-6 block text-center py-2.5 rounded-xl bg-[#063B49] text-white font-bold text-sm hover:bg-[#007F80] transition"
+                className="mt-6 block text-center py-2.5 rounded-xl bg-[#06281F] text-white font-bold text-sm hover:bg-[#008B80] transition"
               >
                 Choose {plan.name}
               </Link>

@@ -23,10 +23,7 @@ export default function PortalTopHeader({
 }) {
   return (
     <header
-      className="hidden md:block sticky top-0 z-40 text-white shadow-md"
-      style={{
-        background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)',
-      }}
+      className="hidden md:block sticky top-0 z-40 bg-[#06281F] text-white border-b border-[#16362C]"
     >
       <div className="max-w-[1440px] mx-auto px-5 lg:px-8 h-[72px] flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 lg:gap-6 min-w-0">

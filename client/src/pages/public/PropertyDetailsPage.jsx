@@ -87,7 +87,7 @@ export default function PropertyDetailsPage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#063B49] hover:text-[#007F80] cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#06281F] hover:text-[#006A62] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           Back
@@ -97,10 +97,10 @@ export default function PropertyDetailsPage() {
           <button
             type="button"
             onClick={handleShare}
-            className="p-2.5 rounded-full bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer"
+            className="p-2.5 rounded-full bg-white border border-[#D2E7DF] hover:bg-[#F3FFF9] cursor-pointer"
             aria-label="Share property"
           >
-            <Share2 className="w-4 h-4 text-[#063B49]" />
+            <Share2 className="w-4 h-4 text-[#06281F]" />
           </button>
           <button
             type="button"
@@ -112,7 +112,7 @@ export default function PropertyDetailsPage() {
             aria-label="Save property"
           >
             <Heart
-              className={`w-4 h-4 ${property.isSaved ? 'fill-rose-500 text-rose-500' : 'text-[#063B49]'}`}
+              className={`w-4 h-4 ${property.isSaved ? 'fill-rose-500 text-rose-500' : 'text-[#06281F]'}`}
             />
           </button>
         </div>
@@ -146,11 +146,11 @@ export default function PropertyDetailsPage() {
           <div className="hz-card p-5 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               {property.isVerified && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#19B84B] text-white text-xs font-bold">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#006A62] text-white text-xs font-bold">
                   <Check className="w-3.5 h-3.5 stroke-[3]" /> Verified Property
                 </span>
               )}
-              <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#007F80] text-xs font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#008B80] text-xs font-bold">
                 {property.propertyType} • {property.genderEligibility}
               </span>
               {property.isDemoListing && (
@@ -166,7 +166,7 @@ export default function PropertyDetailsPage() {
 
             <div className="flex flex-wrap items-center gap-4 text-sm text-[#64748B]">
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#007F80]" />
+                <MapPin className="w-4 h-4 text-[#008B80]" />
                 {property.addressLine}
               </span>
               {property.reviewsEnabled && property.reviewsCount > 0 && (
@@ -195,10 +195,10 @@ export default function PropertyDetailsPage() {
                   <div
                     key={item.label}
                     className={`p-3 rounded-2xl border flex items-center gap-2.5 text-xs font-semibold ${
-                      item.ok ? 'border-emerald-200 bg-[#EAF9F6]/60 text-[#063B49]' : 'border-slate-100 text-slate-400 line-through'
+                      item.ok ? 'border-emerald-200 bg-[#EAF9F6]/60 text-[#06281F]' : 'border-slate-100 text-slate-400 line-through'
                     }`}
                   >
-                    <Icon className="w-4 h-4 text-[#19B84B] shrink-0" />
+                    <Icon className="w-4 h-4 text-[#006A62] shrink-0" />
                     <span>{item.label}</span>
                   </div>
                 );
@@ -206,7 +206,7 @@ export default function PropertyDetailsPage() {
             </div>
 
             {property.hasFood && property.foodDetails?.description && (
-              <div className="p-3.5 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-xs text-[#063B49]">
+              <div className="p-3.5 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-xs text-[#06281F]">
                 <strong>Meal Plan:</strong> {property.foodDetails.description}
               </div>
             )}
@@ -220,7 +220,7 @@ export default function PropertyDetailsPage() {
               </h2>
               <Link
                 to={`/booking/${property._id}/select-bed`}
-                className="text-xs font-bold text-[#007F80] hover:underline"
+                className="text-xs font-bold text-[#008B80] hover:underline"
               >
                 Open Visual Bed Selector →
               </Link>
@@ -233,15 +233,15 @@ export default function PropertyDetailsPage() {
                 return (
                   <div key={r._id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-heading font-bold text-sm text-[#101820]">
+                      <span className="font-heading font-semibold text-sm text-[#06281F]">
                         Room {r.roomNumber} ({r.sharingType})
                       </span>
-                      <span className="text-xs font-bold text-[#19B84B]">{freeCount} bed(s) free</span>
+                      <span className="text-xs font-medium text-[#006A62]">{freeCount} bed(s) free</span>
                     </div>
-                    <div className="text-xs text-[#64748B]">
+                    <div className="text-xs text-[#52655F]">
                       {r.isAc ? 'AC' : 'Non-AC'} • {r.hasAttachedBath ? 'Attached Bath' : 'Shared Bath'}
                     </div>
-                    <div className="font-heading font-extrabold text-sm text-[#063B49]">
+                    <div className="font-heading font-semibold text-sm text-[#06281F]">
                       {formatINR(r.baseRentPaise)}/month
                     </div>
                   </div>
@@ -287,7 +287,7 @@ export default function PropertyDetailsPage() {
                           <Star className="w-3.5 h-3.5 fill-amber-400" /> {rev.rating}
                         </span>
                       </div>
-                      {rev.title && <p className="text-xs font-bold text-[#063B49] mt-1">{rev.title}</p>}
+                      {rev.title && <p className="text-xs font-bold text-[#06281F] mt-1">{rev.title}</p>}
                       <p className="text-xs text-[#64748B] mt-1">{rev.comment}</p>
                     </div>
                   ))}
@@ -297,34 +297,53 @@ export default function PropertyDetailsPage() {
           )}
         </div>
 
-        {/* Sticky Desktop Booking Card + Mobile Bottom Action */}
+        {/* Sticky Desktop Booking Card (Stitch HZ-RES-014 Move-in Cost) */}
         <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
-          <div className="hz-card p-5 space-y-4 border-[#00CFC1]/40">
-            <div>
-              <span className="text-xs text-[#64748B]">Starting monthly rent</span>
-              <div className="font-heading text-2xl font-extrabold text-[#19B84B]">
-                {formatINR(property.startingRentPaise)}
-                <span className="text-sm font-semibold text-[#64748B]">/month</span>
+          <div className="bg-white rounded-2xl border border-[#D2E7DF] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs text-[#52655F]">Starting from</span>
+                <div className="font-heading text-2xl font-semibold text-[#06281F]">
+                  {formatINR(property.startingRentPaise)}
+                  <span className="text-sm font-normal text-[#52655F]"> / month</span>
+                </div>
               </div>
+              {property.isVerified && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-[11px] font-medium">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Verified
+                </span>
+              )}
             </div>
 
-            <div className="p-3 rounded-2xl bg-[#F7FAFC] space-y-1.5 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] space-y-2 text-xs">
+              <div className="font-heading font-semibold text-[#06281F]">Know your move-in cost</div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Security Deposit</span>
-                <span className="font-bold text-[#101820]">{formatINR(property.securityDepositPaise)}</span>
+                <span className="text-[#52655F]">First month&apos;s rent</span>
+                <span className="font-medium text-[#06281F]">{formatINR(property.startingRentPaise)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Booking Advance</span>
-                <span className="font-bold text-[#101820]">{formatINR(property.bookingAdvancePaise)}</span>
+                <span className="text-[#52655F]">Security deposit</span>
+                <span className="font-medium text-[#06281F]">{formatINR(property.securityDepositPaise)}</span>
+              </div>
+              <div className="flex justify-between pt-1.5 border-t border-[#D2E7DF]">
+                <span className="font-semibold text-[#06281F]">Total move-in</span>
+                <span className="font-semibold text-[#006A62]">
+                  {formatINR((property.startingRentPaise || 0) + (property.securityDepositPaise || 0))}
+                </span>
+              </div>
+              <div className="flex justify-between pt-1">
+                <span className="text-[#52655F]">Booking advance</span>
+                <span className="font-medium text-[#06281F]">{formatINR(property.bookingAdvancePaise)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Available Beds</span>
-                <span className="font-bold text-[#19B84B]">{availableBeds.length} beds ready</span>
+                <span className="text-[#52655F]">Available beds</span>
+                <span className="font-medium text-[#006A62]">{availableBeds.length} beds ready</span>
               </div>
             </div>
 
             {offers?.length > 0 && (
-              <div className="p-3 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-xs text-[#063B49]">
+              <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]">
                 <strong>Offer Available:</strong> {offers[0].title} — {offers[0].subtitle}
               </div>
             )}
@@ -332,9 +351,9 @@ export default function PropertyDetailsPage() {
             <button
               type="button"
               onClick={() => navigate(`/booking/${property._id}/select-bed`)}
-              className="w-full py-3.5 rounded-[14px] hz-primary-gradient text-white font-heading font-bold text-sm shadow-lg shadow-[#007F80]/20 hover:opacity-95 transition cursor-pointer"
+              className="w-full py-3.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white font-heading font-medium text-sm transition cursor-pointer"
             >
-              Select Bed & Book Now →
+              Request booking →
             </button>
           </div>
         </aside>

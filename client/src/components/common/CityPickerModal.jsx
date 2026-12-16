@@ -1,14 +1,26 @@
-import { MapPin, Navigation, X } from 'lucide-react';
+import { useState } from 'react';
+import { MapPin, Navigation, Search, X, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const CITIES = [
   { name: 'Hyderabad', state: 'Telangana', areas: 'Kondapur, Hitech City, Madhapur, Gachibowli' },
+  { name: 'Visakhapatnam', state: 'Andhra Pradesh', areas: 'MVP Colony, Rushikonda, Dwaraka Nagar' },
+  { name: 'Vijayawada', state: 'Andhra Pradesh', areas: 'Benz Circle, Patamata, Gunadala' },
   { name: 'Bengaluru', state: 'Karnataka', areas: 'Koramangala, HSR Layout, Indiranagar' },
-  { name: 'Pune', state: 'Maharashtra', areas: 'Hinjewadi, Baner, Viman Nagar' },
   { name: 'Chennai', state: 'Tamil Nadu', areas: 'OMR, Guindy, Velachery' },
+  { name: 'Pune', state: 'Maharashtra', areas: 'Hinjewadi, Baner, Viman Nagar' },
 ];
 
 export default function CityPickerModal({ open, currentCity, onSelectCity, onUseCurrentLocation, onClose }) {
+  const [query, setQuery] = useState('');
+
+  const filtered = CITIES.filter(
+    (c) =>
+      c.name.toLowerCase().includes(query.toLowerCase()) ||
+      c.areas.toLowerCase().includes(query.toLowerCase()) ||
+      c.state.toLowerCase().includes(query.toLowerCase())
+  );
+
   return (
     <AnimatePresence>
       {open && (
@@ -18,24 +30,38 @@ export default function CityPickerModal({ open, currentCity, onSelectCity, onUse
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-[#052D3D]/55 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#06281F]/55"
           />
           <motion.div
-            initial={{ y: 40, opacity: 0 }}
+            initial={{ y: 32, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 40, opacity: 0 }}
+            exit={{ y: 32, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="relative z-10 w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl"
+            className="relative z-10 w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 border border-[#D2E7DF]"
           >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-heading font-bold text-lg text-[#101820]">Select City</h3>
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="font-heading font-semibold text-lg text-[#06281F]">Where are you looking?</h3>
+                <p className="text-xs text-[#52655F]">Your next home starts somewhere.</p>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-[#64748B] cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            <div className="relative mb-3">
+              <Search className="w-4 h-4 text-[#52655F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search city, area or landmark"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
+              />
             </div>
 
             {onUseCurrentLocation && (
@@ -45,15 +71,18 @@ export default function CityPickerModal({ open, currentCity, onSelectCity, onUse
                   onUseCurrentLocation();
                   onClose();
                 }}
-                className="w-full mb-4 px-4 py-3 rounded-2xl bg-[#EAF9F6] text-[#007F80] font-semibold text-sm flex items-center gap-2.5 hover:bg-[#d7f5ef] transition cursor-pointer"
+                className="w-full mb-3.5 px-4 py-2.5 rounded-full bg-[#E6F7F2] text-[#006A62] font-medium text-sm flex items-center justify-center gap-2 hover:bg-[#D2E7DF] transition cursor-pointer"
               >
                 <Navigation className="w-4 h-4" />
-                Use my current location for nearby stays
+                Use my current location
               </button>
             )}
 
-            <div className="space-y-2">
-              {CITIES.map((city) => {
+            <div className="text-[11px] font-medium uppercase tracking-wider text-[#52655F] mb-2">
+              Popular cities
+            </div>
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+              {filtered.map((city) => {
                 const selected = city.name.toLowerCase() === currentCity?.toLowerCase();
                 return (
                   <button
@@ -63,19 +92,26 @@ export default function CityPickerModal({ open, currentCity, onSelectCity, onUse
                       onSelectCity(city.name);
                       onClose();
                     }}
-                    className={`w-full flex items-start gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                    className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition cursor-pointer ${
                       selected
-                        ? 'border-[#007F80] bg-[#EAF9F6]/70'
-                        : 'border-slate-200 hover:border-[#007F80]/50'
+                        ? 'border-[#006A62] bg-[#E6F7F2]'
+                        : 'border-[#D2E7DF] bg-white hover:bg-[#F3FFF9]'
                     }`}
                   >
-                    <MapPin className={`w-5 h-5 mt-0.5 ${selected ? 'text-[#19B84B]' : 'text-[#64748B]'}`} />
-                    <div>
-                      <div className="font-heading font-bold text-sm text-[#101820]">
-                        {city.name}, <span className="font-normal text-[#64748B]">{city.state}</span>
+                    <div className="flex items-start gap-3 min-w-0">
+                      <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${selected ? 'text-[#006A62]' : 'text-[#52655F]'}`} />
+                      <div className="min-w-0">
+                        <div className="font-heading font-semibold text-sm text-[#06281F]">
+                          {city.name} <span className="font-normal text-xs text-[#52655F]">• {city.state}</span>
+                        </div>
+                        <div className="text-xs text-[#52655F] truncate">{city.areas}</div>
                       </div>
-                      <div className="text-xs text-[#64748B] mt-0.5">{city.areas}</div>
                     </div>
+                    {selected && (
+                      <span className="w-5 h-5 rounded-full bg-[#006A62] text-white flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
                   </button>
                 );
               })}

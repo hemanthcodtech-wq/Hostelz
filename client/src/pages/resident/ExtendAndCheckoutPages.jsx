@@ -91,14 +91,14 @@ export function CheckoutNoticePage() {
         <div className="hz-card p-5 space-y-3">
           <div className="flex justify-between items-center">
             <span className="font-heading font-bold text-base">Checkout Notice Status</span>
-            <span className="px-3 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] text-xs font-bold">{existing.status}</span>
+            <span className="px-3 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">{existing.status}</span>
           </div>
           <div className="text-xs space-y-1.5 text-[#64748B]">
             <p>Requested Checkout: <strong>{formatDateIN(existing.requestedCheckoutDate)}</strong></p>
             <p>Notice Period Policy Met: <strong>{existing.meetsNoticePeriodPolicy ? 'Yes' : `No (${existing.noticePeriodDaysRequired} days required)`}</strong></p>
             <p>Deposit Held: <strong>{formatINR(existing.settlement?.depositHeldPaise)}</strong></p>
             <p>Pending Rent: <strong>{formatINR(existing.settlement?.pendingRentPaise)}</strong></p>
-            <p>Estimated Net Refund: <strong className="text-[#19B84B]">{formatINR(existing.settlement?.netRefundablePaise)}</strong></p>
+            <p>Estimated Net Refund: <strong className="text-[#006A62]">{formatINR(existing.settlement?.netRefundablePaise)}</strong></p>
           </div>
         </div>
       ) : (
@@ -117,7 +117,7 @@ export function CheckoutNoticePage() {
             <input type="date" required value={requestedCheckoutDate} onChange={(e) => setRequestedCheckoutDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
           </div>
           <textarea rows={3} placeholder="Reason for leaving (optional)" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full p-3 rounded-xl border border-slate-200 text-sm" />
-          <button type="submit" className="w-full py-3 rounded-xl bg-[#063B49] text-white font-bold text-sm cursor-pointer">
+          <button type="submit" className="w-full py-3 rounded-xl bg-[#06281F] text-white font-bold text-sm cursor-pointer">
             Submit Checkout Notice
           </button>
         </form>
@@ -145,7 +145,7 @@ export function AnnouncementsAndHistoryPage({ mode = 'announcements' }) {
                 {s.stayNumber} • {formatDateIN(s.checkInDate)} – {formatDateIN(s.actualCheckoutDate || s.expectedCheckoutDate)}
               </div>
             </div>
-            <span className="font-bold text-sm text-[#19B84B]">{formatINR(s.monthlyRentPaise)}/mo</span>
+            <span className="font-bold text-sm text-[#006A62]">{formatINR(s.monthlyRentPaise)}/mo</span>
           </div>
         ))}
       </div>
@@ -158,8 +158,8 @@ export function AnnouncementsAndHistoryPage({ mode = 'announcements' }) {
       {(active?.announcements || []).map((a) => (
         <div key={a._id} className="hz-card p-4 space-y-1">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading font-bold text-base text-[#063B49]">{a.title}</h2>
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#007F80]">{a.priority}</span>
+            <h2 className="font-heading font-bold text-base text-[#06281F]">{a.title}</h2>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#008B80]">{a.priority}</span>
           </div>
           <p className="text-xs text-[#64748B]">{a.body}</p>
         </div>

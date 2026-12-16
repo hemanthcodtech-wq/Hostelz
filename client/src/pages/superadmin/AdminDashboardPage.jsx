@@ -65,10 +65,10 @@ export default function AdminDashboardPage() {
   };
   const series = q.data?.charts?.revenueSeries || [];
   const cohorts = q.data?.charts?.userCohorts || [
-    { name: 'Customers', count: m.activeCustomers ?? 0, fill: '#007F80' },
-    { name: 'Residents', count: m.activeResidents ?? 0, fill: '#19B84B' },
-    { name: 'Client Orgs', count: m.totalOwners ?? 0, fill: '#063B49' },
-    { name: 'Verified Props', count: m.verifiedProperties ?? 0, fill: '#00CFC1' },
+    { name: 'Customers', count: m.activeCustomers ?? 0, fill: '#008B80' },
+    { name: 'Residents', count: m.activeResidents ?? 0, fill: '#006A62' },
+    { name: 'Client Orgs', count: m.totalOwners ?? 0, fill: '#06281F' },
+    { name: 'Verified Props', count: m.verifiedProperties ?? 0, fill: '#02D8B4' },
   ];
 
   const recentClients = (ownersQ.data?.items || q.data?.recentClients || []).slice(0, 5);
@@ -81,8 +81,8 @@ export default function AdminDashboardPage() {
       value: m.totalUsers ?? 0,
       sub: `${m.activeCustomers ?? 0} Customers • ${m.activeResidents ?? 0} Active Residents`,
       icon: Users,
-      color: 'text-[#007F80]',
-      bg: 'bg-[#EAF9F6]',
+      color: 'text-[#008B80]',
+      bg: 'bg-[#E6F7F2]',
       to: '/admin/customers',
     },
     {
@@ -90,7 +90,7 @@ export default function AdminDashboardPage() {
       value: m.totalOwners ?? 0,
       sub: `${m.activeSubscriptions ?? 0} Active • ${m.expiredSubscriptions ?? 0} Expired`,
       icon: CreditCard,
-      color: 'text-[#063B49]',
+      color: 'text-[#06281F]',
       bg: 'bg-slate-100',
       to: '/admin/owners',
     },
@@ -99,7 +99,7 @@ export default function AdminDashboardPage() {
       value: `${m.totalProperties ?? m.verifiedProperties ?? 0} / ${m.totalBrands ?? 2}`,
       sub: `${m.verifiedProperties ?? 0} Verified • ${m.pendingVerifications ?? 0} Pending Verify`,
       icon: Building2,
-      color: 'text-[#19B84B]',
+      color: 'text-[#006A62]',
       bg: 'bg-[#DCFCE7]',
       to: '/admin/properties',
     },
@@ -108,8 +108,8 @@ export default function AdminDashboardPage() {
       value: `${m.totalRooms ?? 0} / ${m.totalBeds ?? 0}`,
       sub: `${m.occupiedBeds ?? 0} Occupied • ${m.availableBeds ?? 0} Free • ${m.blockedBeds ?? 0} Blocked`,
       icon: BedDouble,
-      color: 'text-[#007F80]',
-      bg: 'bg-[#EAF9F6]',
+      color: 'text-[#008B80]',
+      bg: 'bg-[#E6F7F2]',
       to: '/admin/inventory',
     },
     {
@@ -126,7 +126,7 @@ export default function AdminDashboardPage() {
       value: formatINR(m.monthlyPlatformRevenuePaise),
       sub: `Sub: ${formatINR(m.subscriptionRevenuePaise)} • Comm: ${formatINR(m.commissionRevenuePaise)}`,
       icon: Landmark,
-      color: 'text-[#19B84B]',
+      color: 'text-[#006A62]',
       bg: 'bg-[#DCFCE7]',
       to: '/admin/finance',
     },
@@ -137,7 +137,7 @@ export default function AdminDashboardPage() {
     { label: 'Held', val: bedStates.HELD ?? 0, cls: 'bg-amber-50 text-amber-700' },
     { label: 'Pending', val: bedStates.PENDING_APPROVAL ?? 0, cls: 'bg-orange-50 text-orange-700' },
     { label: 'Confirmed', val: bedStates.CONFIRMED ?? 0, cls: 'bg-sky-50 text-sky-700' },
-    { label: 'Occupied', val: bedStates.OCCUPIED ?? 0, cls: 'bg-[#EAF9F6] text-[#063B49]' },
+    { label: 'Occupied', val: bedStates.OCCUPIED ?? 0, cls: 'bg-[#E6F7F2] text-[#06281F]' },
     { label: 'Notice Period', val: bedStates.NOTICE_PERIOD ?? 0, cls: 'bg-purple-50 text-purple-700' },
     { label: 'Blocked', val: bedStates.BLOCKED ?? 0, cls: 'bg-slate-100 text-slate-700' },
   ];
@@ -148,7 +148,7 @@ export default function AdminDashboardPage() {
       <section
         className="rounded-[24px] text-white p-5 sm:p-7 relative overflow-hidden shadow-md"
         style={{
-          background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)',
+          background: 'linear-gradient(135deg, #06281F 0%, #06281F 55%, #006A62 100%)',
         }}
       >
         <svg
@@ -157,14 +157,14 @@ export default function AdminDashboardPage() {
           aria-hidden="true"
           className="absolute inset-0 w-full h-full pointer-events-none opacity-35"
         >
-          <path d="M360 0 C430 45, 490 95, 600 40 L600 180 L280 180 C340 120, 390 60, 360 0 Z" fill="#00CFC1" />
-          <path d="M430 180 C470 110, 520 85, 600 100 L600 180 Z" fill="#19B84B" fillOpacity="0.65" />
+          <path d="M360 0 C430 45, 490 95, 600 40 L600 180 L280 180 C340 120, 390 60, 360 0 Z" fill="#02D8B4" />
+          <path d="M430 180 C470 110, 520 85, 600 100 L600 180 Z" fill="#006A62" fillOpacity="0.65" />
         </svg>
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold text-[#A7F3D0]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#19B84B]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#006A62]" />
               Central Governance & Platform Control
             </span>
             <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight">
@@ -203,9 +203,9 @@ export default function AdminDashboardPage() {
             </select>
             <Link
               to="/admin/verifications"
-              className="px-4 py-2 rounded-xl bg-white text-[#063B49] hover:bg-[#EAF9F6] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+              className="px-4 py-2 rounded-xl bg-white text-[#06281F] hover:bg-[#E6F7F2] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
             >
-              <BadgeCheck className="w-4 h-4 text-[#19B84B]" />
+              <BadgeCheck className="w-4 h-4 text-[#006A62]" />
               Verify ({m.pendingVerifications ?? 0})
             </Link>
             <Link
@@ -226,7 +226,7 @@ export default function AdminDashboardPage() {
               <span className="text-[#A3E635] font-bold">{m.bookingConversionRate ?? 0}%</span>
             </div>
             <div className="mt-2 h-2 rounded-full bg-white/15 overflow-hidden">
-              <div className="h-full rounded-full bg-[#19B84B]" style={{ width: `${Math.min(100, m.bookingConversionRate ?? 0)}%` }} />
+              <div className="h-full rounded-full bg-[#006A62]" style={{ width: `${Math.min(100, m.bookingConversionRate ?? 0)}%` }} />
             </div>
             <div className="text-[11px] text-white/70 mt-1.5">{m.totalMarketplaceBookings ?? 0} total bookings</div>
           </div>
@@ -234,10 +234,10 @@ export default function AdminDashboardPage() {
           <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
             <div className="flex items-center justify-between text-[11px] text-white/75 font-semibold">
               <span>Platform Occupancy</span>
-              <span className="text-[#00CFC1] font-bold">{m.platformOccupancyPercent ?? 0}%</span>
+              <span className="text-[#02D8B4] font-bold">{m.platformOccupancyPercent ?? 0}%</span>
             </div>
             <div className="mt-2 h-2 rounded-full bg-white/15 overflow-hidden">
-              <div className="h-full rounded-full bg-[#00CFC1]" style={{ width: `${Math.min(100, m.platformOccupancyPercent ?? 0)}%` }} />
+              <div className="h-full rounded-full bg-[#02D8B4]" style={{ width: `${Math.min(100, m.platformOccupancyPercent ?? 0)}%` }} />
             </div>
             <div className="text-[11px] text-white/70 mt-1.5">{m.occupiedBeds ?? 0}/{m.totalBeds ?? 0} beds occupied</div>
           </div>
@@ -275,7 +275,7 @@ export default function AdminDashboardPage() {
               <div>
                 <div className="text-xs font-semibold text-[#64748B] flex items-center gap-1">
                   {c.label}
-                  <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#007F80] transition-opacity" />
+                  <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#008B80] transition-opacity" />
                 </div>
                 <div className="font-heading text-2xl font-extrabold text-[#101820] mt-1">{c.value}</div>
                 <div className="text-[11px] text-[#64748B] mt-1">{c.sub}</div>
@@ -291,7 +291,7 @@ export default function AdminDashboardPage() {
       {/* Synchronized Bed Status Strip across Marketplace & Owner Portal */}
       <div className="hz-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <BedDouble className="w-5 h-5 text-[#007F80]" />
+          <BedDouble className="w-5 h-5 text-[#008B80]" />
           <div>
             <div className="font-heading font-bold text-sm text-[#101820]">Live Bed Inventory States</div>
             <div className="text-[11px] text-[#64748B]">Synchronized between Customer Marketplace & Owner Portal</div>
@@ -318,7 +318,7 @@ export default function AdminDashboardPage() {
               <h2 className="font-heading font-bold text-base text-[#101820]">Platform Revenue Streams (INR)</h2>
               <p className="text-[11px] text-[#64748B]">Partner subscription collections vs 1st-month commissions</p>
             </div>
-            <Link to="/admin/finance" className="text-[11px] font-bold text-[#007F80] hover:underline">
+            <Link to="/admin/finance" className="text-[11px] font-bold text-[#008B80] hover:underline">
               Finance Dashboard →
             </Link>
           </div>
@@ -330,8 +330,8 @@ export default function AdminDashboardPage() {
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="subscriptionRupees" name="Plan Subscriptions (₹)" fill="#063B49" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="commissionRupees" name="First-Month Commissions (₹)" fill="#19B84B" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="subscriptionRupees" name="Plan Subscriptions (₹)" fill="#06281F" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="commissionRupees" name="First-Month Commissions (₹)" fill="#006A62" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -343,7 +343,7 @@ export default function AdminDashboardPage() {
               <h2 className="font-heading font-bold text-base text-[#101820]">Ecosystem Account Breakdown</h2>
               <p className="text-[11px] text-[#64748B]">Registered users, residents, clients & internal staff</p>
             </div>
-            <Link to="/admin/reports" className="text-[11px] font-bold text-[#007F80] hover:underline">
+            <Link to="/admin/reports" className="text-[11px] font-bold text-[#008B80] hover:underline">
               Full Report →
             </Link>
           </div>
@@ -356,7 +356,7 @@ export default function AdminDashboardPage() {
                 <Tooltip />
                 <Bar dataKey="count" name="Accounts" radius={[0, 8, 8, 0]}>
                   {cohorts.map((entry, idx) => (
-                    <Cell key={entry.name} fill={entry.fill || ['#007F80', '#19B84B', '#063B49', '#00CFC1'][idx % 4]} />
+                    <Cell key={entry.name} fill={entry.fill || ['#008B80', '#006A62', '#06281F', '#02D8B4'][idx % 4]} />
                   ))}
                 </Bar>
               </BarChart>
@@ -371,9 +371,9 @@ export default function AdminDashboardPage() {
         <div className="hz-card p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="font-heading font-bold text-sm text-[#101820] flex items-center gap-1.5">
-              <Building2 className="w-4 h-4 text-[#007F80]" /> Partner Clients
+              <Building2 className="w-4 h-4 text-[#008B80]" /> Partner Clients
             </h2>
-            <Link to="/admin/owners" className="text-xs font-bold text-[#007F80] hover:underline">
+            <Link to="/admin/owners" className="text-xs font-bold text-[#008B80] hover:underline">
               View All →
             </Link>
           </div>
@@ -386,7 +386,7 @@ export default function AdminDashboardPage() {
                     {org.ownerUser?.fullName || 'Owner'} • {org.city || 'India'}
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] text-[10px] font-bold shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold shrink-0">
                   {org.planName || org.verificationStatus}
                 </span>
               </div>
@@ -398,9 +398,9 @@ export default function AdminDashboardPage() {
         <div className="hz-card p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="font-heading font-bold text-sm text-[#101820] flex items-center gap-1.5">
-              <UserCheck className="w-4 h-4 text-[#19B84B]" /> Registered Users
+              <UserCheck className="w-4 h-4 text-[#006A62]" /> Registered Users
             </h2>
-            <Link to="/admin/customers" className="text-xs font-bold text-[#007F80] hover:underline">
+            <Link to="/admin/customers" className="text-xs font-bold text-[#008B80] hover:underline">
               View All →
             </Link>
           </div>
@@ -425,14 +425,14 @@ export default function AdminDashboardPage() {
             <h2 className="font-heading font-bold text-sm text-[#101820] flex items-center gap-1.5">
               <Activity className="w-4 h-4 text-sky-600" /> Recent Platform Activity
             </h2>
-            <Link to="/admin/audit-logs" className="text-xs font-bold text-[#007F80] hover:underline">
+            <Link to="/admin/audit-logs" className="text-xs font-bold text-[#008B80] hover:underline">
               Audit Logs →
             </Link>
           </div>
           <div className="divide-y divide-slate-100">
             {recentActivities.map((act) => (
               <div key={act._id} className="py-2.5 text-xs">
-                <div className="font-bold text-[#063B49] truncate">{act.action}</div>
+                <div className="font-bold text-[#06281F] truncate">{act.action}</div>
                 <div className="text-[11px] text-[#64748B] truncate">{act.description}</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">{formatDateIN(act.createdAt)}</div>
               </div>

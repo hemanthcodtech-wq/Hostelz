@@ -65,23 +65,23 @@ export function OwnerBrandsPage() {
                 <input value={editingBrand.name} onChange={(e) => setEditingBrand({ ...editingBrand, name: e.target.value })} className="w-full px-3 py-1.5 rounded-lg border border-slate-200 font-bold" />
                 <input value={editingBrand.tagline || ''} onChange={(e) => setEditingBrand({ ...editingBrand, tagline: e.target.value })} className="w-full px-3 py-1.5 rounded-lg border border-slate-200" />
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => updateMut.mutate({ id: b._id, payload: { name: editingBrand.name, tagline: editingBrand.tagline } })} className="px-3 py-1 rounded-lg bg-[#19B84B] text-white font-bold cursor-pointer">Save</button>
+                  <button type="button" onClick={() => updateMut.mutate({ id: b._id, payload: { name: editingBrand.name, tagline: editingBrand.tagline } })} className="px-3 py-1 rounded-lg bg-[#006A62] text-white font-bold cursor-pointer">Save</button>
                   <button type="button" onClick={() => setEditingBrand(null)} className="px-3 py-1 rounded-lg border font-bold cursor-pointer">Cancel</button>
                 </div>
               </div>
             ) : (
               <>
                 <div>
-                  <h3 className="font-heading font-bold text-base text-[#063B49]">{b.name}</h3>
+                  <h3 className="font-heading font-bold text-base text-[#06281F]">{b.name}</h3>
                   <p className="text-xs text-[#64748B] mt-1">{b.tagline || 'Active hospitality brand'}</p>
                 </div>
-                <div className="grid grid-cols-3 gap-2 bg-[#F7FAFC] p-2.5 rounded-xl text-center">
-                  <div><div className="font-bold text-[#063B49]">{b.propertiesCount ?? 0}</div><div className="text-[10px] text-[#64748B]">Props</div></div>
-                  <div><div className="font-bold text-[#19B84B]">{b.occupancyPercent ?? 0}%</div><div className="text-[10px] text-[#64748B]">Occ</div></div>
-                  <div><div className="font-bold text-[#007F80]">{formatINR(b.monthlyRevenuePaise || 0)}</div><div className="text-[10px] text-[#64748B]">Rev/mo</div></div>
+                <div className="grid grid-cols-3 gap-2 bg-[#F3FFF9] p-2.5 rounded-xl text-center">
+                  <div><div className="font-bold text-[#06281F]">{b.propertiesCount ?? 0}</div><div className="text-[10px] text-[#64748B]">Props</div></div>
+                  <div><div className="font-bold text-[#006A62]">{b.occupancyPercent ?? 0}%</div><div className="text-[10px] text-[#64748B]">Occ</div></div>
+                  <div><div className="font-bold text-[#008B80]">{formatINR(b.monthlyRevenuePaise || 0)}</div><div className="text-[10px] text-[#64748B]">Rev/mo</div></div>
                 </div>
                 <div className="flex justify-between items-center pt-1">
-                  <Link to="/owner/properties" className="font-bold text-[#007F80] hover:underline">View Properties →</Link>
+                  <Link to="/owner/properties" className="font-bold text-[#008B80] hover:underline">View Properties →</Link>
                   <button type="button" onClick={() => setEditingBrand(b)} className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold cursor-pointer">Edit Brand</button>
                 </div>
               </>
@@ -205,7 +205,7 @@ export function OwnerPropertiesPage() {
           <input required placeholder="Locality (e.g. Madhapur)" value={form.locality} onChange={(e) => setForm({ ...form, locality: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input required type="number" placeholder="Starting Rent (INR)" value={form.startingRentRupees} onChange={(e) => setForm({ ...form, startingRentRupees: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input required placeholder="Full Street Address" value={form.addressLine} onChange={(e) => setForm({ ...form, addressLine: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <button type="submit" className="px-4 py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer">
+          <button type="submit" className="px-4 py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
             Create Property
           </button>
         </form>
@@ -216,7 +216,7 @@ export function OwnerPropertiesPage() {
           <div key={p._id} className="hz-card p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-[11px] font-bold text-[#007F80]">{p.propertyType} • {p.city}</span>
+                <span className="text-[11px] font-bold text-[#008B80]">{p.propertyType} • {p.city}</span>
                 <h3 className="font-heading font-bold text-base text-[#101820]">{p.name}</h3>
                 <p className="text-xs text-[#64748B]">{p.locality}</p>
               </div>
@@ -225,15 +225,15 @@ export function OwnerPropertiesPage() {
               </span>
             </div>
 
-            <div className="flex justify-between text-xs bg-[#F7FAFC] p-3 rounded-xl">
+            <div className="flex justify-between text-xs bg-[#F3FFF9] p-3 rounded-xl">
               <span>
                 Beds: <strong>{p.availableBedsCount ?? p.availableBeds ?? 0}/{p.totalBedsCount ?? p.totalBeds ?? 0} Free</strong>
               </span>
-              <span className="font-bold text-[#19B84B]">{formatINR(p.startingRentPaise)}/mo</span>
+              <span className="font-bold text-[#006A62]">{formatINR(p.startingRentPaise)}/mo</span>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Link to={`/owner/inventory?propertyId=${p._id}`} className="px-3 py-1.5 rounded-lg bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1">
+              <Link to={`/owner/inventory?propertyId=${p._id}`} className="px-3 py-1.5 rounded-lg bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1">
                 <Building2 className="w-3.5 h-3.5" /> Inventory
               </Link>
               <button
@@ -258,7 +258,7 @@ export function OwnerPropertiesPage() {
                 Edit Policies
               </button>
               {!p.isVerified && p.verificationStatus !== 'PENDING' && (
-                <button type="button" onClick={() => verifyMut.mutate(p._id)} className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                <button type="button" onClick={() => verifyMut.mutate(p._id)} className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
                   <BadgeCheck className="w-3.5 h-3.5" /> Request Verification
                 </button>
               )}

@@ -51,26 +51,26 @@ const ADMIN_SECTIONS = [
   {
     title: 'Users, Clients & Inventory',
     items: [
-      { to: '/admin/dashboard', label: 'Dashboard Overview', icon: LayoutDashboard, color: 'text-[#19B84B]', exact: true },
-      { to: '/admin/customers', label: 'Customer Directory', icon: Users, color: 'text-[#007F80]' },
-      { to: '/admin/residents', label: 'Resident Directory', icon: Users, color: 'text-[#063B49]' },
-      { to: '/admin/owners', label: 'Property Owners (Clients)', icon: Building2, color: 'text-[#007F80]' },
+      { to: '/admin/dashboard', label: 'Dashboard Overview', icon: LayoutDashboard, color: 'text-[#006A62]', exact: true },
+      { to: '/admin/customers', label: 'Customer Directory', icon: Users, color: 'text-[#008B80]' },
+      { to: '/admin/residents', label: 'Resident Directory', icon: Users, color: 'text-[#06281F]' },
+      { to: '/admin/owners', label: 'Property Owners (Clients)', icon: Building2, color: 'text-[#008B80]' },
       { to: '/admin/brands', label: 'Brands', icon: Layers, color: 'text-indigo-500' },
       { to: '/admin/properties', label: 'Properties', icon: Building2, color: 'text-sky-600' },
-      { to: '/admin/verifications', label: 'Verification Queue', icon: BadgeCheck, color: 'text-[#19B84B]' },
-      { to: '/admin/inventory', label: 'Rooms & Bed Inventory', icon: BedDouble, color: 'text-[#007F80]' },
+      { to: '/admin/verifications', label: 'Verification Queue', icon: BadgeCheck, color: 'text-[#006A62]' },
+      { to: '/admin/inventory', label: 'Rooms & Bed Inventory', icon: BedDouble, color: 'text-[#008B80]' },
       { to: '/admin/bookings', label: 'Bookings', icon: ListChecks, color: 'text-amber-500' },
     ],
   },
   {
     title: 'Revenue, Plans & Finance',
     items: [
-      { to: '/admin/finance', label: 'Revenue & Finance', icon: Landmark, color: 'text-[#19B84B]' },
-      { to: '/admin/plans', label: 'Subscription Plans', icon: CreditCard, color: 'text-[#007F80]' },
-      { to: '/admin/subscriptions', label: 'Owner Subscriptions', icon: CreditCard, color: 'text-[#19B84B]' },
-      { to: '/admin/commission-settings', label: 'Commission Settings', icon: Calculator, color: 'text-[#063B49]' },
+      { to: '/admin/finance', label: 'Revenue & Finance', icon: Landmark, color: 'text-[#006A62]' },
+      { to: '/admin/plans', label: 'Subscription Plans', icon: CreditCard, color: 'text-[#008B80]' },
+      { to: '/admin/subscriptions', label: 'Owner Subscriptions', icon: CreditCard, color: 'text-[#006A62]' },
+      { to: '/admin/commission-settings', label: 'Commission Settings', icon: Calculator, color: 'text-[#06281F]' },
       { to: '/admin/commissions', label: 'Commissions', icon: Landmark, color: 'text-emerald-600' },
-      { to: '/admin/settlements', label: 'Settlements', icon: Landmark, color: 'text-[#063B49]' },
+      { to: '/admin/settlements', label: 'Settlements', icon: Landmark, color: 'text-[#06281F]' },
       { to: '/admin/transactions', label: 'Transactions', icon: ReceiptText, color: 'text-sky-600' },
       { to: '/admin/refunds', label: 'Cancellations & Refunds', icon: RefreshCcw, color: 'text-rose-500' },
     ],
@@ -78,15 +78,15 @@ const ADMIN_SECTIONS = [
   {
     title: 'Operations, Team & Content',
     items: [
-      { to: '/admin/leads', label: 'Owner Leads & Onboarding', icon: UserPlus, color: 'text-[#19B84B]' },
+      { to: '/admin/leads', label: 'Owner Leads & Onboarding', icon: UserPlus, color: 'text-[#006A62]' },
       { to: '/admin/offers', label: 'Offers & Promotions', icon: Tag, color: 'text-amber-500' },
-      { to: '/admin/locations', label: 'Locations', icon: MapPin, color: 'text-[#19B84B]' },
-      { to: '/admin/categories', label: 'Categories', icon: Layers, color: 'text-[#007F80]' },
+      { to: '/admin/locations', label: 'Locations', icon: MapPin, color: 'text-[#006A62]' },
+      { to: '/admin/categories', label: 'Categories', icon: Layers, color: 'text-[#008B80]' },
       { to: '/admin/amenities', label: 'Amenities', icon: Layers, color: 'text-sky-600' },
       { to: '/admin/banners', label: 'Banners', icon: Image, color: 'text-amber-500' },
-      { to: '/admin/content', label: 'CMS FAQs & Policies', icon: FileText, color: 'text-[#063B49]' },
+      { to: '/admin/content', label: 'CMS FAQs & Policies', icon: FileText, color: 'text-[#06281F]' },
       { to: '/admin/notifications', label: 'Notifications Hub', icon: Bell, color: 'text-amber-500' },
-      { to: '/admin/support', label: 'Complaints & Support', icon: Headphones, color: 'text-[#19B84B]' },
+      { to: '/admin/support', label: 'Complaints & Support', icon: Headphones, color: 'text-[#006A62]' },
       { to: '/admin/community-moderation', label: 'Community Moderation', icon: MessageSquareWarning, color: 'text-rose-500' },
       { to: '/admin/reviews', label: 'Reviews Moderation', icon: Star, color: 'text-amber-500' },
     ],
@@ -94,9 +94,9 @@ const ADMIN_SECTIONS = [
   {
     title: 'Reports, Security & Settings',
     items: [
-      { to: '/admin/reports', label: 'Reports & Analytics', icon: FileBarChart, color: 'text-[#19B84B]' },
-      { to: '/admin/team', label: 'Internal Team', icon: UserCog, color: 'text-[#007F80]' },
-      { to: '/admin/roles', label: 'Roles & Permissions', icon: Lock, color: 'text-[#063B49]' },
+      { to: '/admin/reports', label: 'Reports & Analytics', icon: FileBarChart, color: 'text-[#006A62]' },
+      { to: '/admin/team', label: 'Internal Team', icon: UserCog, color: 'text-[#008B80]' },
+      { to: '/admin/roles', label: 'Roles & Permissions', icon: Lock, color: 'text-[#06281F]' },
       { to: '/admin/audit-logs', label: 'Audit Logs & Security', icon: Activity, color: 'text-rose-500' },
       { to: '/admin/settings', label: 'General Settings', icon: Settings, color: 'text-slate-600' },
     ],
@@ -184,14 +184,14 @@ export default function SuperAdminLayout() {
   ];
 
   const portalSwitches = [
-    { label: 'Customer Marketplace', to: '/', icon: Home, iconColor: 'text-[#19B84B]' },
+    { label: 'Customer Marketplace', to: '/', icon: Home, iconColor: 'text-[#006A62]' },
     ...(hasOwnerAccess
-      ? [{ label: 'Owner Portal', to: '/owner/dashboard', icon: Building2, iconColor: 'text-[#007F80]' }]
+      ? [{ label: 'Owner Portal', to: '/owner/dashboard', icon: Building2, iconColor: 'text-[#008B80]' }]
       : []),
   ];
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F7FAFC]">
+    <div className="min-h-dvh flex flex-col bg-[#F3FFF9]">
       {/* Mobile Customer-Matched Sticky Header + Animated Wave Sub-Header */}
       <BrandHeader
         badgeText="Super Admin Governance"
@@ -210,7 +210,7 @@ export default function SuperAdminLayout() {
         onTabletDrawerOpen={() => setMobileOpen(true)}
         leftSlot={(
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-[#A7F3D0]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#19B84B]" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#006A62]" />
             <span>Platform Control</span>
           </div>
         )}
@@ -234,7 +234,7 @@ export default function SuperAdminLayout() {
             {hasOwnerAccess && (
               <Link
                 to="/owner/dashboard"
-                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#19B84B] text-white text-xs font-bold hover:opacity-95 transition"
+                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#006A62] text-white text-xs font-bold hover:opacity-95 transition"
               >
                 <Building2 className="w-3.5 h-3.5" />
                 Owner Portal
@@ -258,8 +258,8 @@ export default function SuperAdminLayout() {
           portalRoleLabel="Super Admin"
           profileTo="/admin/settings"
           stats={[
-            { label: 'Owners', value: metrics.totalOwners ?? 0, color: 'text-[#063B49]' },
-            { label: 'Verified', value: metrics.verifiedProperties ?? 0, color: 'text-[#19B84B]' },
+            { label: 'Owners', value: metrics.totalOwners ?? 0, color: 'text-[#06281F]' },
+            { label: 'Verified', value: metrics.verifiedProperties ?? 0, color: 'text-[#006A62]' },
             { label: 'Pending', value: metrics.pendingVerifications ?? 0, color: 'text-amber-600' },
           ]}
           portalSwitches={portalSwitches}

@@ -52,32 +52,32 @@ const OWNER_SECTIONS = [
   {
     title: 'Portfolio & Inventory',
     items: [
-      { to: '/owner/dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-[#19B84B]', exact: true },
+      { to: '/owner/dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-[#006A62]', exact: true },
       { to: '/owner/brands', label: 'Brands', icon: Layers, color: 'text-indigo-500' },
       { to: '/owner/properties', label: 'Properties', icon: Building2, color: 'text-sky-600' },
-      { to: '/owner/rooms', label: 'Floors & Rooms', icon: Building2, color: 'text-[#007F80]' },
-      { to: '/owner/inventory', label: 'Bed Inventory', icon: BedDouble, color: 'text-[#063B49]' },
-      { to: '/owner/vacancy', label: 'Vacancy Opportunities', icon: Sparkles, color: 'text-[#19B84B]' },
+      { to: '/owner/rooms', label: 'Floors & Rooms', icon: Building2, color: 'text-[#008B80]' },
+      { to: '/owner/inventory', label: 'Bed Inventory', icon: BedDouble, color: 'text-[#06281F]' },
+      { to: '/owner/vacancy', label: 'Vacancy Opportunities', icon: Sparkles, color: 'text-[#006A62]' },
     ],
   },
   {
     title: 'Bookings & Resident Lifecycle',
     items: [
-      { to: '/owner/bookings', label: 'Booking Requests', icon: CalendarCheck2, color: 'text-[#007F80]' },
-      { to: '/owner/check-ins', label: 'Check-In Desk', icon: UserCheck, color: 'text-[#19B84B]' },
-      { to: '/owner/residents', label: 'Active Residents', icon: Users, color: 'text-[#063B49]' },
+      { to: '/owner/bookings', label: 'Booking Requests', icon: CalendarCheck2, color: 'text-[#008B80]' },
+      { to: '/owner/check-ins', label: 'Check-In Desk', icon: UserCheck, color: 'text-[#006A62]' },
+      { to: '/owner/residents', label: 'Active Residents', icon: Users, color: 'text-[#06281F]' },
       { to: '/owner/checkouts', label: 'Checkouts & Notices', icon: LogOut, color: 'text-amber-600' },
-      { to: '/owner/property-services', label: 'Wi-Fi & Services', icon: Wifi, color: 'text-[#007F80]' },
+      { to: '/owner/property-services', label: 'Wi-Fi & Services', icon: Wifi, color: 'text-[#008B80]' },
       { to: '/owner/community', label: 'Community Chat', icon: MessageSquare, color: 'text-sky-600' },
     ],
   },
   {
     title: 'Rent, Finance & Kitchen',
     items: [
-      { to: '/owner/finance', label: 'Finance Dashboard', icon: Landmark, color: 'text-[#19B84B]' },
-      { to: '/owner/rent', label: 'Rent Management', icon: Wallet, color: 'text-[#19B84B]' },
+      { to: '/owner/finance', label: 'Finance Dashboard', icon: Landmark, color: 'text-[#006A62]' },
+      { to: '/owner/rent', label: 'Rent Management', icon: Wallet, color: 'text-[#006A62]' },
       { to: '/owner/dues', label: 'Pending Dues', icon: AlertCircle, color: 'text-rose-500' },
-      { to: '/owner/deposits', label: 'Security Deposits', icon: ShieldCheck, color: 'text-[#007F80]' },
+      { to: '/owner/deposits', label: 'Security Deposits', icon: ShieldCheck, color: 'text-[#008B80]' },
       { to: '/owner/payments', label: 'Payments History', icon: ReceiptText, color: 'text-sky-600' },
       { to: '/owner/expenses', label: 'Expenses', icon: Receipt, color: 'text-orange-500' },
       { to: '/owner/food', label: 'Food Menu & RSVP', icon: Utensils, color: 'text-amber-500' },
@@ -87,13 +87,13 @@ const OWNER_SECTIONS = [
     title: 'Team, Growth & Billing',
     items: [
       { to: '/owner/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning, color: 'text-rose-500' },
-      { to: '/owner/announcements', label: 'Announcements', icon: Megaphone, color: 'text-[#007F80]' },
-      { to: '/owner/staff', label: 'Staff & Attendance', icon: Users, color: 'text-[#007F80]' },
-      { to: '/owner/roles', label: 'Staff Roles & Access', icon: Lock, color: 'text-[#063B49]' },
+      { to: '/owner/announcements', label: 'Announcements', icon: Megaphone, color: 'text-[#008B80]' },
+      { to: '/owner/staff', label: 'Staff & Attendance', icon: Users, color: 'text-[#008B80]' },
+      { to: '/owner/roles', label: 'Staff Roles & Access', icon: Lock, color: 'text-[#06281F]' },
       { to: '/owner/offers', label: 'Offers & Promotions', icon: Tag, color: 'text-amber-500', pill: 'Growth' },
-      { to: '/owner/reports', label: 'Reports & Downloads', icon: FileSpreadsheet, color: 'text-[#19B84B]' },
+      { to: '/owner/reports', label: 'Reports & Downloads', icon: FileSpreadsheet, color: 'text-[#006A62]' },
       { to: '/owner/commissions', label: 'Commissions', icon: BarChart3, color: 'text-emerald-600' },
-      { to: '/owner/subscription', label: 'Subscription Plans', icon: CreditCard, color: 'text-[#063B49]' },
+      { to: '/owner/subscription', label: 'Subscription Plans', icon: CreditCard, color: 'text-[#06281F]' },
       { to: '/owner/settings', label: 'Profile & Settings', icon: Settings, color: 'text-slate-600' },
     ],
   },
@@ -196,17 +196,17 @@ export default function OwnerLayout() {
   ];
 
   const portalSwitches = [
-    { label: 'Customer Marketplace', to: '/', icon: Home, iconColor: 'text-[#19B84B]' },
+    { label: 'Customer Marketplace', to: '/', icon: Home, iconColor: 'text-[#006A62]' },
     ...(hasAdminAccess
-      ? [{ label: 'Super Admin Portal', to: '/admin/dashboard', icon: ShieldCheck, iconColor: 'text-[#007F80]' }]
+      ? [{ label: 'Super Admin Portal', to: '/admin/dashboard', icon: ShieldCheck, iconColor: 'text-[#008B80]' }]
       : []),
   ];
 
   const renderContextSelectors = (variant = 'header') => {
     const isHeader = variant === 'header';
     const cls = isHeader
-      ? 'px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-semibold cursor-pointer max-w-[165px] [&>option]:text-[#101820]'
-      : 'flex-1 min-w-[130px] px-3 py-2 rounded-xl border border-slate-200 bg-[#F7FAFC] text-xs font-semibold text-[#063B49]';
+      ? 'px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-semibold cursor-pointer max-w-[140px] truncate [&>option]:text-[#06281F]'
+      : 'flex-1 min-w-[130px] px-3 py-2 rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] text-xs font-semibold text-[#06281F]';
 
     return (
       <div className={isHeader ? 'flex items-center gap-2' : 'flex flex-wrap gap-2'}>
@@ -245,7 +245,7 @@ export default function OwnerLayout() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F7FAFC]">
+    <div className="min-h-dvh flex flex-col bg-[#F3FFF9]">
       {/* Mobile Customer-Matched Sticky Header + Animated Wave Sub-Header */}
       <BrandHeader
         badgeText="Owner Portal"
@@ -263,7 +263,7 @@ export default function OwnerLayout() {
         logoTo="/owner/dashboard"
         onTabletDrawerOpen={() => setMobileOpen(true)}
         leftSlot={renderContextSelectors('header')}
-        navVisibilityClass="hidden xl:flex"
+        navVisibilityClass="hidden 2xl:flex"
         navItems={[
           { to: '/owner/dashboard', label: 'Dashboard', exact: true },
           { to: '/owner/properties', label: 'Properties' },
@@ -283,7 +283,7 @@ export default function OwnerLayout() {
             {hasAdminAccess && (
               <Link
                 to="/admin/dashboard"
-                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#00CFC1] text-[#052D3D] text-xs font-bold hover:opacity-95 transition"
+                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#02D8B4] text-[#06281F] text-xs font-bold hover:opacity-95 transition"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Super Admin
@@ -314,9 +314,9 @@ export default function OwnerLayout() {
           portalRoleLabel="Owner Portal"
           profileTo="/owner/settings"
           stats={[
-            { label: 'Properties', value: properties.length, color: 'text-[#063B49]' },
-            { label: 'Vacant Beds', value: freeBeds, color: 'text-[#19B84B]' },
-            { label: 'Total Beds', value: totalBeds, color: 'text-[#007F80]' },
+            { label: 'Properties', value: properties.length, color: 'text-[#06281F]' },
+            { label: 'Vacant Beds', value: freeBeds, color: 'text-[#006A62]' },
+            { label: 'Total Beds', value: totalBeds, color: 'text-[#008B80]' },
           ]}
           portalSwitches={portalSwitches}
           sections={OWNER_SECTIONS}
@@ -326,7 +326,7 @@ export default function OwnerLayout() {
         <main className="flex-1 min-w-0 pb-28 md:pb-6">
           {/* Compact Mobile Context Switcher Bar (matching Customer floating utility card feel) */}
           <div className="md:hidden hz-card p-3 mb-4">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#007F80] mb-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#008B80] mb-1.5">
               Active Organization & Property
             </div>
             {renderContextSelectors('card')}
@@ -383,7 +383,7 @@ export default function OwnerLayout() {
         verifiedLabel="Owner Portal"
         headerControls={(
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 space-y-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#007F80]">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#008B80]">
               Workspace Context
             </div>
             {renderContextSelectors('card')}

@@ -46,7 +46,7 @@ export function OwnerBookingsPage() {
               type="button"
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                statusFilter === st ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
+                statusFilter === st ? 'bg-[#06281F] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
               }`}
             >
               {st.replace('_', ' ')}
@@ -71,7 +71,7 @@ export function OwnerBookingsPage() {
           <tbody className="divide-y divide-slate-100">
             {bookings.map((b) => (
               <tr key={b._id} className="hover:bg-slate-50/70">
-                <td className="p-3.5 font-bold text-[#063B49]">{b.bookingNumber}</td>
+                <td className="p-3.5 font-bold text-[#06281F]">{b.bookingNumber}</td>
                 <td className="p-3.5">
                   <div className="font-semibold text-[#101820]">{b.property?.name}</div>
                   <div className="text-[#64748B]">Room {b.room?.roomNumber} • Bed {b.bed?.bedNumber}</div>
@@ -81,9 +81,9 @@ export function OwnerBookingsPage() {
                   <div className="text-[#64748B]">{b.residentDetails?.phone}</div>
                 </td>
                 <td className="p-3.5">{formatDateIN(b.moveInDate)}</td>
-                <td className="p-3.5 font-bold text-[#19B84B]">{formatINR(b.pricing?.monthlyRentPaise)}</td>
+                <td className="p-3.5 font-bold text-[#006A62]">{formatINR(b.pricing?.monthlyRentPaise)}</td>
                 <td className="p-3.5">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] font-bold">
                     {b.status} • {b.paymentStatus}
                   </span>
                 </td>
@@ -93,7 +93,7 @@ export function OwnerBookingsPage() {
                       <button
                         type="button"
                         onClick={() => decideMut.mutate({ id: b._id, decision: 'ACCEPT' })}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#19B84B] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#006A62] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Check className="w-3 h-3" /> Accept
                       </button>
@@ -110,7 +110,7 @@ export function OwnerBookingsPage() {
                     <button
                       type="button"
                       onClick={() => checkInMut.mutate(b._id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-bold cursor-pointer"
                     >
                       Check-In Resident
                     </button>
@@ -229,7 +229,7 @@ export function OwnerResidentsPage() {
           <input type="email" placeholder="Email (for My Stay access)" value={walkIn.email} onChange={(e) => setWalkIn({ ...walkIn, email: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input placeholder="Occupation / College (KYC)" value={walkIn.occupation} onChange={(e) => setWalkIn({ ...walkIn, occupation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input placeholder="Emergency Contact Phone" value={walkIn.emergencyContactPhone} onChange={(e) => setWalkIn({ ...walkIn, emergencyContactPhone: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <button type="submit" className="px-4 py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer">
+          <button type="submit" className="px-4 py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
             Allocate Bed & Activate Stay
           </button>
         </form>
@@ -249,7 +249,7 @@ export function OwnerResidentsPage() {
                 <button
                   type="button"
                   onClick={() => checkoutMut.mutate({ id: n._id })}
-                  className="px-3 py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer"
                 >
                   Settle & Release Bed
                 </button>
@@ -259,11 +259,11 @@ export function OwnerResidentsPage() {
           {pendingExtensions.map((ext) => (
             <div key={ext._id} className="hz-card p-4 flex items-center justify-between">
               <div>
-                <div className="text-xs font-bold text-[#007F80]">Extension Request • {ext.stay?.stayNumber}</div>
+                <div className="text-xs font-bold text-[#008B80]">Extension Request • {ext.stay?.stayNumber}</div>
                 <div className="text-xs text-[#64748B]">Requested Until: {formatDateIN(ext.requestedCheckoutDate)}</div>
               </div>
               <div className="flex gap-2">
-                <button type="button" onClick={() => extMut.mutate({ id: ext._id, decision: 'APPROVE' })} className="px-3 py-1.5 rounded-lg bg-[#19B84B] text-white text-xs font-bold cursor-pointer">
+                <button type="button" onClick={() => extMut.mutate({ id: ext._id, decision: 'APPROVE' })} className="px-3 py-1.5 rounded-lg bg-[#006A62] text-white text-xs font-bold cursor-pointer">
                   Approve
                 </button>
                 <button type="button" onClick={() => extMut.mutate({ id: ext._id, decision: 'REJECT' })} className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold cursor-pointer">
@@ -292,7 +292,7 @@ export function OwnerResidentsPage() {
           <tbody className="divide-y divide-slate-100">
             {stays.map((s) => (
               <tr key={s._id}>
-                <td className="p-3.5 font-bold text-[#063B49]">{s.stayNumber}</td>
+                <td className="p-3.5 font-bold text-[#06281F]">{s.stayNumber}</td>
                 <td className="p-3.5">
                   <div className="font-semibold">{s.resident?.fullName}</div>
                   <div className="text-[#64748B]">{s.resident?.phone}</div>
@@ -302,16 +302,16 @@ export function OwnerResidentsPage() {
                   <div className="text-[#64748B]">Room {s.room?.roomNumber} • Bed {s.bed?.bedNumber}</div>
                 </td>
                 <td className="p-3.5">{formatDateIN(s.checkInDate)}</td>
-                <td className="p-3.5 font-bold text-[#19B84B]">{formatINR(s.monthlyRentPaise)}</td>
+                <td className="p-3.5 font-bold text-[#006A62]">{formatINR(s.monthlyRentPaise)}</td>
                 <td className="p-3.5">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] font-bold">{s.status}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] font-bold">{s.status}</span>
                 </td>
                 <td className="p-3.5 text-right">
                   {s.status === 'ACTIVE' && (
                     <button
                       type="button"
                       onClick={() => setTransferTarget(s)}
-                      className="px-2.5 py-1 rounded-lg bg-[#EAF9F6] text-[#063B49] text-[11px] font-bold cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-[#E6F7F2] text-[#06281F] text-[11px] font-bold cursor-pointer"
                     >
                       Transfer Bed
                     </button>

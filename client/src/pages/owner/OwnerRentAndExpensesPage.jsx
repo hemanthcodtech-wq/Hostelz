@@ -52,7 +52,7 @@ export function OwnerRentPage() {
                 type="button"
                 onClick={() => setStatusFilter(st)}
                 className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                  statusFilter === st ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
+                  statusFilter === st ? 'bg-[#06281F] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
                 }`}
               >
                 {st}
@@ -84,19 +84,19 @@ export function OwnerRentPage() {
           <tbody className="divide-y divide-slate-100">
             {invoices.map((inv) => (
               <tr key={inv._id}>
-                <td className="p-3.5 font-bold text-[#063B49]">{inv.invoiceNumber}</td>
+                <td className="p-3.5 font-bold text-[#06281F]">{inv.invoiceNumber}</td>
                 <td className="p-3.5">{inv.resident?.fullName}</td>
                 <td className="p-3.5">{inv.billingMonth}</td>
                 <td className="p-3.5 font-semibold">{formatINR(inv.totalAmountPaise)}</td>
                 <td className="p-3.5 font-bold text-rose-600">{formatINR(inv.balanceAmountPaise)}</td>
-                <td className="p-3.5"><span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] font-bold">{inv.status}</span></td>
+                <td className="p-3.5"><span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] font-bold">{inv.status}</span></td>
                 <td className="p-3.5 text-right space-x-1.5">
                   {inv.balanceAmountPaise > 0 && (
                     <>
                       <button
                         type="button"
                         onClick={() => toast.success(`Rent due reminder sent to ${inv.resident?.fullName || 'resident'}!`)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[#063B49] font-bold cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[#06281F] font-bold cursor-pointer"
                       >
                         Remind
                       </button>
@@ -106,7 +106,7 @@ export function OwnerRentPage() {
                           setOfflineTarget(inv);
                           setOfflineForm({ method: 'UPI', amountRupees: String(inv.balanceAmountPaise / 100), offlineReference: '' });
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-bold cursor-pointer"
                       >
                         Record Cash / UPI
                       </button>
@@ -128,7 +128,7 @@ export function OwnerRentPage() {
                 <div className="font-bold">{p.paymentReference} • {p.method} ({p.channel})</div>
                 <div className="text-[#64748B]">Ref: {p.offlineReference || p.razorpayPaymentId || '—'} • Recorded by: {p.recordedBy?.fullName || 'Online'} • {formatDateIN(p.paidAt)}</div>
               </div>
-              <span className="font-extrabold text-[#19B84B] text-sm">{formatINR(p.amountPaise)}</span>
+              <span className="font-extrabold text-[#006A62] text-sm">{formatINR(p.amountPaise)}</span>
             </div>
           ))}
         </div>
@@ -150,7 +150,7 @@ export function OwnerRentPage() {
             className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-3 shadow-2xl"
           >
             <h3 className="font-heading font-bold text-lg flex items-center gap-2">
-              <IndianRupee className="w-5 h-5 text-[#19B84B]" /> Record Offline Payment
+              <IndianRupee className="w-5 h-5 text-[#006A62]" /> Record Offline Payment
             </h3>
             <p className="text-xs text-[#64748B]">{offlineTarget.invoiceNumber} • {offlineTarget.resident?.fullName}</p>
             <select value={offlineForm.method} onChange={(e) => setOfflineForm({ ...offlineForm, method: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
@@ -233,7 +233,7 @@ export function OwnerExpensesPage() {
         {expenses.map((e) => (
           <div key={e._id} className="hz-card p-4 flex items-center justify-between text-xs">
             <div className="flex items-center gap-3">
-              <Receipt className="w-4 h-4 text-[#007F80]" />
+              <Receipt className="w-4 h-4 text-[#008B80]" />
               <div>
                 <div className="font-bold text-sm text-[#101820]">{e.title}</div>
                 <div className="text-[#64748B]">{e.property?.name} • {e.category} • {e.paymentMethod} • {formatDateIN(e.expenseDate)}</div>

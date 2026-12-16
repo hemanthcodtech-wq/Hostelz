@@ -40,8 +40,8 @@ export function AdminCommunityModerationPage() {
         <p className="text-xs text-[#64748B]">Review flagged resident community misuse reports & restrict violating accounts</p>
       </div>
 
-      <div className="p-4 rounded-2xl bg-[#EAF9F6] border border-[#00CFC1]/40 flex items-center gap-2.5 text-xs text-[#063B49]">
-        <Lock className="w-4 h-4 text-[#007F80] shrink-0" />
+      <div className="p-4 rounded-2xl bg-[#E6F7F2] border border-[#02D8B4]/40 flex items-center gap-2.5 text-xs text-[#06281F]">
+        <Lock className="w-4 h-4 text-[#008B80] shrink-0" />
         <span>
           <strong>Privacy Safeguard:</strong> Unflagged private peer-to-peer messages remain protected from unauthorized admin inspection. Only explicitly reported incidents appear here.
         </span>
@@ -53,7 +53,7 @@ export function AdminCommunityModerationPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#DC2626] font-bold text-[10px]">{rep.category}</span>
-                <span className="font-bold text-[#063B49]">{rep.reportedUserName}</span>
+                <span className="font-bold text-[#06281F]">{rep.reportedUserName}</span>
                 <span className="text-[#64748B]">• {rep.propertyName}</span>
               </div>
               <div className="text-[#101820]">{rep.reason}</div>
@@ -127,7 +127,7 @@ export function AdminOwnerLeadsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <UserPlus className="w-6 h-6 text-[#007F80]" /> Owner Leads & Onboarding Pipeline
+          <UserPlus className="w-6 h-6 text-[#008B80]" /> Owner Leads & Onboarding Pipeline
         </h1>
         <p className="text-xs text-[#64748B]">Track sales prospects, assign executives & monitor property readiness & verification</p>
       </div>
@@ -153,11 +153,11 @@ export function AdminOwnerLeadsPage() {
         {leads.map((l) => (
           <div key={l._id} className="hz-card p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div>
-              <div className="font-bold text-sm text-[#063B49]">{l.organizationName || l.name}</div>
+              <div className="font-bold text-sm text-[#06281F]">{l.organizationName || l.name}</div>
               <div className="text-[#64748B]">
                 {l.name} • {l.email} • {l.phone} • {l.city} ({l.propertyCount} props, ~{l.totalBedsEstimate} beds)
               </div>
-              {l.notes && <div className="text-[11px] text-[#007F80] mt-1">{l.notes}</div>}
+              {l.notes && <div className="text-[11px] text-[#008B80] mt-1">{l.notes}</div>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -177,7 +177,7 @@ export function AdminOwnerLeadsPage() {
                 aria-label="Onboarding Stage"
                 value={l.stage || 'NEW'}
                 onChange={(e) => updateMut.mutate({ id: l._id, payload: { stage: e.target.value } })}
-                className="px-3 py-1.5 rounded-xl bg-[#EAF9F6] text-[#063B49] font-bold border border-[#00CFC1]/40"
+                className="px-3 py-1.5 rounded-xl bg-[#E6F7F2] text-[#06281F] font-bold border border-[#02D8B4]/40"
               >
                 {['NEW', 'CONTACTED', 'DOCS_PENDING', 'VERIFIED', 'LIVE'].map((st) => (
                   <option key={st} value={st}>{st}</option>
@@ -212,7 +212,7 @@ export function AdminNotificationsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <Bell className="w-6 h-6 text-[#19B84B]" /> Notifications & Broadcast Center
+          <Bell className="w-6 h-6 text-[#006A62]" /> Notifications & Broadcast Center
         </h1>
         <p className="text-xs text-[#64748B]">Send announcements, renewal reminders & manage reusable notification templates</p>
       </div>
@@ -225,7 +225,7 @@ export function AdminNotificationsPage() {
           }}
           className="lg:col-span-7 hz-card p-5 space-y-3 text-xs"
         >
-          <h2 className="font-heading font-bold text-base text-[#063B49]">Compose Broadcast</h2>
+          <h2 className="font-heading font-bold text-base text-[#06281F]">Compose Broadcast</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className="px-3 py-2.5 rounded-xl border border-slate-200 font-semibold">
               <option value="ALL">All Customers & Owners</option>
@@ -246,15 +246,15 @@ export function AdminNotificationsPage() {
         </form>
 
         <div className="lg:col-span-5 hz-card p-5 space-y-3 text-xs">
-          <h2 className="font-heading font-bold text-base text-[#063B49]">Templates</h2>
+          <h2 className="font-heading font-bold text-base text-[#06281F]">Templates</h2>
           {templates.map((tpl) => (
-            <div key={tpl._id} className="p-3 rounded-xl bg-[#F7FAFC] border border-slate-100 space-y-1">
+            <div key={tpl._id} className="p-3 rounded-xl bg-[#F3FFF9] border border-slate-100 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-[#063B49]">{tpl.name}</span>
+                <span className="font-bold text-[#06281F]">{tpl.name}</span>
                 <button
                   type="button"
                   onClick={() => setForm({ title: tpl.subject, audience: tpl.audience, channel: tpl.channel, body: tpl.body })}
-                  className="text-[11px] font-bold text-[#007F80] hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-[#008B80] hover:underline cursor-pointer"
                 >
                   Apply Template
                 </button>
@@ -270,7 +270,7 @@ export function AdminNotificationsPage() {
         {history.map((h) => (
           <div key={h._id} className="p-3 rounded-xl bg-slate-50 flex items-center justify-between">
             <div>
-              <div className="font-bold text-[#063B49]">{h.title}</div>
+              <div className="font-bold text-[#06281F]">{h.title}</div>
               <div className="text-[#64748B]">{h.audience} • {h.channel} ({h.recipientCount} recipients)</div>
             </div>
             <div className="text-right">
@@ -305,7 +305,7 @@ export function AdminContentCmsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <FileText className="w-6 h-6 text-[#007F80]" /> CMS Content, FAQs & Legal Policies
+          <FileText className="w-6 h-6 text-[#008B80]" /> CMS Content, FAQs & Legal Policies
         </h1>
         <p className="text-xs text-[#64748B]">Publish or update FAQs, Help guides, Terms, Privacy & Cancellation policy summaries</p>
       </div>
@@ -315,7 +315,7 @@ export function AdminContentCmsPage() {
           <div key={p._id} className="hz-card p-5 space-y-3 text-xs">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-heading font-bold text-base text-[#063B49]">{p.title}</div>
+                <div className="font-heading font-bold text-base text-[#06281F]">{p.title}</div>
                 <div className="text-[11px] text-[#64748B]">Updated {formatDateIN(p.updatedAt)}</div>
               </div>
               <span className={`px-2.5 py-0.5 rounded-full font-bold ${p.status === 'PUBLISHED' ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-slate-100 text-slate-600'}`}>
@@ -327,7 +327,7 @@ export function AdminContentCmsPage() {
               <div className="space-y-2">
                 <textarea rows={3} value={editing.summary} onChange={(e) => setEditing({ ...editing, summary: e.target.value })} className="w-full p-2.5 rounded-xl border border-slate-200" />
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => saveMut.mutate({ id: p._id, payload: { summary: editing.summary } })} className="px-3 py-1.5 rounded-lg bg-[#19B84B] text-white font-bold cursor-pointer">Save</button>
+                  <button type="button" onClick={() => saveMut.mutate({ id: p._id, payload: { summary: editing.summary } })} className="px-3 py-1.5 rounded-lg bg-[#006A62] text-white font-bold cursor-pointer">Save</button>
                   <button type="button" onClick={() => setEditing(null)} className="px-3 py-1.5 rounded-lg border font-bold cursor-pointer">Cancel</button>
                 </div>
               </div>
@@ -335,7 +335,7 @@ export function AdminContentCmsPage() {
               <>
                 <p className="text-[#64748B] leading-relaxed">{p.summary}</p>
                 <div className="flex gap-2 pt-1">
-                  <button type="button" onClick={() => setEditing(p)} className="px-3 py-1.5 rounded-lg bg-[#EAF9F6] text-[#063B49] font-bold cursor-pointer">
+                  <button type="button" onClick={() => setEditing(p)} className="px-3 py-1.5 rounded-lg bg-[#E6F7F2] text-[#06281F] font-bold cursor-pointer">
                     Edit Content
                   </button>
                   <button
@@ -383,7 +383,7 @@ export function AdminRolesPermissionsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-[#19B84B]" /> Roles & Permissions Matrix
+          <ShieldCheck className="w-6 h-6 text-[#006A62]" /> Roles & Permissions Matrix
         </h1>
         <p className="text-xs text-[#64748B]">Configure page-wise CRUD permissions, approvals, financial access & resident PII safeguards</p>
       </div>
@@ -427,7 +427,7 @@ export function AdminRolesPermissionsPage() {
             {roles.map((role) => (
               <tr key={role._id}>
                 <td className="p-3.5">
-                  <div className="font-bold text-[#063B49]">{role.label}</div>
+                  <div className="font-bold text-[#06281F]">{role.label}</div>
                   <div className="text-[11px] text-[#64748B]">{role.description}</div>
                 </td>
                 {['view', 'create', 'edit', 'approve'].map((permKey) => (
@@ -436,7 +436,7 @@ export function AdminRolesPermissionsPage() {
                       type="checkbox"
                       checked={Boolean(role.permissions?.[permKey])}
                       onChange={() => togglePerm(role, permKey)}
-                      className="w-4 h-4 accent-[#19B84B] cursor-pointer"
+                      className="w-4 h-4 accent-[#006A62] cursor-pointer"
                     />
                   </td>
                 ))}
@@ -445,7 +445,7 @@ export function AdminRolesPermissionsPage() {
                     type="checkbox"
                     checked={Boolean(role.financialAccess)}
                     onChange={() => saveMut.mutate({ ...role, financialAccess: !role.financialAccess })}
-                    className="w-4 h-4 accent-[#007F80] cursor-pointer"
+                    className="w-4 h-4 accent-[#008B80] cursor-pointer"
                   />
                 </td>
                 <td className="p-3.5 text-center">
@@ -453,7 +453,7 @@ export function AdminRolesPermissionsPage() {
                     type="checkbox"
                     checked={Boolean(role.restrictResidentPii)}
                     onChange={() => saveMut.mutate({ ...role, restrictResidentPii: !role.restrictResidentPii })}
-                    className="w-4 h-4 accent-[#063B49] cursor-pointer"
+                    className="w-4 h-4 accent-[#06281F] cursor-pointer"
                   />
                 </td>
               </tr>

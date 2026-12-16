@@ -99,9 +99,9 @@ export function ProfilePage({ initialSection = 'overview' }) {
   const unreadNotifications = notifQuery.data?.unreadCount || 0;
 
   const primaryMenu = [
-    { label: 'Home', to: '/', icon: Home, color: 'text-[#19B84B]', highlight: true },
-    { label: 'My Bookings', to: '/bookings', icon: CalendarCheck2, color: 'text-[#007F80]' },
-    { label: 'My Stay', to: '/my-stay', icon: BedDouble, color: 'text-[#007F80]' },
+    { label: 'Home', to: '/', icon: Home, color: 'text-[#006A62]', highlight: true },
+    { label: 'My Bookings', to: '/bookings', icon: CalendarCheck2, color: 'text-[#008B80]' },
+    { label: 'My Stay', to: '/my-stay', icon: BedDouble, color: 'text-[#008B80]' },
     { label: 'Saved Stays', to: '/saved-stays', icon: Heart, color: 'text-rose-500' },
     {
       label: 'Notifications',
@@ -114,11 +114,11 @@ export function ProfilePage({ initialSection = 'overview' }) {
 
   const secondaryMenu = [
     { label: 'Offers & Deals', to: '/offers', icon: Tag, color: 'text-amber-500', pill: 'New' },
-    { label: 'Refer & Earn', to: '/refer-earn', icon: Users, color: 'text-[#007F80]' },
-    { label: 'Help & Support', to: '/support', icon: Headphones, color: 'text-[#19B84B]' },
+    { label: 'Refer & Earn', to: '/refer-earn', icon: Users, color: 'text-[#008B80]' },
+    { label: 'Help & Support', to: '/support', icon: Headphones, color: 'text-[#006A62]' },
     { label: 'About Us', to: '/about', icon: Info, color: 'text-sky-600' },
-    { label: 'Terms & Conditions', to: '/terms', icon: FileText, color: 'text-[#007F80]' },
-    { label: 'Privacy Policy', to: '/privacy', icon: ShieldCheck, color: 'text-[#19B84B]' },
+    { label: 'Terms & Conditions', to: '/terms', icon: FileText, color: 'text-[#008B80]' },
+    { label: 'Privacy Policy', to: '/privacy', icon: ShieldCheck, color: 'text-[#006A62]' },
   ];
 
   const accountMenu = [
@@ -136,20 +136,15 @@ export function ProfilePage({ initialSection = 'overview' }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Profile Navigation Panel (matching Reference Profile Drawer Design) */}
         <aside className={`lg:col-span-4 space-y-3.5 ${isMobileSubSection ? 'hidden lg:block' : 'block'}`}>
-          {/* Curved Teal User Header Card */}
-          <div className="rounded-[24px] overflow-hidden shadow-md bg-white border border-slate-100">
-            <div
-              className="text-white px-5 pt-5 pb-8 relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, #03262E 0%, #053E47 55%, #085E65 100%)',
-              }}
-            >
+          {/* Deep Forest User Header Card */}
+          <div className="rounded-2xl overflow-hidden bg-white border border-[#D2E7DF]">
+            <div className="bg-[#06281F] text-white px-5 pt-5 pb-8 relative overflow-hidden">
               <button
                 type="button"
                 onClick={() => navigate('/profile/edit')}
                 className="w-full flex items-center gap-3.5 text-left group relative z-10 cursor-pointer"
               >
-                <div className="w-16 h-16 rounded-full border-2 border-white/95 overflow-hidden bg-[#007F80] flex items-center justify-center shrink-0 shadow-md">
+                <div className="w-16 h-16 rounded-full border-2 border-white/95 overflow-hidden bg-[#008B80] flex items-center justify-center shrink-0 shadow-md">
                   {user?.avatarUrl ? (
                     <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
                   ) : (
@@ -161,8 +156,8 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   <p className="text-xs text-white/85 truncate">{user?.email}</p>
                   <p className="text-xs text-white/85 truncate">{user?.phone}</p>
                   {(user?.isIdentityVerified || user?.isEmailVerified) && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#063B49] text-[10px] font-bold">
-                      <CheckCircle2 className="w-3 h-3 text-[#19B84B]" /> Verified
+                    <span className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#06281F] text-[10px] font-bold">
+                      <CheckCircle2 className="w-3 h-3 text-[#006A62]" /> Verified
                     </span>
                   )}
                 </div>
@@ -175,7 +170,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                 preserveAspectRatio="none"
                 className="absolute bottom-0 left-0 right-0 w-full h-6 pointer-events-none"
               >
-                <path d="M0 16 C90 2, 210 26, 340 8 L340 28 L0 28 Z" fill="#19B84B" fillOpacity="0.48" />
+                <path d="M0 16 C90 2, 210 26, 340 8 L340 28 L0 28 Z" fill="#006A62" fillOpacity="0.48" />
                 <path d="M0 20 C110 8, 220 28, 340 12 L340 28 L0 28 Z" fill="#FFFFFF" />
               </svg>
             </div>
@@ -183,15 +178,15 @@ export function ProfilePage({ initialSection = 'overview' }) {
             {/* Stay Counters Strip */}
             <div className="grid grid-cols-4 gap-2 px-4 py-3 text-center bg-white">
               <div>
-                <div className="font-heading text-base font-extrabold text-[#063B49]">{counts.ALL || 0}</div>
+                <div className="font-heading text-base font-extrabold text-[#06281F]">{counts.ALL || 0}</div>
                 <div className="text-[10px] font-medium text-[#64748B]">Total Stays</div>
               </div>
               <div>
-                <div className="font-heading text-base font-extrabold text-[#007F80]">{counts.UPCOMING || 0}</div>
+                <div className="font-heading text-base font-extrabold text-[#008B80]">{counts.UPCOMING || 0}</div>
                 <div className="text-[10px] font-medium text-[#64748B]">Upcoming</div>
               </div>
               <div>
-                <div className="font-heading text-base font-extrabold text-[#19B84B]">{counts.COMPLETED || 0}</div>
+                <div className="font-heading text-base font-extrabold text-[#006A62]">{counts.COMPLETED || 0}</div>
                 <div className="text-[10px] font-medium text-[#64748B]">Completed</div>
               </div>
               <div>
@@ -211,7 +206,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   to={item.to}
                   className={`flex items-center justify-between px-4 py-3 text-sm transition ${
                     item.highlight
-                      ? 'bg-[#D1FAE5]/55 text-[#063B49] font-semibold'
+                      ? 'bg-[#D1FAE5]/55 text-[#06281F] font-semibold'
                       : 'text-[#101820] font-medium hover:bg-slate-50'
                   }`}
                 >
@@ -272,11 +267,11 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   key={m.key}
                   to={m.to}
                   className={`flex items-center justify-between px-4 py-3 text-sm transition ${
-                    active ? 'bg-[#EAF9F6] text-[#063B49] font-bold' : 'text-[#101820] font-medium hover:bg-slate-50'
+                    active ? 'bg-[#EAF9F6] text-[#06281F] font-bold' : 'text-[#101820] font-medium hover:bg-slate-50'
                   }`}
                 >
                   <span className="flex items-center gap-3">
-                    <Icon className="w-4 h-4 text-[#007F80]" /> {m.label}
+                    <Icon className="w-4 h-4 text-[#008B80]" /> {m.label}
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </Link>
@@ -300,7 +295,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="lg:hidden inline-flex items-center gap-1.5 text-xs font-bold text-[#007F80] cursor-pointer"
+              className="lg:hidden inline-flex items-center gap-1.5 text-xs font-bold text-[#008B80] cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" /> Back to Profile Menu
             </button>
@@ -309,19 +304,19 @@ export function ProfilePage({ initialSection = 'overview' }) {
             <div className="space-y-4">
               <h2 className="font-heading font-bold text-xl text-[#101820]">Account Overview</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="p-4 rounded-2xl bg-[#F7FAFC]">
+                <div className="p-4 rounded-2xl bg-[#F3FFF9]">
                   <div className="text-xs text-[#64748B]">Preferred City</div>
                   <div className="font-bold text-[#101820] mt-0.5">{user?.preferredCity || 'Hyderabad'}</div>
                 </div>
-                <div className="p-4 rounded-2xl bg-[#F7FAFC]">
+                <div className="p-4 rounded-2xl bg-[#F3FFF9]">
                   <div className="text-xs text-[#64748B]">Referral Code</div>
-                  <div className="font-bold text-[#007F80] mt-0.5">{user?.referralCode || 'HZUSER'}</div>
+                  <div className="font-bold text-[#008B80] mt-0.5">{user?.referralCode || 'HZUSER'}</div>
                 </div>
               </div>
               {user?.roles?.some((r) => ['OWNER', 'PROPERTY_MANAGER', 'WARDEN'].includes(r)) && (
                 <Link
                   to="/owner/dashboard"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#063B49] text-white text-xs font-bold"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#06281F] text-white text-xs font-bold"
                 >
                   <Building2 className="w-4 h-4" /> Open Owner Portal Dashboard
                 </Link>
@@ -393,7 +388,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                 <input required placeholder="City" value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
                 <input required placeholder="State" value={addrForm.state} onChange={(e) => setAddrForm({ ...addrForm, state: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
                 <input required placeholder="Pincode" value={addrForm.pincode} onChange={(e) => setAddrForm({ ...addrForm, pincode: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                <button type="submit" className="px-4 py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
                   + Add Address
                 </button>
               </form>
@@ -464,13 +459,23 @@ export function SavedStaysPage() {
   const props = q.data?.properties || [];
   return (
     <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-4">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Saved Stays</h1>
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#006A62]">YOUR PERSONAL COLLECTION</p>
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Saved stays</h1>
+        </div>
+        {props.length > 0 && (
+          <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium">
+            {props.length} saved
+          </span>
+        )}
+      </div>
       {q.isLoading ? (
         <PageSkeleton rows={3} />
       ) : props.length === 0 ? (
         <EmptyState icon={Heart} title="No saved stays yet" description="Tap the heart icon on any property to save it here." actionLabel="Explore Stays" onAction={() => navigate('/explore')} />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {props.map((p) => (
             <PropertyCard key={p._id} property={p} onToggleSave={(id) => unsaveMut.mutate(id)} showBedsBadge />
           ))}
@@ -494,7 +499,7 @@ export function NotificationsPage() {
       <div className="flex items-center justify-between">
         <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Notifications</h1>
         {list.length > 0 && (
-          <button type="button" onClick={() => readMut.mutate('all')} className="text-xs font-bold text-[#007F80] cursor-pointer">
+          <button type="button" onClick={() => readMut.mutate('all')} className="text-xs font-bold text-[#008B80] cursor-pointer">
             Mark All Read
           </button>
         )}
@@ -509,7 +514,7 @@ export function NotificationsPage() {
             <div
               key={n._id}
               onClick={() => !n.isRead && readMut.mutate(n._id)}
-              className={`hz-card p-4 cursor-pointer border-l-4 ${n.isRead ? 'border-l-slate-200 opacity-80' : 'border-l-[#19B84B]'}`}
+              className={`hz-card p-4 cursor-pointer border-l-4 ${n.isRead ? 'border-l-slate-200 opacity-80' : 'border-l-[#006A62]'}`}
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-heading font-bold text-sm text-[#101820]">{n.title}</h3>
@@ -543,7 +548,7 @@ export function SupportPage() {
   const tickets = q.data?.tickets || [];
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Help & Support</h1>
+      <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Help &amp; Support</h1>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -562,7 +567,7 @@ export function SupportPage() {
           <input required placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
         </div>
         <textarea required rows={3} placeholder="Describe your issue..." value={description} onChange={(e) => setDescription(e.target.value)} className="w-full p-3 rounded-xl border border-slate-200 text-sm" />
-        <button type="submit" className="px-5 py-2.5 rounded-xl hz-primary-gradient text-white text-xs font-bold cursor-pointer">
+        <button type="submit" className="px-5 py-2.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white text-xs font-medium cursor-pointer transition">
           Submit Ticket
         </button>
       </form>
@@ -571,11 +576,11 @@ export function SupportPage() {
         {tickets.map((t) => (
           <div key={t._id} className="hz-card p-4 flex items-center justify-between">
             <div>
-              <div className="text-xs font-bold text-[#007F80]">{t.ticketNumber} • {t.category}</div>
+              <div className="text-xs font-bold text-[#008B80]">{t.ticketNumber} • {t.category}</div>
               <div className="font-heading font-bold text-sm text-[#101820]">{t.subject}</div>
               <div className="text-xs text-[#64748B]">{t.description}</div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] text-xs font-bold">{t.status}</span>
+            <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">{t.status}</span>
           </div>
         ))}
       </div>

@@ -64,7 +64,7 @@ export default function CommunityPage() {
         <button
           type="button"
           onClick={() => optInMut.mutate(!optedIn)}
-          className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#063B49] cursor-pointer"
+          className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#06281F] cursor-pointer"
         >
           {optedIn ? 'Opt Out of Community' : 'Opt Into Community'}
         </button>
@@ -79,7 +79,7 @@ export default function CommunityPage() {
           {/* Conversations & Peers */}
           <aside className="lg:col-span-4 hz-card p-4 space-y-4">
             <div>
-              <h2 className="text-xs font-bold uppercase text-[#007F80] mb-2">Channels</h2>
+              <h2 className="text-xs font-bold uppercase text-[#008B80] mb-2">Channels</h2>
               <div className="space-y-1.5">
                 {conversations.map((c) => (
                   <button
@@ -87,7 +87,7 @@ export default function CommunityPage() {
                     type="button"
                     onClick={() => setSelectedConvId(c._id)}
                     className={`w-full text-left p-3 rounded-xl text-xs transition cursor-pointer ${
-                      activeConvId === c._id ? 'bg-[#EAF9F6] text-[#063B49] font-bold' : 'hover:bg-slate-50'
+                      activeConvId === c._id ? 'bg-[#EAF9F6] text-[#06281F] font-bold' : 'hover:bg-slate-50'
                     }`}
                   >
                     <div className="truncate">{c.title || c.participants?.filter((p) => p._id !== user?._id).map((p) => p.fullName).join(', ')}</div>
@@ -98,7 +98,7 @@ export default function CommunityPage() {
             </div>
 
             <div>
-              <h2 className="text-xs font-bold uppercase text-[#007F80] mb-2 flex items-center gap-1">
+              <h2 className="text-xs font-bold uppercase text-[#008B80] mb-2 flex items-center gap-1">
                 <Users className="w-3.5 h-3.5" /> Active Property Residents
               </h2>
               <div className="space-y-1.5">
@@ -110,7 +110,7 @@ export default function CommunityPage() {
                     className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-[#EAF9F6] text-xs cursor-pointer"
                   >
                     <span className="font-semibold text-[#101820]">{p.fullName}</span>
-                    <span className="text-[11px] text-[#007F80]">Room {p.roomNumber} • Chat</span>
+                    <span className="text-[11px] text-[#008B80]">Room {p.roomNumber} • Chat</span>
                   </button>
                 ))}
               </div>
@@ -124,8 +124,8 @@ export default function CommunityPage() {
                 const mine = m.sender?._id === user?._id;
                 return (
                   <div key={m._id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                    <div className={`max-w-[75%] px-3.5 py-2.5 rounded-2xl text-xs ${mine ? 'bg-[#063B49] text-white' : 'bg-slate-100 text-[#101820]'}`}>
-                      {!mine && <div className="font-bold text-[10px] text-[#007F80] mb-0.5">{m.sender?.fullName}</div>}
+                    <div className={`max-w-[75%] px-3.5 py-2.5 rounded-2xl text-xs ${mine ? 'bg-[#06281F] text-white' : 'bg-slate-100 text-[#101820]'}`}>
+                      {!mine && <div className="font-bold text-[10px] text-[#008B80] mb-0.5">{m.sender?.fullName}</div>}
                       <div>{m.body}</div>
                     </div>
                     {!mine && (

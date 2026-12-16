@@ -96,7 +96,7 @@ export default function OwnerInventoryPage() {
         <select
           value={activePropId}
           onChange={(e) => setSelectedPropertyId(e.target.value)}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-[#063B49]"
+          className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-[#06281F]"
         >
           {properties.map((p) => (
             <option key={p._id} value={p._id}>{p.name} ({p.locality})</option>
@@ -113,10 +113,10 @@ export default function OwnerInventoryPage() {
           }}
           className="hz-card p-4 space-y-2.5"
         >
-          <h3 className="font-heading font-bold text-sm text-[#063B49]">1. Add Building</h3>
+          <h3 className="font-heading font-bold text-sm text-[#06281F]">1. Add Building</h3>
           <input required placeholder="Building Name (e.g. Block B)" value={bldgForm.name} onChange={(e) => setBldgForm({ ...bldgForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
           <input required placeholder="Code (e.g. BLK-B)" value={bldgForm.code} onChange={(e) => setBldgForm({ ...bldgForm, code: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-          <button type="submit" className="w-full py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer">+ Add Building</button>
+          <button type="submit" className="w-full py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">+ Add Building</button>
         </form>
 
         <form
@@ -130,7 +130,7 @@ export default function OwnerInventoryPage() {
           }}
           className="hz-card p-4 space-y-2.5"
         >
-          <h3 className="font-heading font-bold text-sm text-[#063B49]">2. Add Floor</h3>
+          <h3 className="font-heading font-bold text-sm text-[#06281F]">2. Add Floor</h3>
           <select value={floorForm.buildingId || buildings[0]?._id || ''} onChange={(e) => setFloorForm({ ...floorForm, buildingId: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
             {buildings.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
           </select>
@@ -138,7 +138,7 @@ export default function OwnerInventoryPage() {
             <input type="number" placeholder="Floor #" value={floorForm.floorNumber} onChange={(e) => setFloorForm({ ...floorForm, floorNumber: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input required placeholder="Label" value={floorForm.label} onChange={(e) => setFloorForm({ ...floorForm, label: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
           </div>
-          <button type="submit" className="w-full py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer">+ Add Floor</button>
+          <button type="submit" className="w-full py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">+ Add Floor</button>
         </form>
 
         <form
@@ -154,7 +154,7 @@ export default function OwnerInventoryPage() {
           }}
           className="hz-card p-4 space-y-2.5"
         >
-          <h3 className="font-heading font-bold text-sm text-[#063B49]">3. Generate Room & Beds</h3>
+          <h3 className="font-heading font-bold text-sm text-[#06281F]">3. Generate Room & Beds</h3>
           <select value={roomForm.floorId || floors[0]?._id || ''} onChange={(e) => setRoomForm({ ...roomForm, floorId: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
             {floors.map((f) => <option key={f._id} value={f._id}>{f.label}</option>)}
           </select>
@@ -189,11 +189,11 @@ export default function OwnerInventoryPage() {
                     <span className="text-xs text-[#64748B]">{room.sharingType} • {room.capacity} Beds</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#007F80]">Base: {formatINR(room.baseRentPaise)}</span>
+                    <span className="text-xs font-bold text-[#008B80]">Base: {formatINR(room.baseRentPaise)}</span>
                     <button
                       type="button"
                       onClick={() => updateRoomMut.mutate({ roomId: room._id, payload: { status: room.status === 'MAINTENANCE' ? 'ACTIVE' : 'MAINTENANCE' } })}
-                      className="px-2 py-1 rounded-lg border border-slate-200 text-[10px] font-bold text-[#063B49] cursor-pointer"
+                      className="px-2 py-1 rounded-lg border border-slate-200 text-[10px] font-bold text-[#06281F] cursor-pointer"
                     >
                       {room.status === 'MAINTENANCE' ? 'Unblock Room' : 'Block Room'}
                     </button>
@@ -205,13 +205,13 @@ export default function OwnerInventoryPage() {
                     <div key={bed._id} className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-bold inline-flex items-center gap-1 text-[#101820]">
-                          <BedDouble className="w-3.5 h-3.5 text-[#007F80]" /> {bed.bedNumber}
+                          <BedDouble className="w-3.5 h-3.5 text-[#008B80]" /> {bed.bedNumber}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-white border text-[10px] font-bold">{bed.status}</span>
                       </div>
-                      <div className="font-bold text-[#19B84B]">{formatINR(bed.monthlyRentPaise)}/mo</div>
+                      <div className="font-bold text-[#006A62]">{formatINR(bed.monthlyRentPaise)}/mo</div>
                       {bed.currentResident && (
-                        <div className="text-[11px] text-[#063B49] truncate">Resident: {bed.currentResident.fullName}</div>
+                        <div className="text-[11px] text-[#06281F] truncate">Resident: {bed.currentResident.fullName}</div>
                       )}
                       {['AVAILABLE', 'MAINTENANCE', 'BLOCKED'].includes(bed.status) && (
                         <div className="flex flex-wrap gap-1 pt-1">
@@ -251,7 +251,7 @@ export default function OwnerInventoryPage() {
                                 });
                               }
                             }}
-                            className="px-2 py-1 rounded-lg bg-[#EAF9F6] text-[#063B49] text-[10px] font-semibold cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-[#E6F7F2] text-[#06281F] text-[10px] font-semibold cursor-pointer"
                           >
                             Edit Rent
                           </button>

@@ -184,7 +184,7 @@ export default function CustomerLayout() {
   const headerCfg = resolveMobileHeaderConfig(location.pathname, t);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F7FAFC]">
+    <div className="min-h-dvh flex flex-col bg-[#F3FFF9]">
       {/* Mobile Branded Curved Header shown on ALL customer & resident screens */}
       <BrandHeader
         title={headerCfg.title}
@@ -198,8 +198,8 @@ export default function CustomerLayout() {
       <PortalTopHeader
         logoTo="/"
         navItems={[
-          { to: '/', label: t('navHome'), exact: true },
-          { to: '/explore', label: t('navExplore') },
+          { to: '/', label: 'Explore', exact: true },
+          { to: '/saved-stays', label: 'Saved' },
           { to: '/bookings', label: t('navBookings') },
           { to: '/my-stay', label: t('navMyStay') },
           { to: '/partner-with-us', label: 'Partner With Us' },

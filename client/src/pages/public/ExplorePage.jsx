@@ -35,15 +35,15 @@ import { formatINR } from '../../utils/format';
 const EXPLORE_TILES = [
   { key: 'ALL', label: 'All', icon: LayoutGrid },
   { key: 'HOSTEL', label: 'Hostels', icon: BedDouble, color: 'text-[#2563EB]' },
-  { key: 'PG', label: 'PGs', icon: Building2, color: 'text-[#19B84B]' },
-  { key: 'CO_LIVING', label: 'Co-Living', icon: Users, color: 'text-[#007F80]' },
+  { key: 'PG', label: 'PGs', icon: Building2, color: 'text-[#006A62]' },
+  { key: 'CO_LIVING', label: 'Co-Living', icon: Users, color: 'text-[#008B80]' },
   { key: 'LONG_STAY', label: 'Long Stay', icon: CalendarClock, color: 'text-[#16A34A]' },
-  { key: 'DEALS', label: 'Best Deals', icon: Tag, color: 'text-[#19B84B]' },
+  { key: 'DEALS', label: 'Best Deals', icon: Tag, color: 'text-[#006A62]' },
 ];
 
 const AMENITY_STRIP = [
   { key: 'hasWifi', label: 'Wi-Fi', icon: Wifi, color: 'text-[#00A8E8]' },
-  { key: 'hasFood', label: 'Food', icon: Utensils, color: 'text-[#19B84B]' },
+  { key: 'hasFood', label: 'Food', icon: Utensils, color: 'text-[#006A62]' },
   { key: 'hasCctv', label: 'CCTV', icon: Cctv, color: 'text-[#2563EB]' },
   { key: 'hasLaundry', label: 'Laundry', icon: WashingMachine, color: 'text-[#0284C7]' },
 ];
@@ -52,7 +52,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
   return (
     <div className="space-y-4 text-sm">
       <div>
-        <label className="block text-xs font-bold text-[#063B49] uppercase mb-1.5">City</label>
+        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">City</label>
         <select
           value={filters.city}
           onChange={(e) => updateFilter('city', e.target.value)}
@@ -66,7 +66,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-[#063B49] uppercase mb-1.5">Property Type</label>
+        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">Property Type</label>
         <select
           value={filters.propertyType}
           onChange={(e) => updateFilter('propertyType', e.target.value)}
@@ -81,7 +81,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-[#063B49] uppercase mb-1.5">Eligibility</label>
+        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">Eligibility</label>
         <select
           value={filters.genderEligibility}
           onChange={(e) => updateFilter('genderEligibility', e.target.value)}
@@ -95,7 +95,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-[#063B49] uppercase mb-1.5">Sharing Type</label>
+        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">Sharing Type</label>
         <select
           value={filters.sharingType}
           onChange={(e) => updateFilter('sharingType', e.target.value)}
@@ -111,7 +111,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-xs font-bold text-[#063B49] uppercase mb-1">Min Rent (₹)</label>
+          <label className="block text-xs font-bold text-[#06281F] uppercase mb-1">Min Rent (₹)</label>
           <input
             type="number"
             placeholder="5000"
@@ -121,7 +121,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-[#063B49] uppercase mb-1">Max Rent (₹)</label>
+          <label className="block text-xs font-bold text-[#06281F] uppercase mb-1">Max Rent (₹)</label>
           <input
             type="number"
             placeholder="15000"
@@ -133,7 +133,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
       </div>
 
       <div className="space-y-2 pt-1">
-        <span className="block text-xs font-bold text-[#063B49] uppercase">Amenities & Safety</span>
+        <span className="block text-xs font-bold text-[#06281F] uppercase">Amenities & Safety</span>
         {[
           ['verifiedOnly', 'Verified Properties Only'],
           ['availableOnly', 'Available Beds Only'],
@@ -150,7 +150,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
               type="checkbox"
               checked={filters[k] === 'true'}
               onChange={(e) => updateFilter(k, e.target.checked ? 'true' : '')}
-              className="w-4 h-4 accent-[#007F80] rounded"
+              className="w-4 h-4 accent-[#008B80] rounded"
             />
             {lbl}
           </label>
@@ -160,7 +160,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
       <button
         type="button"
         onClick={clearAllFilters}
-        className="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-[#063B49] hover:bg-slate-50 cursor-pointer"
+        className="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-[#06281F] hover:bg-slate-50 cursor-pointer"
       >
         Reset All Filters
       </button>
@@ -257,24 +257,24 @@ export default function ExplorePage() {
   const meta = searchQuery.data?.meta || { page: 1, totalPages: 1, total: 0 };
 
   return (
-    <div className="bg-[#F7FAFC]">
-      <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-2 md:pt-6 space-y-4">
-        {/* Search Bar + Filter Button */}
+    <div className="bg-[#F3FFF9]">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-3 md:pt-6 space-y-4 pb-8">
+        {/* Search Bar + Filter Button (Stitch HZ-RES-010) */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[230px]">
-            <Search className="w-4 h-4 text-[#101820] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#52655F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={filters.q}
               onChange={(e) => updateFilter('q', e.target.value)}
-              placeholder="Search by city, locality or property"
-              className="w-full pl-11 pr-14 py-3 rounded-[16px] bg-white border border-slate-200 shadow-xs text-sm"
+              placeholder="Search city, area or landmark"
+              className="w-full pl-11 pr-14 py-3 rounded-xl bg-white border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
             />
             <button
               type="button"
               onClick={() => setFilterDrawerOpen(true)}
               aria-label="Advanced Filters"
-              className="lg:hidden absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl hz-header-gradient text-white flex items-center justify-center shadow-xs cursor-pointer"
+              className="lg:hidden absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-[#006A62] text-white flex items-center justify-center cursor-pointer"
             >
               <SlidersHorizontal className="w-4 h-4" />
             </button>
@@ -284,21 +284,21 @@ export default function ExplorePage() {
             aria-label="Sort results"
             value={filters.sort}
             onChange={(e) => updateFilter('sort', e.target.value)}
-            className="px-3.5 py-3 rounded-[14px] bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-[#063B49]"
+            className="px-3.5 py-3 rounded-xl bg-white border border-[#D2E7DF] text-xs sm:text-sm font-medium text-[#06281F]"
           >
-            <option value="featured">Featured First</option>
-            <option value="rent_asc">Rent: Low to High</option>
-            <option value="rent_desc">Rent: High to Low</option>
-            <option value="rating">Top Rated</option>
-            <option value="newest">Newest Listings</option>
+            <option value="featured">Recommended</option>
+            <option value="rent_asc">Price: Low to high</option>
+            <option value="rent_desc">Price: High to low</option>
+            <option value="rating">Top rated</option>
+            <option value="newest">Recently listed</option>
           </select>
 
-          <div className="inline-flex rounded-[14px] bg-white border border-slate-200 p-1">
+          <div className="inline-flex rounded-xl bg-white border border-[#D2E7DF] p-1">
             <button
               type="button"
               onClick={() => setViewMode('LIST')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                viewMode === 'LIST' ? 'bg-[#063B49] text-white' : 'text-[#64748B]'
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
+                viewMode === 'LIST' ? 'bg-[#006A62] text-white' : 'text-[#52655F]'
               }`}
             >
               <List className="w-3.5 h-3.5" /> List
@@ -306,8 +306,8 @@ export default function ExplorePage() {
             <button
               type="button"
               onClick={() => setViewMode('MAP')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                viewMode === 'MAP' ? 'bg-[#063B49] text-white' : 'text-[#64748B]'
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
+                viewMode === 'MAP' ? 'bg-[#006A62] text-white' : 'text-[#52655F]'
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" /> Map
@@ -315,8 +315,8 @@ export default function ExplorePage() {
           </div>
         </div>
 
-        {/* Horizontal Filter Icon Tiles matching Reference Image 5 */}
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        {/* Category Pills (Stitch HZ-RES-010) */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {EXPLORE_TILES.map((tile) => {
             const Icon = tile.icon;
             const active = activeTile === tile.key;
@@ -325,14 +325,14 @@ export default function ExplorePage() {
                 key={tile.key}
                 type="button"
                 onClick={() => handleTileSelect(tile.key)}
-                className={`min-w-[74px] sm:min-w-[92px] py-2.5 px-3 rounded-[16px] flex flex-col items-center justify-center gap-1.5 transition shrink-0 cursor-pointer ${
+                className={`px-4 py-2 rounded-full inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer border text-xs font-medium ${
                   active
-                    ? 'bg-gradient-to-br from-[#19B84B] to-[#007F80] text-white shadow-md'
-                    : 'bg-white text-[#101820] border border-slate-100 shadow-2xs hover:border-[#00CFC1]/60'
+                    ? 'bg-[#006A62] text-white border-[#006A62]'
+                    : 'bg-white text-[#06281F] border-[#D2E7DF] hover:bg-[#E6F7F2]'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${active ? 'text-white' : tile.color}`} />
-                <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">{tile.label}</span>
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-[#006A62]'}`} />
+                <span className="whitespace-nowrap">{tile.label}</span>
               </button>
             );
           })}
@@ -347,13 +347,13 @@ export default function ExplorePage() {
             className="rounded-[20px] overflow-hidden shadow-md"
           >
             <SwiperSlide>
-              <div className="relative h-36 bg-[#052D3D]">
+              <div className="relative h-36 bg-[#06281F]">
                 <img
                   src="/images/room-lakeview.jpg"
                   alt="Premium Stays"
                   className="absolute right-0 inset-y-0 w-3/5 h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#052D3D] via-[#052D3D]/90 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#06281F] via-[#06281F]/90 to-transparent" />
                 <div className="relative z-10 p-4 max-w-[60%] h-full flex flex-col justify-center">
                   <h2 className="font-heading text-base font-extrabold text-white leading-snug">
                     Premium Stays for{' '}
@@ -362,7 +362,7 @@ export default function ExplorePage() {
                   <button
                     type="button"
                     onClick={() => updateFilter('verifiedOnly', 'true')}
-                    className="mt-2.5 w-fit px-3.5 py-1.5 rounded-full bg-white text-[#063B49] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    className="mt-2.5 w-fit px-3.5 py-1.5 rounded-full bg-white text-[#06281F] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     Book Now <ArrowRight className="w-3 h-3" />
                   </button>
@@ -376,7 +376,7 @@ export default function ExplorePage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <aside className="hidden lg:block lg:col-span-3 hz-card p-5 sticky top-20">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-heading font-bold text-base text-[#063B49]">Filters</h2>
+              <h2 className="font-heading font-bold text-base text-[#06281F]">Filters</h2>
               <span className="text-xs text-[#64748B]">{meta.total} stays</span>
             </div>
             <FilterControls filters={filters} updateFilter={updateFilter} clearAllFilters={clearAllFilters} />
@@ -385,13 +385,13 @@ export default function ExplorePage() {
           <div className="lg:col-span-9 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-heading text-base sm:text-lg font-extrabold text-[#101820] flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#19B84B]" />
+                <MapPin className="w-4 h-4 text-[#006A62]" />
                 {filters.city ? `Popular in ${filters.city}` : 'All Stays'} ({meta.total})
               </h2>
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs font-bold text-[#007F80] hover:underline cursor-pointer"
+                className="text-xs font-bold text-[#008B80] hover:underline cursor-pointer"
               >
                 Reset Filters
               </button>
@@ -407,24 +407,24 @@ export default function ExplorePage() {
             {viewMode === 'MAP' && (
               <div className="hz-card p-4 bg-gradient-to-br from-[#EAF9F6] to-white">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold text-[#063B49]">
+                  <span className="text-xs font-bold text-[#06281F]">
                     Locality Pin Map ({properties.length} properties)
                   </span>
                   <span className="text-[11px] text-[#64748B]">Click a pin to view property</span>
                 </div>
-                <div className="relative h-64 rounded-2xl bg-[#DDF4EF] border border-[#00CFC1]/40 overflow-hidden grid grid-cols-2 sm:grid-cols-3 gap-3 p-4">
+                <div className="relative h-64 rounded-2xl bg-[#DDF4EF] border border-[#02D8B4]/40 overflow-hidden grid grid-cols-2 sm:grid-cols-3 gap-3 p-4">
                   {properties.map((p) => (
                     <Link
                       key={p._id}
                       to={`/properties/${p.slug || p._id}`}
-                      className="bg-white rounded-xl p-2.5 shadow-sm border border-emerald-200 hover:border-[#007F80] flex flex-col justify-between transition"
+                      className="bg-white rounded-xl p-2.5 shadow-sm border border-emerald-200 hover:border-[#008B80] flex flex-col justify-between transition"
                     >
                       <div className="flex items-start justify-between gap-1">
                         <span className="text-xs font-bold text-[#101820] truncate">{p.name}</span>
-                        <MapPin className="w-3.5 h-3.5 text-[#19B84B] shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
                       </div>
                       <div className="text-[10px] text-[#64748B] truncate">{p.locality}</div>
-                      <div className="text-xs font-extrabold text-[#19B84B] mt-1">
+                      <div className="text-xs font-extrabold text-[#006A62] mt-1">
                         {formatINR(p.startingRentPaise)}/mo
                       </div>
                     </Link>
@@ -503,7 +503,7 @@ export default function ExplorePage() {
                     type="button"
                     onClick={() => updateFilter(a.key, active ? '' : 'true')}
                     className={`flex flex-col items-center justify-center py-2 rounded-xl transition cursor-pointer ${
-                      active ? 'bg-white shadow-sm ring-1 ring-[#007F80]' : 'hover:bg-white/60'
+                      active ? 'bg-white shadow-sm ring-1 ring-[#008B80]' : 'hover:bg-white/60'
                     }`}
                   >
                     <Icon className={`w-5 h-5 ${a.color}`} />
@@ -516,7 +516,7 @@ export default function ExplorePage() {
                 onClick={() => setFilterDrawerOpen(true)}
                 className="flex flex-col items-center justify-center py-2 rounded-xl hover:bg-white/60 cursor-pointer"
               >
-                <LayoutGrid className="w-5 h-5 text-[#007F80]" />
+                <LayoutGrid className="w-5 h-5 text-[#008B80]" />
                 <span className="mt-1 text-[11px] font-semibold text-[#101820]">And More</span>
               </button>
             </div>

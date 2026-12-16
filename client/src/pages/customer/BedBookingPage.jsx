@@ -22,7 +22,7 @@ import { ErrorState, PageSkeleton } from '../../components/common/StateFeedback'
 import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
 
 const BED_STATE_META = {
-  AVAILABLE: { label: 'Available', icon: CheckCircle2, cls: 'bg-[#ECFDF5] border-[#19B84B] text-[#063B49] hover:shadow-md cursor-pointer' },
+  AVAILABLE: { label: 'Available', icon: CheckCircle2, cls: 'bg-[#E6F7F2] border-[#006A62] text-[#06281F] hover:bg-[#D2E7DF] cursor-pointer' },
   HELD: { label: 'Temp Held', icon: Clock, cls: 'bg-amber-50 border-amber-300 text-amber-800 opacity-80 cursor-not-allowed' },
   PENDING_APPROVAL: { label: 'Pending', icon: Clock, cls: 'bg-sky-50 border-sky-300 text-sky-800 opacity-80 cursor-not-allowed' },
   CONFIRMED: { label: 'Confirmed', icon: Lock, cls: 'bg-indigo-50 border-indigo-200 text-indigo-800 opacity-75 cursor-not-allowed' },
@@ -140,11 +140,11 @@ export default function BedBookingPage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#063B49] cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#06281F] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" /> Back to {property.name}
         </button>
-        <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#EAF9F6] text-[#007F80]">
+        <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#EAF9F6] text-[#008B80]">
           Live Bed Availability
         </span>
       </div>
@@ -174,7 +174,7 @@ export default function BedBookingPage() {
                   }}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                     activeBuildingId === b._id
-                      ? 'bg-[#063B49] text-white border-[#063B49]'
+                      ? 'bg-[#06281F] text-white border-[#06281F]'
                       : 'bg-white text-[#101820] border-slate-200'
                   }`}
                 >
@@ -191,8 +191,8 @@ export default function BedBookingPage() {
                   onClick={() => setSelectedFloorId(f._id)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
                     activeFloorId === f._id
-                      ? 'bg-[#007F80] text-white border-[#007F80]'
-                      : 'bg-[#F7FAFC] text-[#64748B] border-slate-200'
+                      ? 'bg-[#008B80] text-white border-[#008B80]'
+                      : 'bg-[#F3FFF9] text-[#64748B] border-slate-200'
                   }`}
                 >
                   {f.label}
@@ -228,7 +228,7 @@ export default function BedBookingPage() {
                           {room.isAc ? 'Air Conditioned' : 'Non-AC'} • {room.hasAttachedBath ? 'Attached Bath' : 'Common Bath'}
                         </p>
                       </div>
-                      <span className="text-xs font-bold text-[#007F80]">
+                      <span className="text-xs font-bold text-[#008B80]">
                         {roomBeds.filter((b) => b.status === 'AVAILABLE').length} of {roomBeds.length} Free
                       </span>
                     </div>
@@ -249,7 +249,7 @@ export default function BedBookingPage() {
                             aria-label={`Bed ${bed.bedNumber}, ${meta.label}, ${formatINR(bed.monthlyRentPaise)} per month`}
                             className={`relative p-3 rounded-2xl border-2 text-left transition flex flex-col gap-1.5 ${
                               isSelected
-                                ? 'bg-[#063B49] border-[#19B84B] text-white shadow-lg scale-[1.02] cursor-pointer'
+                                ? 'bg-[#06281F] border-[#006A62] text-white shadow-lg scale-[1.02] cursor-pointer'
                                 : meta.cls
                             }`}
                           >
@@ -263,7 +263,7 @@ export default function BedBookingPage() {
                             <div className={`text-[11px] font-medium ${isSelected ? 'text-white/80' : 'opacity-80'}`}>
                               {meta.label} {bed.position?.isWindowSide ? '• Window' : ''}
                             </div>
-                            <div className={`text-xs font-extrabold ${isSelected ? 'text-[#A3E635]' : 'text-[#19B84B]'}`}>
+                            <div className={`text-xs font-extrabold ${isSelected ? 'text-[#A3E635]' : 'text-[#006A62]'}`}>
                               {formatINR(bed.monthlyRentPaise)}/mo
                             </div>
                             {bed.availableFrom && bed.status !== 'AVAILABLE' && (
@@ -287,15 +287,15 @@ export default function BedBookingPage() {
           <h2 className="font-heading font-bold text-lg text-[#101820]">Booking Summary</h2>
 
           {selectedBed ? (
-            <div className="p-3.5 rounded-2xl bg-[#EAF9F6] border border-[#00CFC1]/40 flex items-center justify-between">
+            <div className="p-3.5 rounded-2xl bg-[#EAF9F6] border border-[#02D8B4]/40 flex items-center justify-between">
               <div>
-                <div className="text-xs font-bold text-[#007F80]">Selected Bed</div>
-                <div className="font-heading font-extrabold text-base text-[#063B49]">
+                <div className="text-xs font-bold text-[#008B80]">Selected Bed</div>
+                <div className="font-heading font-extrabold text-base text-[#06281F]">
                   Bed {selectedBed.bedNumber} ({selectedBed.bedLabel || 'Standard'})
                 </div>
               </div>
               <div className="text-right">
-                <div className="font-heading font-extrabold text-base text-[#19B84B]">
+                <div className="font-heading font-extrabold text-base text-[#006A62]">
                   {formatINR(selectedBed.monthlyRentPaise)}/mo
                 </div>
                 <div className="text-[11px] text-[#64748B]">
@@ -339,7 +339,7 @@ export default function BedBookingPage() {
           </div>
 
           <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase text-[#063B49]">Resident Details</h3>
+            <h3 className="text-xs font-bold uppercase text-[#06281F]">Resident Details</h3>
             <input
               required
               value={fullName}
@@ -381,7 +381,7 @@ export default function BedBookingPage() {
             />
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#F7FAFC] space-y-1.5 text-xs">
+          <div className="p-3.5 rounded-2xl bg-[#F3FFF9] space-y-1.5 text-xs">
             <div className="flex justify-between">
               <span className="text-[#64748B]">Monthly Rent</span>
               <span className="font-bold">{formatINR(selectedBed?.monthlyRentPaise || property.startingRentPaise)}</span>
@@ -391,8 +391,8 @@ export default function BedBookingPage() {
               <span className="font-bold">{formatINR(selectedBed?.depositPaise ?? property.securityDepositPaise)}</span>
             </div>
             <div className="flex justify-between pt-1.5 border-t border-slate-200 text-sm">
-              <span className="font-bold text-[#063B49]">Advance Payable After Approval</span>
-              <span className="font-extrabold text-[#19B84B]">{formatINR(advanceDue)}</span>
+              <span className="font-bold text-[#06281F]">Advance Payable After Approval</span>
+              <span className="font-extrabold text-[#006A62]">{formatINR(advanceDue)}</span>
             </div>
           </div>
 
@@ -401,7 +401,7 @@ export default function BedBookingPage() {
               type="checkbox"
               checked={termsAccepted}
               onChange={(e) => setTermsAccepted(e.target.checked)}
-              className="mt-0.5 accent-[#007F80]"
+              className="mt-0.5 accent-[#008B80]"
             />
             <span>
               I accept the property house rules, {property.noticePeriodDays}-day notice period, and Hostelzzz cancellation terms.

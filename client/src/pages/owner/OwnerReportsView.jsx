@@ -234,7 +234,7 @@ export default function OwnerReportsView() {
             href={ownerService.getExportUrl(currentTabMeta.exportKey, 'csv')}
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" /> Export CSV
           </a>
@@ -261,8 +261,8 @@ export default function OwnerReportsView() {
               onClick={() => setActiveTab(tab.key)}
               className={`px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 active
-                  ? 'bg-[#063B49] text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-[#64748B] hover:border-[#007F80]'
+                  ? 'bg-[#06281F] text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-[#64748B] hover:border-[#008B80]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -295,7 +295,7 @@ export default function OwnerReportsView() {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder={`Filter ${currentTabMeta.label.toLowerCase()} records...`}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F7FAFC]"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F3FFF9]"
               />
             </div>
             <span className="text-xs font-semibold text-[#64748B]">
@@ -320,7 +320,7 @@ export default function OwnerReportsView() {
                 {rows.map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50/70">
                     <td className="p-3.5">
-                      <div className="font-bold text-[#063B49]">{r.col1Title}</div>
+                      <div className="font-bold text-[#06281F]">{r.col1Title}</div>
                       <div className="text-[11px] text-[#64748B]">{r.col1Sub}</div>
                     </td>
                     <td className="p-3.5">
@@ -331,9 +331,9 @@ export default function OwnerReportsView() {
                       <div className="text-[#101820]">{r.col3Title}</div>
                       <div className="text-[11px] text-[#64748B]">{r.col3Sub}</div>
                     </td>
-                    <td className="p-3.5 font-bold text-[#19B84B]">{r.metric}</td>
+                    <td className="p-3.5 font-bold text-[#006A62]">{r.metric}</td>
                     <td className="p-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[11px] font-bold">
                         {r.status}
                       </span>
                     </td>
@@ -357,10 +357,10 @@ export default function OwnerReportsView() {
               <div key={r.id} className="hz-card p-4 space-y-2 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-bold text-sm text-[#063B49]">{r.col1Title}</div>
+                    <div className="font-bold text-sm text-[#06281F]">{r.col1Title}</div>
                     <div className="text-[11px] text-[#64748B]">{r.col1Sub}</div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] text-[10px] font-bold shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold shrink-0">
                     {r.status}
                   </span>
                 </div>
@@ -372,7 +372,7 @@ export default function OwnerReportsView() {
                   </div>
                   <div className="text-right">
                     <div className="text-[10px] text-[#64748B] uppercase">Metric</div>
-                    <div className="font-bold text-[#19B84B]">{r.metric}</div>
+                    <div className="font-bold text-[#006A62]">{r.metric}</div>
                     <div className="text-[11px] text-[#64748B]">{r.date}</div>
                   </div>
                 </div>

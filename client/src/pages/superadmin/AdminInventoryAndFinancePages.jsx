@@ -31,7 +31,7 @@ const BED_STATE_META = [
   { key: 'HOLD', label: 'Held', pill: 'bg-amber-50 text-amber-700' },
   { key: 'PENDING_APPROVAL', label: 'Pending', pill: 'bg-orange-50 text-orange-700' },
   { key: 'CONFIRMED', label: 'Confirmed', pill: 'bg-sky-50 text-sky-700' },
-  { key: 'OCCUPIED', label: 'Occupied', pill: 'bg-[#EAF9F6] text-[#063B49]' },
+  { key: 'OCCUPIED', label: 'Occupied', pill: 'bg-[#E6F7F2] text-[#06281F]' },
   { key: 'NOTICE_PERIOD', label: 'Notice Period', pill: 'bg-purple-50 text-purple-700' },
   { key: 'BLOCKED', label: 'Blocked', pill: 'bg-slate-100 text-slate-700' },
 ];
@@ -55,7 +55,7 @@ export function AdminInventoryMonitorPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-            <BedDouble className="w-6 h-6 text-[#007F80]" /> Rooms & Bed Inventory Monitor
+            <BedDouble className="w-6 h-6 text-[#008B80]" /> Rooms & Bed Inventory Monitor
           </h1>
           <p className="text-xs text-[#64748B]">
             Real-time cross-portal bed synchronization between Customer Marketplace & Property Owner Portal
@@ -70,7 +70,7 @@ export function AdminInventoryMonitorPage() {
             aria-label="Filter by property"
             value={selectedPropertyId}
             onChange={(e) => setSelectedPropertyId(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#063B49]"
+            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#06281F]"
           >
             <option value="">All Properties ({properties.length})</option>
             {properties.map((p) => (
@@ -86,7 +86,7 @@ export function AdminInventoryMonitorPage() {
           type="button"
           onClick={() => setStatusFilter('ALL')}
           className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-            statusFilter === 'ALL' ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
+            statusFilter === 'ALL' ? 'bg-[#06281F] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
           }`}
         >
           All Beds ({beds.length})
@@ -99,7 +99,7 @@ export function AdminInventoryMonitorPage() {
               type="button"
               onClick={() => setStatusFilter(st.key)}
               className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
-                statusFilter === st.key ? 'ring-2 ring-[#063B49] ' + st.pill : st.pill
+                statusFilter === st.key ? 'ring-2 ring-[#06281F] ' + st.pill : st.pill
               }`}
             >
               {st.label}: {count}
@@ -117,14 +117,14 @@ export function AdminInventoryMonitorPage() {
             <div key={room._id} className="hz-card p-4 space-y-3">
               <div className="flex items-start justify-between">
                 <div>
-                  <div className="text-[11px] font-bold text-[#007F80]">
+                  <div className="text-[11px] font-bold text-[#008B80]">
                     {properties.find((p) => p._id === room.property)?.name || 'Property'}
                   </div>
                   <div className="font-heading font-extrabold text-base text-[#101820]">
                     Room {room.roomNumber} • {room.roomType}
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold">
                   {room.sharingCapacity}-Sharing
                 </span>
               </div>
@@ -133,14 +133,14 @@ export function AdminInventoryMonitorPage() {
                 {roomBeds.map((b) => {
                   const meta = BED_STATE_META.find((m) => m.key === b.status) || BED_STATE_META[6];
                   return (
-                    <div key={b._id} className="p-2.5 rounded-xl border border-slate-200 bg-[#F7FAFC] text-xs space-y-1">
+                    <div key={b._id} className="p-2.5 rounded-xl border border-slate-200 bg-[#F3FFF9] text-xs space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-[#063B49]">{b.bedNumber}</span>
+                        <span className="font-bold text-[#06281F]">{b.bedNumber}</span>
                         <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${meta.pill}`}>
                           {b.status}
                         </span>
                       </div>
-                      <div className="font-bold text-[#19B84B]">{formatINR(b.monthlyRentPaise)}/mo</div>
+                      <div className="font-bold text-[#006A62]">{formatINR(b.monthlyRentPaise)}/mo</div>
                       {b.residentName && <div className="text-[10px] text-[#64748B] truncate">{b.residentName}</div>}
                     </div>
                   );
@@ -188,7 +188,7 @@ export function AdminCommissionSettingsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <Percent className="w-6 h-6 text-[#19B84B]" /> Marketplace Commission Settings
+          <Percent className="w-6 h-6 text-[#006A62]" /> Marketplace Commission Settings
         </h1>
         <p className="text-xs text-[#64748B]">
           Configure first-month marketplace commission percentages, trigger events, cancellation adjustments & test calculations
@@ -203,10 +203,10 @@ export function AdminCommissionSettingsPage() {
           }}
           className="lg:col-span-7 hz-card p-5 space-y-4 text-xs"
         >
-          <h2 className="font-heading font-bold text-base text-[#063B49]">Commission Rule Configuration</h2>
+          <h2 className="font-heading font-bold text-base text-[#06281F]">Commission Rule Configuration</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block">
-              <span className="font-bold text-[#063B49]">First-Month Commission Rate (%)</span>
+              <span className="font-bold text-[#06281F]">First-Month Commission Rate (%)</span>
               <input
                 type="number"
                 min={0}
@@ -217,7 +217,7 @@ export function AdminCommissionSettingsPage() {
               />
             </label>
             <label className="block">
-              <span className="font-bold text-[#063B49]">Accrual Trigger Event</span>
+              <span className="font-bold text-[#06281F]">Accrual Trigger Event</span>
               <select
                 value={triggerRule}
                 onChange={(e) => setTriggerRule(e.target.value)}
@@ -230,7 +230,7 @@ export function AdminCommissionSettingsPage() {
           </div>
 
           <div className="space-y-2 pt-2">
-            <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#EAF9F6] text-[#063B49] font-semibold cursor-pointer">
+            <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#E6F7F2] text-[#06281F] font-semibold cursor-pointer">
               <input type="checkbox" checked={exemptRecurring} onChange={(e) => setExemptRecurring(e.target.checked)} />
               Recurring monthly rent stays non-commissionable (1st month marketplace acquisition only)
             </label>
@@ -248,8 +248,8 @@ export function AdminCommissionSettingsPage() {
         {/* Interactive Commission Calculator Matching Page 12 Spec */}
         <div className="lg:col-span-5 hz-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading font-bold text-base text-[#063B49] flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-[#007F80]" /> Commission Calculator
+            <h2 className="font-heading font-bold text-base text-[#06281F] flex items-center gap-2">
+              <Calculator className="w-4 h-4 text-[#008B80]" /> Commission Calculator
             </h2>
             <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">Illustrative</span>
           </div>
@@ -266,7 +266,7 @@ export function AdminCommissionSettingsPage() {
             </label>
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50">
               <span className="text-[#64748B]">Commission percentage</span>
-              <span className="font-bold text-[#063B49]">{ratePercent}%</span>
+              <span className="font-bold text-[#06281F]">{ratePercent}%</span>
             </div>
             <div className="p-4 rounded-2xl hz-header-gradient text-white flex items-center justify-between">
               <div>
@@ -305,7 +305,7 @@ export function AdminFinanceDashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-            <Landmark className="w-6 h-6 text-[#19B84B]" /> Revenue & Finance Dashboard
+            <Landmark className="w-6 h-6 text-[#006A62]" /> Revenue & Finance Dashboard
           </h1>
           <p className="text-xs text-[#64748B]">
             Platform revenue, partner subscription billing, commission collections & settlement reconciliation
@@ -319,7 +319,7 @@ export function AdminFinanceDashboardPage() {
               type="button"
               onClick={() => setPeriod(p)}
               className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                period === p ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
+                period === p ? 'bg-[#06281F] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
               }`}
             >
               {p}
@@ -329,7 +329,7 @@ export function AdminFinanceDashboardPage() {
             href={adminService.getExportUrl('commissions', 'csv')}
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-1.5 rounded-xl bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-xl bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1"
           >
             <Download className="w-3.5 h-3.5" /> Financial CSV
           </a>
@@ -337,14 +337,14 @@ export function AdminFinanceDashboardPage() {
       </div>
 
       {/* Explicit Platform vs Owner Rent Boundary Notice */}
-      <div className="p-4 rounded-2xl bg-[#EAF9F6] border border-[#00CFC1]/45 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 text-[#063B49]">
-          <ShieldCheck className="w-5 h-5 text-[#19B84B] shrink-0" />
+      <div className="p-4 rounded-2xl bg-[#E6F7F2] border border-[#02D8B4]/45 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-[#06281F]">
+          <ShieldCheck className="w-5 h-5 text-[#006A62] shrink-0" />
           <div>
             <strong>Platform Revenue vs Owner Rent Boundary:</strong> Hostelzzz platform revenue reflects subscription fees & eligible first-month commissions only. Owner monthly rent collections ({formatINR(summary.ownerCollectedRentNotePaise)} logged) are tracked separately in property ledgers.
           </div>
         </div>
-        <Link to="/admin/settlements" className="font-bold text-[#007F80] hover:underline shrink-0">
+        <Link to="/admin/settlements" className="font-bold text-[#008B80] hover:underline shrink-0">
           Manage Settlements →
         </Link>
       </div>
@@ -362,8 +362,8 @@ export function AdminFinanceDashboardPage() {
           <div key={card.label} className="hz-card p-4">
             <div className="text-xs font-semibold text-[#64748B]">{card.label}</div>
             <div className="font-heading text-2xl font-extrabold text-[#101820] mt-1">{card.val}</div>
-            <div className="text-[11px] text-[#007F80] mt-1 flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3 text-[#19B84B]" /> {card.sub}
+            <div className="text-[11px] text-[#008B80] mt-1 flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3 text-[#006A62]" /> {card.sub}
             </div>
           </div>
         ))}
@@ -379,8 +379,8 @@ export function AdminFinanceDashboardPage() {
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="subscriptionRupees" name="Subscriptions (₹)" fill="#063B49" radius={[8, 8, 0, 0]} />
-              <Bar dataKey="commissionRupees" name="Commissions (₹)" fill="#19B84B" radius={[8, 8, 0, 0]} />
+              <Bar dataKey="subscriptionRupees" name="Subscriptions (₹)" fill="#06281F" radius={[8, 8, 0, 0]} />
+              <Bar dataKey="commissionRupees" name="Commissions (₹)" fill="#006A62" radius={[8, 8, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -405,13 +405,13 @@ export function AdminFinanceDashboardPage() {
           <tbody className="divide-y divide-slate-100">
             {ownerBreakdown.map((o) => (
               <tr key={o._id}>
-                <td className="p-3.5 font-bold text-[#063B49]">{o.organizationName}</td>
+                <td className="p-3.5 font-bold text-[#06281F]">{o.organizationName}</td>
                 <td className="p-3.5 text-[#64748B]">{o.city}</td>
                 <td className="p-3.5 font-semibold">{formatINR(o.subscriptionPaise)}</td>
-                <td className="p-3.5 font-semibold text-[#007F80]">{formatINR(o.commissionPaise)}</td>
-                <td className="p-3.5 font-bold text-[#19B84B]">{formatINR(o.totalPlatformRevenuePaise)}</td>
+                <td className="p-3.5 font-semibold text-[#008B80]">{formatINR(o.commissionPaise)}</td>
+                <td className="p-3.5 font-bold text-[#006A62]">{formatINR(o.totalPlatformRevenuePaise)}</td>
                 <td className="p-3.5 text-right">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#EAF9F6] text-[#063B49] font-bold">{o.status}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] font-bold">{o.status}</span>
                 </td>
               </tr>
             ))}

@@ -52,7 +52,7 @@ export function OwnerPropertyServicesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-            <Wifi className="w-6 h-6 text-[#007F80]" /> Property Information & Services
+            <Wifi className="w-6 h-6 text-[#008B80]" /> Property Information & Services
           </h1>
           <p className="text-xs text-[#64748B]">Manage Wi-Fi credentials, house rules & emergency contacts visible only to active My Stay residents</p>
         </div>
@@ -61,8 +61,8 @@ export function OwnerPropertyServicesPage() {
         </select>
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-[#EAF9F6] border border-[#00CFC1]/40 flex items-center gap-2 text-xs text-[#063B49]">
-        <Lock className="w-4 h-4 text-[#007F80] shrink-0" />
+      <div className="p-3.5 rounded-2xl bg-[#E6F7F2] border border-[#02D8B4]/40 flex items-center gap-2 text-xs text-[#06281F]">
+        <Lock className="w-4 h-4 text-[#008B80] shrink-0" />
         Private Wi-Fi passwords and emergency contacts are automatically hidden from public visitors and revoked on resident checkout.
       </div>
 
@@ -81,17 +81,17 @@ export function OwnerPropertyServicesPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">
-            <span className="font-bold text-[#063B49]">Wi-Fi Network Name (SSID)</span>
+            <span className="font-bold text-[#06281F]">Wi-Fi Network Name (SSID)</span>
             <input value={curSsid} onChange={(e) => setWifiSsid(e.target.value)} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
           </label>
           <label className="block">
-            <span className="font-bold text-[#063B49]">Wi-Fi Password</span>
+            <span className="font-bold text-[#06281F]">Wi-Fi Password</span>
             <input value={curPass} onChange={(e) => setWifiPassword(e.target.value)} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono" />
           </label>
         </div>
 
         <label className="block">
-          <span className="font-bold text-[#063B49]">House Rules (one per line)</span>
+          <span className="font-bold text-[#06281F]">House Rules (one per line)</span>
           <textarea rows={4} value={curRules} onChange={(e) => setRulesText(e.target.value)} className="mt-1 w-full p-3 rounded-xl border border-slate-200" />
         </label>
 
@@ -133,7 +133,7 @@ export function OwnerCommunityPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <MessageSquare className="w-6 h-6 text-[#007F80]" /> Community Messaging & Moderation
+          <MessageSquare className="w-6 h-6 text-[#008B80]" /> Community Messaging & Moderation
         </h1>
         <p className="text-xs text-[#64748B]">Enable resident community groups per property, send authorized announcements & monitor reports</p>
       </div>
@@ -142,7 +142,7 @@ export function OwnerCommunityPage() {
         {properties.map((p) => (
           <div key={p._id} className="hz-card p-4 flex items-center justify-between text-xs">
             <div>
-              <div className="font-bold text-sm text-[#063B49]">{p.name}</div>
+              <div className="font-bold text-sm text-[#06281F]">{p.name}</div>
               <div className="text-[#64748B]">Opt-in resident peer chat & group channel</div>
             </div>
             <button
@@ -165,7 +165,7 @@ export function OwnerCommunityPage() {
         }}
         className="hz-card p-5 space-y-3 text-xs"
       >
-        <h2 className="font-heading font-bold text-base text-[#063B49]">Post Authorized Property Message</h2>
+        <h2 className="font-heading font-bold text-base text-[#06281F]">Post Authorized Property Message</h2>
         <select value={propertyId || properties[0]?._id || ''} onChange={(e) => setPropertyId(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold">
           {properties.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
         </select>
@@ -184,7 +184,7 @@ export function OwnerCommunityPage() {
                 <div className="font-bold text-[#101820]">{r.reportedUserName} • {r.propertyName}</div>
                 <div className="text-[#64748B]">{r.reason}</div>
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-white text-[#063B49] font-bold">{r.status}</span>
+              <span className="px-2 py-0.5 rounded-full bg-white text-[#06281F] font-bold">{r.status}</span>
             </div>
           ))}
         </div>
@@ -203,7 +203,7 @@ export function OwnerVacancyPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-            <Sparkles className="w-6 h-6 text-[#19B84B]" /> Vacancy & Revenue Opportunities
+            <Sparkles className="w-6 h-6 text-[#006A62]" /> Vacancy & Revenue Opportunities
           </h1>
           <p className="text-xs text-[#64748B]">Estimated potential rent from rentable vacant beds (excludes {blockedExcludedCount} blocked/maintenance beds)</p>
         </div>
@@ -220,20 +220,20 @@ export function OwnerVacancyPage() {
           </div>
           <p className="text-xs text-white/80 mt-1">Across {totalRentableVacant} rentable vacant beds @ configured bed rent</p>
         </div>
-        <BedDouble className="w-12 h-12 text-[#00CFC1]/60" />
+        <BedDouble className="w-12 h-12 text-[#02D8B4]/60" />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {propertyStats.map((ps) => (
           <div key={ps._id} className="hz-card p-4 space-y-2 text-xs">
-            <div className="font-heading font-bold text-base text-[#063B49]">{ps.name}</div>
+            <div className="font-heading font-bold text-base text-[#06281F]">{ps.name}</div>
             <div className="text-[#64748B]">{ps.locality}, {ps.city}</div>
             <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div className="h-full bg-[#19B84B]" style={{ width: `${ps.occupancyPercent}%` }} />
+              <div className="h-full bg-[#006A62]" style={{ width: `${ps.occupancyPercent}%` }} />
             </div>
             <div className="flex justify-between font-bold pt-1">
-              <span className="text-[#19B84B]">{ps.occupancyPercent}% Occupied</span>
-              <span className="text-[#007F80]">{ps.vacantCount} vacant ({formatINR(ps.potentialMonthlyPaise)})</span>
+              <span className="text-[#006A62]">{ps.occupancyPercent}% Occupied</span>
+              <span className="text-[#008B80]">{ps.vacantCount} vacant ({formatINR(ps.potentialMonthlyPaise)})</span>
             </div>
           </div>
         ))}
@@ -243,12 +243,12 @@ export function OwnerVacancyPage() {
         <h2 className="font-heading font-bold text-base text-[#101820]">Rentable Vacant Beds ({vacantBeds.length})</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
           {vacantBeds.map((b) => (
-            <div key={b._id} className="p-3 rounded-xl bg-[#F7FAFC] border border-slate-200 flex items-center justify-between">
+            <div key={b._id} className="p-3 rounded-xl bg-[#F3FFF9] border border-slate-200 flex items-center justify-between">
               <div>
-                <div className="font-bold text-[#063B49]">{b.bedNumber} • Room {b.roomNumber}</div>
+                <div className="font-bold text-[#06281F]">{b.bedNumber} • Room {b.roomNumber}</div>
                 <div className="text-[11px] text-[#64748B]">{b.propertyName}</div>
               </div>
-              <span className="font-bold text-[#19B84B]">{formatINR(b.monthlyRentPaise)}</span>
+              <span className="font-bold text-[#006A62]">{formatINR(b.monthlyRentPaise)}</span>
             </div>
           ))}
         </div>
@@ -268,13 +268,13 @@ export function OwnerFinanceDashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-            <Landmark className="w-6 h-6 text-[#19B84B]" /> Finance & Revenue Dashboard
+            <Landmark className="w-6 h-6 text-[#006A62]" /> Finance & Revenue Dashboard
           </h1>
           <p className="text-xs text-[#64748B]">Rent billed, collections, expenses, deposits, commissions & property-wise P&L</p>
         </div>
         <div className="flex gap-1.5">
           {['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].map((p) => (
-            <button key={p} type="button" onClick={() => setPeriod(p)} className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${period === p ? 'bg-[#063B49] text-white' : 'bg-white border border-slate-200 text-[#64748B]'}`}>
+            <button key={p} type="button" onClick={() => setPeriod(p)} className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${period === p ? 'bg-[#06281F] text-white' : 'bg-white border border-slate-200 text-[#64748B]'}`}>
               {p}
             </button>
           ))}
@@ -312,10 +312,10 @@ export function OwnerFinanceDashboardPage() {
           <tbody className="divide-y divide-slate-100">
             {propertyBreakdown.map((pb) => (
               <tr key={pb._id}>
-                <td className="p-3.5 font-bold text-[#063B49]">{pb.name}</td>
+                <td className="p-3.5 font-bold text-[#06281F]">{pb.name}</td>
                 <td className="p-3.5 text-[#64748B]">{pb.city}</td>
-                <td className="p-3.5 font-bold text-[#19B84B]">{formatINR(pb.collectedPaise)}</td>
-                <td className="p-3.5 font-semibold text-[#063B49]">{formatINR(pb.expensesPaise)}</td>
+                <td className="p-3.5 font-bold text-[#006A62]">{formatINR(pb.collectedPaise)}</td>
+                <td className="p-3.5 font-semibold text-[#06281F]">{formatINR(pb.expensesPaise)}</td>
                 <td className="p-3.5 text-right font-bold">{formatINR(pb.surplusPaise)}</td>
               </tr>
             ))}
@@ -341,7 +341,7 @@ export function OwnerPaymentsHistoryPage() {
         </div>
         <div className="flex gap-2">
           <input type="search" placeholder="Search payment or resident..." value={search} onChange={(e) => setSearch(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white" />
-          <a href={ownerService.getExportUrl('rent-collection', 'csv')} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1">
+          <a href={ownerService.getExportUrl('rent-collection', 'csv')} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /> CSV
           </a>
         </div>
@@ -363,11 +363,11 @@ export function OwnerPaymentsHistoryPage() {
           <tbody className="divide-y divide-slate-100">
             {payments.map((p) => (
               <tr key={p._id}>
-                <td className="p-3.5 font-bold text-[#063B49]">{p.paymentReference || p._id}</td>
+                <td className="p-3.5 font-bold text-[#06281F]">{p.paymentReference || p._id}</td>
                 <td className="p-3.5">{p.resident?.fullName || 'Resident'}</td>
                 <td className="p-3.5 text-[#64748B]">{p.property?.name || 'Property'}</td>
                 <td className="p-3.5">{p.method} • {p.purpose}</td>
-                <td className="p-3.5 font-bold text-[#19B84B]">{formatINR(p.amountPaise)}</td>
+                <td className="p-3.5 font-bold text-[#006A62]">{formatINR(p.amountPaise)}</td>
                 <td className="p-3.5"><span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] font-bold">{p.status}</span></td>
                 <td className="p-3.5 text-right text-[#64748B]">{formatDateIN(p.createdAt)}</td>
               </tr>
@@ -397,7 +397,7 @@ export function OwnerStaffRolesPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-[#19B84B]" /> Staff Roles & Permissions
+          <ShieldCheck className="w-6 h-6 text-[#006A62]" /> Staff Roles & Permissions
         </h1>
         <p className="text-xs text-[#64748B]">Configure property-specific access & financial visibility across all 7 staff roles</p>
       </div>
@@ -419,7 +419,7 @@ export function OwnerStaffRolesPage() {
             {roles.map((r) => (
               <tr key={r._id}>
                 <td className="p-3.5">
-                  <div className="font-bold text-[#063B49]">{r.label}</div>
+                  <div className="font-bold text-[#06281F]">{r.label}</div>
                   <div className="text-[11px] text-[#64748B]">{r.description}</div>
                 </td>
                 {['bookings', 'residents', 'rent', 'food', 'complaints'].map((k) => (
@@ -428,7 +428,7 @@ export function OwnerStaffRolesPage() {
                       type="checkbox"
                       checked={Boolean(r.permissions?.[k])}
                       onChange={() => saveMut.mutate({ ...r, permissions: { ...r.permissions, [k]: !r.permissions?.[k] } })}
-                      className="w-4 h-4 accent-[#19B84B] cursor-pointer"
+                      className="w-4 h-4 accent-[#006A62] cursor-pointer"
                     />
                   </td>
                 ))}
@@ -437,7 +437,7 @@ export function OwnerStaffRolesPage() {
                     type="checkbox"
                     checked={Boolean(r.financialAccess)}
                     onChange={() => saveMut.mutate({ ...r, financialAccess: !r.financialAccess })}
-                    className="w-4 h-4 accent-[#007F80] cursor-pointer"
+                    className="w-4 h-4 accent-[#008B80] cursor-pointer"
                   />
                 </td>
               </tr>

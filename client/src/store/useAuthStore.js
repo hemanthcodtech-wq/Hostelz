@@ -3,6 +3,13 @@ import { appEnv } from '../config/env';
 import { getInitialStandaloneSession } from '../demo/standaloneApiAdapter';
 
 const initialDemo = appEnv.standaloneDemo ? getInitialStandaloneSession() : null;
+const savedDemoUserRaw = appEnv.standaloneDemo ? localStorage.getItem('hz_demo_custom_user') : null;
+let savedDemoUser = null;
+try {
+  savedDemoUser = savedDemoUserRaw ? JSON.parse(savedDemoUserRaw) : null;
+} catch {
+  savedDemoUser = null;
+}
 const initialOrgId =
   localStorage.getItem('hz_active_org_id') ||
   initialDemo?.memberships?.[0]?.organization?._id ||
@@ -10,7 +17,7 @@ const initialOrgId =
   null;
 
 export const useAuthStore = create((set) => ({
-  user: initialDemo?.user || null,
+  user: savedDemoUser || initialDemo?.user || null,
   memberships: initialDemo?.memberships || [],
   accessToken: initialDemo?.accessToken || null,
   isBootstrapping: appEnv.standaloneDemo ? false : true,
@@ -26,6 +33,9 @@ export const useAuthStore = create((set) => ({
           ? state.activeOrganizationId
           : firstOrgId;
       if (resolvedOrgId) localStorage.setItem('hz_active_org_id', resolvedOrgId);
+      if (appEnv.standaloneDemo && user) {
+        localStorage.setItem('hz_demo_custom_user', JSON.stringify(user));
+      }
       localStorage.setItem('hz_has_session', '1');
 
       return {
@@ -57,6 +67,7 @@ export const useAuthStore = create((set) => ({
     localStorage.removeItem('hz_active_org_id');
     localStorage.removeItem('hz_active_prop_id');
     localStorage.removeItem('hz_has_session');
+    localStorage.removeItem('hz_demo_custom_user');
     set({
       user: null,
       memberships: [],

@@ -55,7 +55,7 @@ export function OwnerFoodPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <Utensils className="w-6 h-6 text-[#19B84B]" /> Food Management & Cost Analytics
+          <Utensils className="w-6 h-6 text-[#006A62]" /> Food Management & Cost Analytics
         </h1>
         <p className="text-xs text-[#64748B]">Daily menus, cutoff times, configurable grace portions, and estimated vs measured savings</p>
       </div>
@@ -67,14 +67,14 @@ export function OwnerFoodPage() {
           <div className="font-heading text-xl font-extrabold text-amber-600 mt-1">{formatINR(totalEstSavings)}</div>
           <div className="text-[11px] text-[#64748B]">Calculated from unbooked meal opt-outs</div>
         </div>
-        <div className="hz-card p-4 border-l-4 border-l-[#19B84B]">
+        <div className="hz-card p-4 border-l-4 border-l-[#006A62]">
           <div className="text-xs font-semibold text-[#64748B]">Measured Kitchen Savings</div>
-          <div className="font-heading text-xl font-extrabold text-[#19B84B] mt-1">{formatINR(totalMeasuredSavings)}</div>
+          <div className="font-heading text-xl font-extrabold text-[#006A62] mt-1">{formatINR(totalMeasuredSavings)}</div>
           <div className="text-[11px] text-[#64748B]">Based on logged prepared vs baseline cost</div>
         </div>
-        <div className="hz-card p-4 border-l-4 border-l-[#063B49]">
+        <div className="hz-card p-4 border-l-4 border-l-[#06281F]">
           <div className="text-xs font-semibold text-[#64748B]">Logged Food Waste</div>
-          <div className="font-heading text-xl font-extrabold text-[#063B49] mt-1">{totalWasted} Portions</div>
+          <div className="font-heading text-xl font-extrabold text-[#06281F] mt-1">{totalWasted} Portions</div>
           <div className="text-[11px] text-[#64748B]">Across recorded kitchen productions</div>
         </div>
       </div>
@@ -115,18 +115,18 @@ export function OwnerFoodPage() {
           return (
             <div key={m._id} className="hz-card p-4 space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <span className="font-bold text-[#007F80]">{m.date} • {m.mealType}</span>
+                <span className="font-bold text-[#008B80]">{m.date} • {m.mealType}</span>
                 <span className="text-[#64748B]">{m.property?.name}</span>
               </div>
               <div className="font-semibold text-[#101820]">{m.items?.join(', ')}</div>
-              <div className="grid grid-cols-4 gap-2 bg-[#F7FAFC] p-2.5 rounded-xl text-center">
-                <div><div className="font-bold text-[#19B84B]">{prod.yesCount ?? 0}</div><div>Yes</div></div>
+              <div className="grid grid-cols-4 gap-2 bg-[#F3FFF9] p-2.5 rounded-xl text-center">
+                <div><div className="font-bold text-[#006A62]">{prod.yesCount ?? 0}</div><div>Yes</div></div>
                 <div><div className="font-bold text-amber-600">{prod.maybeCount ?? 0}</div><div>Maybe</div></div>
                 <div><div className="font-bold text-rose-600">{prod.noCount ?? 0}</div><div>No</div></div>
-                <div><div className="font-bold text-[#063B49]">{prod.plannedServings ?? 0}</div><div>Planned</div></div>
+                <div><div className="font-bold text-[#06281F]">{prod.plannedServings ?? 0}</div><div>Planned</div></div>
               </div>
               <div className="flex items-center justify-between text-[11px] text-[#64748B]">
-                <span>Est. Savings (NO RSVPs): <strong className="text-[#19B84B]">{formatINR(prod.estimatedSavingsPaise)}</strong></span>
+                <span>Est. Savings (NO RSVPs): <strong className="text-[#006A62]">{formatINR(prod.estimatedSavingsPaise)}</strong></span>
                 {prod.measuredSavingsPaise !== null && prod.measuredSavingsPaise !== undefined && (
                   <span>Measured: <strong>{formatINR(prod.measuredSavingsPaise)}</strong></span>
                 )}
@@ -142,7 +142,7 @@ export function OwnerFoodPage() {
                     ingredientCostRupees: Math.round((prod.ingredientCostPaise || 180000) / 100),
                   });
                 }}
-                className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-bold cursor-pointer"
               >
                 Log Kitchen Production & Cost
               </button>
@@ -217,7 +217,7 @@ export function OwnerComplaintsPage() {
         {complaints.map((c) => (
           <div key={c._id} className="hz-card p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-bold text-[#007F80]">{c.ticketNumber} • {c.category} • {c.priority}</div>
+              <div className="text-xs font-bold text-[#008B80]">{c.ticketNumber} • {c.category} • {c.priority}</div>
               <div className="font-heading font-bold text-sm text-[#101820]">{c.title}</div>
               <div className="text-xs text-[#64748B]">{c.property?.name} • {c.resident?.fullName} • {c.description}</div>
             </div>
@@ -301,7 +301,7 @@ export function OwnerStaffPage() {
   return (
     <div className="space-y-5">
       <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-        <Users className="w-6 h-6 text-[#007F80]" /> Staff Management
+        <Users className="w-6 h-6 text-[#008B80]" /> Staff Management
       </h1>
       <form
         onSubmit={(e) => {
@@ -333,10 +333,10 @@ export function OwnerStaffPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {staff.map((st) => (
           <div key={st._id} className="hz-card p-4 space-y-2 text-xs">
-            <div className="font-bold text-[#007F80]">{st.employeeCode} • {st.role}</div>
+            <div className="font-bold text-[#008B80]">{st.employeeCode} • {st.role}</div>
             <div className="font-heading font-bold text-base text-[#101820]">{st.user?.fullName}</div>
             <div className="text-[#64748B]">{st.user?.phone} • {st.shiftTiming}</div>
-            <div className="font-bold text-[#19B84B] pt-1">Salary: {formatINR(st.monthlySalaryPaise)}/mo</div>
+            <div className="font-bold text-[#006A62] pt-1">Salary: {formatINR(st.monthlySalaryPaise)}/mo</div>
             <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
               <button
                 type="button"
@@ -355,7 +355,7 @@ export function OwnerStaffPage() {
                     month: new Date().toISOString().slice(0, 7),
                   })
                 }
-                className="px-2.5 py-1 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[#06281F] text-white font-bold cursor-pointer"
               >
                 Pay Salary
               </button>
@@ -394,9 +394,9 @@ export function OwnerSubscriptionPage() {
       <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Subscription, Plans & Commissions</h1>
 
       {currentSubscription && (
-        <div className="hz-card p-5 border-l-4 border-l-[#19B84B] flex flex-wrap items-center justify-between gap-4">
+        <div className="hz-card p-5 border-l-4 border-l-[#006A62] flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-xs font-bold text-[#19B84B] uppercase">Active Subscription ({currentSubscription.status})</div>
+            <div className="text-xs font-bold text-[#006A62] uppercase">Active Subscription ({currentSubscription.status})</div>
             <div className="font-heading text-xl font-extrabold text-[#101820]">{currentSubscription.plan?.name} ({currentSubscription.billingCycle})</div>
             <div className="text-xs text-[#64748B]">Valid until {formatDateIN(currentSubscription.currentPeriodEnd)}</div>
           </div>
@@ -409,13 +409,13 @@ export function OwnerSubscriptionPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {plans.map((p) => (
           <div key={p._id} className="hz-card p-4 space-y-3">
-            <h3 className="font-heading font-bold text-base text-[#063B49]">{p.name}</h3>
-            <div className="font-heading text-2xl font-extrabold text-[#19B84B]">{formatINR(p.billingCycles?.monthlyPaise)}/mo</div>
+            <h3 className="font-heading font-bold text-base text-[#06281F]">{p.name}</h3>
+            <div className="font-heading text-2xl font-extrabold text-[#006A62]">{formatINR(p.billingCycles?.monthlyPaise)}/mo</div>
             <p className="text-xs text-[#64748B]">{p.limits?.maxProperties} Props • {p.limits?.maxBeds} Beds • {p.limits?.maxStaff} Staff</p>
             <button
               type="button"
               onClick={() => changeMut.mutate({ planId: p._id, billingCycle: 'MONTHLY' })}
-              className="w-full py-2 rounded-xl bg-[#063B49] text-white text-xs font-bold cursor-pointer"
+              className="w-full py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer"
             >
               Switch to {p.name}
             </button>
@@ -432,7 +432,7 @@ export function OwnerSubscriptionPage() {
               <div className="text-[#64748B]">Booking {c.booking?.bookingNumber} • Base Rent {formatINR(c.baseAmountPaise)} @ {c.commissionRatePercent}%</div>
             </div>
             <div className="text-right">
-              <div className="font-bold text-[#063B49]">{formatINR(c.netCommissionPaise)}</div>
+              <div className="font-bold text-[#06281F]">{formatINR(c.netCommissionPaise)}</div>
               <span className="text-[11px] text-[#64748B]">{c.status}</span>
             </div>
           </div>
@@ -482,7 +482,7 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
     return (
       <div className="space-y-5">
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <Megaphone className="w-6 h-6 text-[#007F80]" /> Resident Announcements
+          <Megaphone className="w-6 h-6 text-[#008B80]" /> Resident Announcements
         </h1>
         <form
           onSubmit={(e) => {
@@ -498,7 +498,7 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
         <div className="space-y-2.5">
           {(annQ.data?.announcements || []).map((a) => (
             <div key={a._id} className="hz-card p-4">
-              <div className="font-bold text-sm text-[#063B49]">{a.title}</div>
+              <div className="font-bold text-sm text-[#06281F]">{a.title}</div>
               <div className="text-xs text-[#64748B] mt-1">{a.body}</div>
             </div>
           ))}
@@ -555,8 +555,8 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
           ))}
           {coupons.map((c) => (
             <div key={c._id} className="hz-card p-4 flex items-center justify-between">
-              <div className="font-bold text-sm text-[#19B84B]">{c.code}</div>
-              <span className="text-xs font-semibold text-[#063B49]">Off {formatINR(c.discountValue)}</span>
+              <div className="font-bold text-sm text-[#006A62]">{c.code}</div>
+              <span className="text-xs font-semibold text-[#06281F]">Off {formatINR(c.discountValue)}</span>
             </div>
           ))}
         </div>
@@ -587,7 +587,7 @@ export function OwnerSettingsPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">
-            <span className="font-bold text-[#063B49]">Default Checkout Notice Period (Days)</span>
+            <span className="font-bold text-[#06281F]">Default Checkout Notice Period (Days)</span>
             <input
               type="number"
               value={orgSettings.defaultNoticePeriodDays}
@@ -596,7 +596,7 @@ export function OwnerSettingsPage() {
             />
           </label>
           <label className="block">
-            <span className="font-bold text-[#063B49]">Default Booking Payment Policy</span>
+            <span className="font-bold text-[#06281F]">Default Booking Payment Policy</span>
             <select
               value={orgSettings.bookingPaymentPolicy}
               onChange={(e) => setOrgSettings({ ...orgSettings, bookingPaymentPolicy: e.target.value })}
@@ -608,7 +608,7 @@ export function OwnerSettingsPage() {
             </select>
           </label>
           <label className="block">
-            <span className="font-bold text-[#063B49]">Default Food Grace Portions</span>
+            <span className="font-bold text-[#06281F]">Default Food Grace Portions</span>
             <input
               type="number"
               value={orgSettings.defaultGracePortions}
@@ -617,7 +617,7 @@ export function OwnerSettingsPage() {
             />
           </label>
           <label className="block">
-            <span className="font-bold text-[#063B49]">Monthly Rent Invoice Day (1-28)</span>
+            <span className="font-bold text-[#06281F]">Monthly Rent Invoice Day (1-28)</span>
             <input
               type="number"
               min={1}

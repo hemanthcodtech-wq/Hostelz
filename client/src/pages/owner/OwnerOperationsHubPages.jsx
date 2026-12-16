@@ -40,27 +40,27 @@ export function OwnerCheckInsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <UserCheck className="w-6 h-6 text-[#19B84B]" /> Check-In Management
+          <UserCheck className="w-6 h-6 text-[#006A62]" /> Check-In Management
         </h1>
         <p className="text-xs text-[#64748B]">Verify upcoming arrivals, confirm bed allocation & activate resident My Stay</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {upcoming.map((b) => (
-          <div key={b._id} className="hz-card p-5 space-y-3 text-xs border-l-4 border-l-[#19B84B]">
+          <div key={b._id} className="hz-card p-5 space-y-3 text-xs border-l-4 border-l-[#006A62]">
             <div className="flex items-start justify-between">
               <div>
-                <div className="font-bold text-[#007F80]">{b.bookingNumber} • {b.status}</div>
+                <div className="font-bold text-[#008B80]">{b.bookingNumber} • {b.status}</div>
                 <div className="font-heading font-bold text-base text-[#101820]">{b.residentDetails?.fullName}</div>
                 <div className="text-[#64748B]">{b.residentDetails?.phone} • {b.residentDetails?.email}</div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] font-bold">{b.paymentStatus}</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 bg-[#F7FAFC] p-3 rounded-xl">
+            <div className="grid grid-cols-3 gap-2 bg-[#F3FFF9] p-3 rounded-xl">
               <div>
                 <div className="text-[10px] text-[#64748B]">Property & Bed</div>
-                <div className="font-bold text-[#063B49]">{b.property?.name}</div>
+                <div className="font-bold text-[#06281F]">{b.property?.name}</div>
                 <div className="text-[11px] text-[#64748B]">Bed {b.bed?.bedNumber}</div>
               </div>
               <div>
@@ -69,7 +69,7 @@ export function OwnerCheckInsPage() {
               </div>
               <div>
                 <div className="text-[10px] text-[#64748B]">Rent / Deposit</div>
-                <div className="font-bold text-[#19B84B]">{formatINR(b.pricing?.monthlyRentPaise)}</div>
+                <div className="font-bold text-[#006A62]">{formatINR(b.pricing?.monthlyRentPaise)}</div>
               </div>
             </div>
 
@@ -95,7 +95,7 @@ export function OwnerCheckInsPage() {
           {recentCheckIns.map((b) => (
             <div key={b._id} className="p-3 rounded-xl bg-slate-50 flex items-center justify-between">
               <div>
-                <div className="font-bold text-[#063B49]">{b.residentDetails?.fullName} • {b.property?.name}</div>
+                <div className="font-bold text-[#06281F]">{b.residentDetails?.fullName} • {b.property?.name}</div>
                 <div className="text-[#64748B]">Bed {b.bed?.bedNumber} • Checked in {formatDateIN(b.checkedInAt || b.moveInDate)}</div>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] font-bold">MY STAY ACTIVE</span>
@@ -146,7 +146,7 @@ export function OwnerPendingDuesPage() {
             <option value="">All Properties</option>
             {(propsQ.data?.properties || []).map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
           </select>
-          <a href={ownerService.getExportUrl('outstanding-rent', 'csv')} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-[#EAF9F6] text-[#063B49] text-xs font-bold inline-flex items-center gap-1">
+          <a href={ownerService.getExportUrl('outstanding-rent', 'csv')} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /> Export Dues CSV
           </a>
         </div>
@@ -156,7 +156,7 @@ export function OwnerPendingDuesPage() {
         {invoices.map((inv) => (
           <div key={inv._id} className="hz-card p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div>
-              <div className="font-bold text-[#063B49]">{inv.resident?.fullName} • {inv.invoiceNumber}</div>
+              <div className="font-bold text-[#06281F]">{inv.resident?.fullName} • {inv.invoiceNumber}</div>
               <div className="text-[#64748B]">{inv.property?.name} • Month {inv.billingMonth} • Due {formatDateIN(inv.dueDate)}</div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -166,7 +166,7 @@ export function OwnerPendingDuesPage() {
                 onClick={() => toast.success(`Payment reminder sent to ${inv.resident?.fullName}`)}
                 className="px-3 py-1.5 rounded-xl border border-slate-200 font-bold inline-flex items-center gap-1 cursor-pointer"
               >
-                <Bell className="w-3.5 h-3.5 text-[#007F80]" /> Send Reminder
+                <Bell className="w-3.5 h-3.5 text-[#008B80]" /> Send Reminder
               </button>
               <button
                 type="button"
@@ -182,7 +182,7 @@ export function OwnerPendingDuesPage() {
           </div>
         ))}
         {invoices.length === 0 && (
-          <div className="hz-card p-6 text-center text-xs text-[#19B84B] font-bold">
+          <div className="hz-card p-6 text-center text-xs text-[#006A62] font-bold">
             Zero pending dues! All current cycle invoices are settled.
           </div>
         )}
@@ -234,21 +234,21 @@ export function OwnerDepositsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-[#007F80]" /> Security Deposit Management
+          <ShieldCheck className="w-6 h-6 text-[#008B80]" /> Security Deposit Management
         </h1>
-        <p className="text-xs text-[#64748B]">Total Refundable Deposits Held: <strong className="text-[#063B49]">{formatINR(totalHeld)}</strong></p>
+        <p className="text-xs text-[#64748B]">Total Refundable Deposits Held: <strong className="text-[#06281F]">{formatINR(totalHeld)}</strong></p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {deposits.map((d) => (
           <div key={d._id} className="hz-card p-4 flex items-center justify-between gap-3 text-xs">
             <div>
-              <div className="font-bold text-sm text-[#063B49]">{d.resident?.fullName || 'Resident'}</div>
+              <div className="font-bold text-sm text-[#06281F]">{d.resident?.fullName || 'Resident'}</div>
               <div className="text-[#64748B]">{d.property?.name} • Stay {d.stay?.stayNumber || ''}</div>
-              <div className="font-bold text-[#19B84B] mt-1">Held: {formatINR(d.amountHeldPaise)}</div>
+              <div className="font-bold text-[#006A62] mt-1">Held: {formatINR(d.amountHeldPaise)}</div>
             </div>
             <div className="text-right space-y-1.5">
-              <span className={`inline-block px-2.5 py-0.5 rounded-full font-bold ${d.status === 'REFUNDED' ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#EAF9F6] text-[#063B49]'}`}>
+              <span className={`inline-block px-2.5 py-0.5 rounded-full font-bold ${d.status === 'REFUNDED' ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#E6F7F2] text-[#06281F]'}`}>
                 {d.status}
               </span>
               {d.status === 'HELD' && (
@@ -259,7 +259,7 @@ export function OwnerDepositsPage() {
                       setRefundTarget(d);
                       setDeductionsRupees('0');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#063B49] text-white font-bold cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-bold cursor-pointer"
                   >
                     Process Refund
                   </button>
@@ -282,12 +282,12 @@ export function OwnerDepositsPage() {
             <h3 className="font-heading font-bold text-base">Settle Deposit Refund</h3>
             <div className="text-[#64748B]">Held Deposit: {formatINR(refundTarget.amountHeldPaise)}</div>
             <label className="block">
-              <span className="font-bold text-[#063B49]">Deductions / Pending Dues Adjustment (INR)</span>
+              <span className="font-bold text-[#06281F]">Deductions / Pending Dues Adjustment (INR)</span>
               <input type="number" min={0} value={deductionsRupees} onChange={(e) => setDeductionsRupees(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200" />
             </label>
-            <div className="p-3 rounded-xl bg-[#EAF9F6] font-bold text-[#063B49] flex items-center justify-between">
+            <div className="p-3 rounded-xl bg-[#E6F7F2] font-bold text-[#06281F] flex items-center justify-between">
               <span>Net Refundable:</span>
-              <span className="text-[#19B84B]">{formatINR(Math.max(0, (refundTarget.amountHeldPaise || 0) - Number(deductionsRupees || 0) * 100))}</span>
+              <span className="text-[#006A62]">{formatINR(Math.max(0, (refundTarget.amountHeldPaise || 0) - Number(deductionsRupees || 0) * 100))}</span>
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setRefundTarget(null)} className="px-4 py-2 rounded-xl border font-bold cursor-pointer">Cancel</button>
@@ -322,7 +322,7 @@ export function OwnerCheckoutsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <LogOut className="w-6 h-6 text-[#007F80]" /> Checkout & Notice Management
+          <LogOut className="w-6 h-6 text-[#008B80]" /> Checkout & Notice Management
         </h1>
         <p className="text-xs text-[#64748B]">Verify notice periods, settle final deposit deductions & release beds back to marketplace</p>
       </div>
@@ -337,13 +337,13 @@ export function OwnerCheckoutsPage() {
             <div key={n._id} className="hz-card p-5 space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="font-bold text-sm text-[#063B49]">{n.resident?.fullName || 'Resident'} ({n.stay?.stayNumber || 'Stay'})</div>
+                  <div className="font-bold text-sm text-[#06281F]">{n.resident?.fullName || 'Resident'} ({n.stay?.stayNumber || 'Stay'})</div>
                   <div className="text-[#64748B]">Requested Move-Out: {formatDateIN(n.requestedCheckoutDate)} • {n.reason}</div>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-[#EAF9F6] text-[#063B49] font-bold">{n.status}</span>
+                <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#06281F] font-bold">{n.status}</span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#F7FAFC] p-3 rounded-xl">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#F3FFF9] p-3 rounded-xl">
                 <div><span className="text-[#64748B]">Deposit Held</span><div className="font-bold">{formatINR(held)}</div></div>
                 <div><span className="text-[#64748B]">Pending Rent</span><div className="font-bold text-rose-600">{formatINR(pending)}</div></div>
                 <div>
@@ -358,7 +358,7 @@ export function OwnerCheckoutsPage() {
                     className="mt-0.5 w-full px-2 py-1 rounded-lg border border-slate-200 bg-white font-bold"
                   />
                 </div>
-                <div><span className="text-[#64748B]">Net Refund</span><div className="font-bold text-[#19B84B]">{formatINR(net)}</div></div>
+                <div><span className="text-[#64748B]">Net Refund</span><div className="font-bold text-[#006A62]">{formatINR(net)}</div></div>
               </div>
 
               {n.status !== 'COMPLETED' && (
