@@ -73,6 +73,21 @@ const CheckoutNoticePage = lazy(() =>
 const AnnouncementsAndHistoryPage = lazy(() =>
   import('../pages/resident/ExtendAndCheckoutPages').then((m) => ({ default: m.AnnouncementsAndHistoryPage }))
 );
+const ResidentIdPage = lazy(() =>
+  import('../pages/resident/ResidentLifecyclePages').then((m) => ({ default: m.ResidentIdPage }))
+);
+const MoveInPrepPage = lazy(() =>
+  import('../pages/resident/ResidentLifecyclePages').then((m) => ({ default: m.MoveInPrepPage }))
+);
+const StayDocumentsPage = lazy(() =>
+  import('../pages/resident/ResidentLifecyclePages').then((m) => ({ default: m.StayDocumentsPage }))
+);
+const LeaveAndVisitorsPage = lazy(() =>
+  import('../pages/resident/ResidentLifecyclePages').then((m) => ({ default: m.LeaveAndVisitorsPage }))
+);
+const JoinPropertyPage = lazy(() =>
+  import('../pages/resident/ResidentLifecyclePages').then((m) => ({ default: m.JoinPropertyPage }))
+);
 
 const OwnerDashboardPage = lazy(() => import('../pages/owner/OwnerDashboardPage'));
 const OwnerBrandsPage = lazy(() =>
@@ -342,6 +357,7 @@ export default function AppRoutes() {
           <Route path="/booking/:bookingId/success" element={<ProtectedRoute><BookingDetailPage /></ProtectedRoute>} />
           <Route path="/bookings" element={<ProtectedRoute><MyBookingsPage /></ProtectedRoute>} />
           <Route path="/bookings/:bookingId" element={<ProtectedRoute><BookingDetailPage /></ProtectedRoute>} />
+          <Route path="/bookings/:bookingId/move-in" element={<ProtectedRoute><MoveInPrepPage /></ProtectedRoute>} />
           <Route path="/saved-stays" element={<ProtectedRoute><SavedStaysPage /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
           <Route path="/support" element={<ProtectedRoute><SupportPage /></ProtectedRoute>} />
@@ -369,6 +385,10 @@ export default function AppRoutes() {
           <Route path="/my-stay/community" element={<ProtectedRoute><CommunityPage /></ProtectedRoute>} />
           <Route path="/my-stay/extend" element={<ProtectedRoute><ExtendStayPage /></ProtectedRoute>} />
           <Route path="/my-stay/checkout" element={<ProtectedRoute><CheckoutNoticePage /></ProtectedRoute>} />
+          <Route path="/my-stay/resident-id" element={<ProtectedRoute><ResidentIdPage /></ProtectedRoute>} />
+          <Route path="/my-stay/documents" element={<ProtectedRoute><StayDocumentsPage /></ProtectedRoute>} />
+          <Route path="/my-stay/leave-visitors" element={<ProtectedRoute><LeaveAndVisitorsPage /></ProtectedRoute>} />
+          <Route path="/my-stay/join" element={<ProtectedRoute><JoinPropertyPage /></ProtectedRoute>} />
         </Route>
 
         {/* Property Owner Portal */}

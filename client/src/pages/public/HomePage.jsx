@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Gift,
+  LayoutGrid,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -104,19 +105,29 @@ export default function HomePage() {
   const attachSaved = (list) =>
     list.map((p) => ({ ...p, isSaved: savedSet.has(p._id?.toString()) }));
 
+  const firstName = user?.fullName?.split(' ')[0] || 'Guest';
+
   return (
     <div className="bg-[#F3FFF9]">
-      {/* Stitch HZ-RES-008-V3 Mobile Deep Forest Location & Search Header */}
-      <div className="md:hidden bg-[#06281F] text-white px-4 pt-2 pb-5 space-y-3 border-b border-[#16362C]">
+      {/* Stitch HZ-RES-008-V3 Mobile Deep Forest Header */}
+      <div className="md:hidden bg-[#06281F] text-white px-4 pt-2 pb-6 rounded-b-3xl space-y-3.5">
         <button
           type="button"
           onClick={openCityModal}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-white cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ABCEC0] cursor-pointer"
         >
           <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
-          <span>{city}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-[#ABCEC0]" />
+          <span>Exploring in</span>
+          <span className="font-semibold text-white">{city}</span>
+          <ChevronDown className="w-3.5 h-3.5 text-[#02D8B4]" />
         </button>
+
+        <div>
+          <p className="text-xs text-[#ABCEC0]">Good to see you, {firstName}</p>
+          <h1 className="font-heading text-2xl font-semibold text-white leading-tight mt-0.5">
+            Find your <span className="text-[#02D8B4]">next home.</span>
+          </h1>
+        </div>
 
         <form onSubmit={handleSearch} className="relative flex items-center">
           <Search className="w-4 h-4 text-[#52655F] absolute left-4 pointer-events-none" />
@@ -124,21 +135,46 @@ export default function HomePage() {
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder={t('searchPlaceholder') || 'Search locality, college or landmark'}
+            placeholder={t('searchPlaceholder') || 'Search area, college or property'}
             className="w-full pl-11 pr-12 py-3 rounded-xl bg-white text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none"
           />
           <button
             type="button"
             onClick={() => navigate('/explore')}
             aria-label="Open filters"
-            className="absolute right-2 p-2 rounded-lg hover:bg-[#E6F7F2] text-[#006A62] cursor-pointer"
+            className="absolute right-2 p-2 rounded-lg bg-[#E6F7F2] text-[#006A62] cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
         </form>
       </div>
 
+      {/* 4 Category Cards Row (HZ-RES-008-V3: All stays | Hostels | PGs | Co-livings) */}
       <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 space-y-6 pb-8">
+        <section className="grid grid-cols-4 gap-2 sm:gap-4">
+          {[
+            { label: 'All stays', icon: LayoutGrid, to: `/explore?city=${encodeURIComponent(city)}` },
+            { label: 'Hostels', icon: BedDouble, to: `/explore?city=${encodeURIComponent(city)}&propertyType=HOSTEL` },
+            { label: 'PGs', icon: Building2, to: `/explore?city=${encodeURIComponent(city)}&propertyType=PG` },
+            { label: 'Co-livings', icon: Users, to: `/explore?city=${encodeURIComponent(city)}&propertyType=CO_LIVING` },
+          ].map((cat) => {
+            const Icon = cat.icon;
+            return (
+              <Link
+                key={cat.label}
+                to={cat.to}
+                className="bg-white rounded-2xl border border-[#D2E7DF] p-2.5 sm:p-4 flex flex-col items-center text-center hover:border-[#006A62] transition"
+              >
+                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                </div>
+                <span className="mt-1.5 font-heading font-medium text-[11px] sm:text-xs text-[#06281F]">
+                  {cat.label}
+                </span>
+              </Link>
+            );
+          })}
+        </section>
         {/* Editorial Hero Card (HZ-RES-008-V3) */}
         <section className="grid md:grid-cols-12 gap-5 items-center bg-[#06281F] rounded-2xl p-6 lg:p-9 text-white border border-[#16362C]">
           <div className="md:col-span-7 space-y-4">

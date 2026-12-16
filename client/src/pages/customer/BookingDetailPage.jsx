@@ -191,9 +191,18 @@ export default function BookingDetailPage() {
         )}
 
         {booking.status === 'CONFIRMED' && (
-          <div className="p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#006A62]" />
-            Your bed is confirmed! My Stay will activate automatically once the host completes your check-in.
+          <div className="p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F] flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#006A62]" />
+              Your bed is confirmed! Complete pre-arrival steps before move-in.
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate(`/bookings/${booking._id}/move-in`)}
+              className="px-3.5 py-1.5 rounded-full bg-[#006A62] text-white text-xs font-medium cursor-pointer"
+            >
+              Prepare for move-in →
+            </button>
           </div>
         )}
       </div>

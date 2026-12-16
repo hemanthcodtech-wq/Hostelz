@@ -16,9 +16,7 @@ import {
   Megaphone,
   MessageCircle,
   Phone,
-  Sparkles,
   Utensils,
-  WashingMachine,
   Wifi,
   Wrench,
 } from 'lucide-react';
@@ -70,10 +68,10 @@ export default function MyStayPage() {
 
   const quickTiles = [
     { label: 'Food Menu', icon: Utensils, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/food-menu' },
-    { label: 'Laundry', icon: WashingMachine, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/laundry' },
-    { label: 'Housekeeping', icon: Sparkles, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/housekeeping' },
+    { label: 'Documents', icon: FileText, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/documents' },
+    { label: 'Leave & Visit', icon: Calendar, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/leave-visitors' },
     { label: 'Complaints', icon: Wrench, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/complaints' },
-    { label: 'Payments', icon: FileText, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/payments' },
+    { label: 'Payments', icon: CreditCard, bg: 'bg-[#E6F7F2]', color: 'text-[#006A62]', to: '/my-stay/payments' },
   ];
 
   return (
@@ -146,9 +144,12 @@ export default function MyStayPage() {
                       {active.property?.name} • Room {active.room?.roomNumber}, Bed {active.bed?.bedNumber}
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-[#8CF4E7]">
-                    Active Resident
-                  </span>
+                  <Link
+                    to="/my-stay/resident-id"
+                    className="px-3 py-1 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-[#8CF4E7] hover:bg-[#2D4D42] transition"
+                  >
+                    View Resident ID →
+                  </Link>
                 </div>
 
                 {/* Active Stay Card */}

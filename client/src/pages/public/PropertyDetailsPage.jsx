@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BedDouble,
+  Calendar,
   Check,
   Heart,
   MapPin,
+  MessageSquare,
   Share2,
   ShieldCheck,
   Star,
@@ -31,6 +33,11 @@ export default function PropertyDetailsPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const [lightboxUrl, setLightboxUrl] = useState(null);
+  const [visitOpen, setVisitOpen] = useState(false);
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
+  const [visitDate, setVisitDate] = useState('');
+  const [visitSlot, setVisitSlot] = useState('11:00 AM – 12:00 PM');
+  const [enquiryMsg, setEnquiryMsg] = useState('');
 
   const detailQuery = useQuery({
     queryKey: ['property', slug],
@@ -355,6 +362,25 @@ export default function PropertyDetailsPage() {
             >
               Request booking →
             </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setEnquiryOpen(true)}
+                className="py-2.5 rounded-full bg-white border border-[#D2E7DF] text-[#06281F] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#F3FFF9] transition cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-[#006A62]" />
+                Enquire
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisitOpen(true)}
+                className="py-2.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#D2E7DF] transition cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                Schedule visit
+              </button>
+            </div>
           </div>
         </aside>
       </div>
@@ -373,6 +399,86 @@ export default function PropertyDetailsPage() {
             <X className="w-6 h-6" />
           </button>
           <img src={lightboxUrl} alt="Full View" className="max-w-full max-h-[85dvh] rounded-2xl object-contain" />
+        </div>
+      )}
+
+      {/* HZ-RES-019: Schedule a Visit Modal */}
+      {visitOpen && (
+        <div className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 border border-[#D2E7DF] space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-heading font-semibold text-lg text-[#06281F]">Schedule a visit</h3>
+                <p className="text-xs text-[#52655F]">{property.name}</p>
+              </div>
+              <button type="button" onClick={() => setVisitOpen(false)} className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                toast.success(`Visit scheduled for ${visitDate || 'tomorrow'} (${visitSlot})`);
+                setVisitOpen(false);
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-medium text-[#06281F] mb-1">Preferred date</label>
+                <input required type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#06281F] mb-1">Time slot</label>
+                <select value={visitSlot} onChange={(e) => setVisitSlot(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm">
+                  <option>10:00 AM – 11:00 AM</option>
+                  <option>11:00 AM – 12:00 PM</option>
+                  <option>04:00 PM – 05:00 PM</option>
+                  <option>05:30 PM – 06:30 PM</option>
+                </select>
+              </div>
+              <button type="submit" className="w-full py-3 rounded-full bg-[#006A62] text-white text-sm font-medium cursor-pointer">
+                Confirm visit slot
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* HZ-RES-020: Property Enquiry Modal */}
+      {enquiryOpen && (
+        <div className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 border border-[#D2E7DF] space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-heading font-semibold text-lg text-[#06281F]">Enquire with property team</h3>
+                <p className="text-xs text-[#52655F]">{property.name}</p>
+              </div>
+              <button type="button" onClick={() => setEnquiryOpen(false)} className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                toast.success('Enquiry sent to the property team!');
+                setEnquiryMsg('');
+                setEnquiryOpen(false);
+              }}
+              className="space-y-3"
+            >
+              <textarea
+                required
+                rows={3}
+                value={enquiryMsg}
+                onChange={(e) => setEnquiryMsg(e.target.value)}
+                placeholder="Ask about room availability, meal timings, or move-in flexibility..."
+                className="w-full p-3.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm"
+              />
+              <button type="submit" className="w-full py-3 rounded-full bg-[#006A62] text-white text-sm font-medium cursor-pointer">
+                Send enquiry
+              </button>
+            </form>
+          </div>
         </div>
       )}
     </div>

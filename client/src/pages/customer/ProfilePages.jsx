@@ -450,6 +450,8 @@ export function ProfilePage({ initialSection = 'overview' }) {
 export function SavedStaysPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [catTab, setCatTab] = useState('ALL');
+  const [compareOpen, setCompareOpen] = useState(false);
   const q = useQuery({ queryKey: ['saved-stays'], queryFn: propertyService.listSaved });
   const unsaveMut = useMutation({
     mutationFn: (id) => propertyService.toggleSave(id),
@@ -457,26 +459,87 @@ export function SavedStaysPage() {
   });
 
   const props = q.data?.properties || [];
+  const filteredProps = catTab === 'ALL' ? props : props.filter((p) => p.propertyType === catTab);
+  const compareItems = filteredProps.slice(0, 3);
+
   return (
     <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#006A62]">YOUR PERSONAL COLLECTION</p>
           <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Saved stays</h1>
         </div>
-        {props.length > 0 && (
-          <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium">
-            {props.length} saved
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {compareItems.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setCompareOpen((v) => !v)}
+              className="px-3.5 py-1.5 rounded-full bg-[#06281F] text-white text-xs font-medium cursor-pointer"
+            >
+              {compareOpen ? 'Close compare' : `Compare (${compareItems.length})`}
+            </button>
+          )}
+          {props.length > 0 && (
+            <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium">
+              {props.length} saved
+            </span>
+          )}
+        </div>
       </div>
+
+      {/* HZ-RES-017 Category Filter Tabs */}
+      {props.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          {[
+            { key: 'ALL', label: 'All stays' },
+            { key: 'HOSTEL', label: 'Hostels' },
+            { key: 'PG', label: 'PGs' },
+            { key: 'CO_LIVING', label: 'Co-livings' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setCatTab(tab.key)}
+              className={`px-4 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap cursor-pointer transition ${
+                catTab === tab.key
+                  ? 'bg-[#006A62] text-white border-[#006A62]'
+                  : 'bg-white text-[#06281F] border-[#D2E7DF]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* HZ-RES-018 Side-by-Side Comparison Strip */}
+      {compareOpen && compareItems.length >= 2 && (
+        <div className="bg-white rounded-2xl border border-[#D2E7DF] p-4 overflow-x-auto">
+          <h2 className="font-heading font-semibold text-sm text-[#06281F] mb-3">Compare saved stays</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 min-w-[480px] text-xs">
+            {compareItems.map((p) => (
+              <div key={p._id} className="p-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] space-y-1.5">
+                <div className="font-heading font-semibold text-sm text-[#06281F] truncate">{p.name}</div>
+                <div className="text-[#52655F] truncate">{p.locality}, {p.city}</div>
+                <div className="font-semibold text-[#006A62]">₹{Math.round((p.startingRentPaise || 0) / 100).toLocaleString('en-IN')}/mo</div>
+                <div className="text-[#52655F]">Deposit: ₹{Math.round((p.securityDepositPaise || 0) / 100).toLocaleString('en-IN')}</div>
+                <div className="text-[#52655F]">Food: {p.hasFood ? 'Included' : 'Optional'} • Wi-Fi: {p.hasWifi ? 'Yes' : 'No'}</div>
+                <Link to={`/properties/${p.slug || p._id}`} className="inline-block mt-1 text-[#006A62] font-medium hover:underline">
+                  View stay →
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {q.isLoading ? (
         <PageSkeleton rows={3} />
-      ) : props.length === 0 ? (
+      ) : filteredProps.length === 0 ? (
         <EmptyState icon={Heart} title="No saved stays yet" description="Tap the heart icon on any property to save it here." actionLabel="Explore Stays" onAction={() => navigate('/explore')} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {props.map((p) => (
+          {filteredProps.map((p) => (
             <PropertyCard key={p._id} property={p} onToggleSave={(id) => unsaveMut.mutate(id)} showBedsBadge />
           ))}
         </div>
