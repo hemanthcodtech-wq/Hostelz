@@ -185,12 +185,13 @@ export default function CustomerLayout() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F3FFF9]">
-      {/* Mobile Branded Curved Header shown on ALL customer & resident screens */}
+      {/* Mobile Stitch Header (no logo/hamburger on customer side) */}
       <BrandHeader
         title={headerCfg.title}
         subtitle={headerCfg.subtitle}
         illustration={headerCfg.illustration}
         compact={Boolean(headerCfg.compact)}
+        customerMode
         unreadCount={unreadCount}
       />
 

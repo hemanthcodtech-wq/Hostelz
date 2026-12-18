@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowRight,
+  ArrowLeft,
   BedDouble,
   Building2,
-  CalendarClock,
   Cctv,
   LayoutGrid,
   List,
@@ -13,17 +12,12 @@ import {
   MapPin,
   Search,
   SlidersHorizontal,
-  Tag,
   Users,
   Utensils,
   WashingMachine,
   Wifi,
   X,
 } from 'lucide-react';
-import { Swiper, SwiperSlide } from 'swiper/react';
-import { Autoplay, Pagination } from 'swiper/modules';
-import 'swiper/css';
-import 'swiper/css/pagination';
 import { toast } from 'sonner';
 import { propertyService } from '../../services/property.service';
 import { useAppStore } from '../../store/useAppStore';
@@ -33,137 +27,187 @@ import { EmptyState, ErrorState, PropertyCardSkeleton } from '../../components/c
 import { formatINR } from '../../utils/format';
 
 const EXPLORE_TILES = [
-  { key: 'ALL', label: 'All', icon: LayoutGrid },
-  { key: 'HOSTEL', label: 'Hostels', icon: BedDouble, color: 'text-[#2563EB]' },
-  { key: 'PG', label: 'PGs', icon: Building2, color: 'text-[#006A62]' },
-  { key: 'CO_LIVING', label: 'Co-Living', icon: Users, color: 'text-[#008B80]' },
-  { key: 'LONG_STAY', label: 'Long Stay', icon: CalendarClock, color: 'text-[#16A34A]' },
-  { key: 'DEALS', label: 'Best Deals', icon: Tag, color: 'text-[#006A62]' },
+  { key: 'ALL', label: 'All stays', icon: LayoutGrid },
+  { key: 'HOSTEL', label: 'Hostels', icon: BedDouble },
+  { key: 'PG', label: 'PGs', icon: Building2 },
+  { key: 'CO_LIVING', label: 'Co-livings', icon: Users },
 ];
 
-const AMENITY_STRIP = [
-  { key: 'hasWifi', label: 'Wi-Fi', icon: Wifi, color: 'text-[#00A8E8]' },
-  { key: 'hasFood', label: 'Food', icon: Utensils, color: 'text-[#006A62]' },
-  { key: 'hasCctv', label: 'CCTV', icon: Cctv, color: 'text-[#2563EB]' },
-  { key: 'hasLaundry', label: 'Laundry', icon: WashingMachine, color: 'text-[#0284C7]' },
-];
+const BUDGET_HISTOGRAM = [28, 45, 72, 95, 82, 56, 38, 24];
 
 function FilterControls({ filters, updateFilter, clearAllFilters }) {
   return (
-    <div className="space-y-4 text-sm">
-      <div>
-        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">City</label>
-        <select
-          value={filters.city}
-          onChange={(e) => updateFilter('city', e.target.value)}
-          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm"
-        >
-          <option value="Hyderabad">Hyderabad</option>
-          <option value="Bengaluru">Bengaluru</option>
-          <option value="Pune">Pune</option>
-          <option value="">All Cities</option>
-        </select>
-      </div>
-
-      <div>
-        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">Property Type</label>
-        <select
-          value={filters.propertyType}
-          onChange={(e) => updateFilter('propertyType', e.target.value)}
-          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm"
-        >
-          <option value="">All Types</option>
-          <option value="HOSTEL">Hostel</option>
-          <option value="PG">PG</option>
-          <option value="CO_LIVING">Co-Living</option>
-          <option value="LONG_STAY">Long Stay</option>
-        </select>
-      </div>
-
-      <div>
-        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">Eligibility</label>
-        <select
-          value={filters.genderEligibility}
-          onChange={(e) => updateFilter('genderEligibility', e.target.value)}
-          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm"
-        >
-          <option value="">Any</option>
-          <option value="BOYS">Boys Only</option>
-          <option value="GIRLS">Girls Only</option>
-          <option value="UNISEX">Unisex / Co-Living</option>
-        </select>
-      </div>
-
-      <div>
-        <label className="block text-xs font-bold text-[#06281F] uppercase mb-1.5">Sharing Type</label>
-        <select
-          value={filters.sharingType}
-          onChange={(e) => updateFilter('sharingType', e.target.value)}
-          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm"
-        >
-          <option value="">All Sharing Options</option>
-          <option value="SINGLE">Single Room</option>
-          <option value="DOUBLE">2 Sharing</option>
-          <option value="TRIPLE">3 Sharing</option>
-          <option value="QUAD">4+ Sharing</option>
-        </select>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className="block text-xs font-bold text-[#06281F] uppercase mb-1">Min Rent (₹)</label>
-          <input
-            type="number"
-            placeholder="5000"
-            value={filters.minRent}
-            onChange={(e) => updateFilter('minRent', e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-          />
+    <div className="space-y-5 text-sm">
+      {/* Monthly Budget + Histogram (Stitch HZ-RES-011) */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-heading font-semibold text-sm text-[#06281F]">Monthly budget</h3>
+            <p className="text-[11px] text-[#52655F]">Choose your preferred monthly rent.</p>
+          </div>
+          <button type="button" onClick={clearAllFilters} className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer">
+            Reset all
+          </button>
         </div>
-        <div>
-          <label className="block text-xs font-bold text-[#06281F] uppercase mb-1">Max Rent (₹)</label>
-          <input
-            type="number"
-            placeholder="15000"
-            value={filters.maxRent}
-            onChange={(e) => updateFilter('maxRent', e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2 pt-1">
-        <span className="block text-xs font-bold text-[#06281F] uppercase">Amenities & Safety</span>
-        {[
-          ['verifiedOnly', 'Verified Properties Only'],
-          ['availableOnly', 'Available Beds Only'],
-          ['hasFood', 'Food Included / Available'],
-          ['hasWifi', 'High-Speed Wi-Fi'],
-          ['hasAc', 'Air Conditioning (AC)'],
-          ['hasLaundry', 'Laundry Service'],
-          ['hasCctv', '24/7 CCTV'],
-          ['hasParking', 'Parking'],
-          ['hasAttachedBath', 'Attached Bathroom'],
-        ].map(([k, lbl]) => (
-          <label key={k} className="flex items-center gap-2.5 text-xs font-medium text-[#101820] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={filters[k] === 'true'}
-              onChange={(e) => updateFilter(k, e.target.checked ? 'true' : '')}
-              className="w-4 h-4 accent-[#008B80] rounded"
+        <div className="flex items-end gap-1.5 h-11 px-1">
+          {BUDGET_HISTOGRAM.map((h, i) => (
+            <div
+              key={i}
+              className={`flex-1 rounded-t-md ${i >= 1 && i <= 5 ? 'bg-[#006A62]' : 'bg-[#D2E7DF]'}`}
+              style={{ height: `${h}%` }}
             />
-            {lbl}
-          </label>
-        ))}
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label className="block text-[11px] font-medium text-[#52655F] mb-1">Minimum rent</label>
+            <input
+              type="number"
+              placeholder="₹ 2,000"
+              value={filters.minRent}
+              onChange={(e) => updateFilter('minRent', e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-[#52655F] mb-1">Maximum rent</label>
+            <input
+              type="number"
+              placeholder="₹ 12,000"
+              value={filters.maxRent}
+              onChange={(e) => updateFilter('maxRent', e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F]"
+            />
+          </div>
+        </div>
       </div>
 
-      <button
-        type="button"
-        onClick={clearAllFilters}
-        className="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-[#06281F] hover:bg-slate-50 cursor-pointer"
-      >
-        Reset All Filters
-      </button>
+      {/* Accommodation Type */}
+      <div className="space-y-2">
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">Accommodation type</span>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { key: 'HOSTEL', label: 'Hostels', icon: BedDouble },
+            { key: 'PG', label: 'PGs', icon: Building2 },
+            { key: 'CO_LIVING', label: 'Co-livings', icon: Users },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = filters.propertyType === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => updateFilter('propertyType', active ? '' : item.key)}
+                className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 text-xs font-medium cursor-pointer transition ${
+                  active ? 'border-[#006A62] bg-[#E6F7F2] text-[#06281F]' : 'border-[#D2E7DF] bg-white text-[#52655F]'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${active ? 'text-[#006A62]' : 'text-[#52655F]'}`} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Who is the stay for? */}
+      <div className="space-y-2">
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">Who is the stay for?</span>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { key: 'BOYS', label: "Men's" },
+            { key: 'GIRLS', label: "Women's" },
+            { key: 'UNISEX', label: 'Co-ed' },
+          ].map((g) => {
+            const active = filters.genderEligibility === g.key;
+            return (
+              <button
+                key={g.key}
+                type="button"
+                onClick={() => updateFilter('genderEligibility', active ? '' : g.key)}
+                className={`py-2 rounded-full border text-xs font-medium cursor-pointer transition ${
+                  active ? 'border-[#006A62] bg-[#006A62] text-white' : 'border-[#D2E7DF] bg-white text-[#06281F]'
+                }`}
+              >
+                {g.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Room Sharing (2x2 Grid) */}
+      <div className="space-y-2">
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">Room sharing</span>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { key: 'SINGLE', label: 'Private room', sub: '1 bed' },
+            { key: 'DOUBLE', label: '2 sharing', sub: 'Twin beds' },
+            { key: 'TRIPLE', label: '3 sharing', sub: 'Triple beds' },
+            { key: 'QUAD', label: '4+ sharing', sub: 'Shared stay' },
+          ].map((s) => {
+            const active = filters.sharingType === s.key;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => updateFilter('sharingType', active ? '' : s.key)}
+                className={`p-2.5 rounded-xl border text-left cursor-pointer transition ${
+                  active ? 'border-[#006A62] bg-[#E6F7F2]' : 'border-[#D2E7DF] bg-white'
+                }`}
+              >
+                <div className="text-xs font-semibold text-[#06281F]">{s.label}</div>
+                <div className="text-[11px] text-[#52655F]">{s.sub}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Food, AC, Bath & Amenities */}
+      <div className="space-y-2">
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">Preferences &amp; amenities</span>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { key: 'hasFood', label: 'Food included', icon: Utensils },
+            { key: 'hasAc', label: 'AC rooms', icon: BedDouble },
+            { key: 'hasWifi', label: 'Wi-Fi', icon: Wifi },
+            { key: 'hasLaundry', label: 'Laundry', icon: WashingMachine },
+            { key: 'hasCctv', label: 'CCTV', icon: Cctv },
+            { key: 'hasAttachedBath', label: 'Attached bath', icon: Building2 },
+          ].map((a) => {
+            const Icon = a.icon;
+            const active = filters[a.key] === 'true';
+            return (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => updateFilter(a.key, active ? '' : 'true')}
+                className={`px-3 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-2 cursor-pointer transition ${
+                  active ? 'border-[#006A62] bg-[#E6F7F2] text-[#06281F]' : 'border-[#D2E7DF] bg-white text-[#52655F]'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#006A62]' : 'text-[#52655F]'}`} />
+                <span className="truncate">{a.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Verified properties only toggle */}
+      <label className="flex items-center justify-between p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] cursor-pointer">
+        <div>
+          <div className="text-xs font-semibold text-[#06281F]">Verified properties only</div>
+          <div className="text-[11px] text-[#52655F]">Show properties verified by Hostelzzz</div>
+        </div>
+        <input
+          type="checkbox"
+          checked={filters.verifiedOnly === 'true'}
+          onChange={(e) => updateFilter('verifiedOnly', e.target.checked ? 'true' : '')}
+          className="w-4 h-4 accent-[#006A62] rounded"
+        />
+      </label>
     </div>
   );
 }
@@ -257,34 +301,59 @@ export default function ExplorePage() {
   const meta = searchQuery.data?.meta || { page: 1, totalPages: 1, total: 0 };
 
   return (
-    <div className="bg-[#F3FFF9]">
+    <div className="bg-white min-h-full">
+      {/* Stitch HZ-RES-010 Mobile Deep Forest Search Header */}
+      <div className="md:hidden bg-[#06281F] text-white px-4 pt-3 pb-4 space-y-3 rounded-b-2xl">
+        <div className="flex items-center justify-between">
+          <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1.5 text-xs text-[#ABCEC0] cursor-pointer">
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+          <span className="text-xs font-medium text-[#02D8B4]">{filters.city || 'All Cities'}</span>
+        </div>
+        <div className="relative flex items-center">
+          <Search className="w-4 h-4 text-[#52655F] absolute left-3.5 pointer-events-none" />
+          <input
+            type="text"
+            value={filters.q}
+            onChange={(e) => updateFilter('q', e.target.value)}
+            placeholder="Search city, area or landmark"
+            className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none"
+          />
+          {filters.q && (
+            <button type="button" onClick={() => updateFilter('q', '')} className="absolute right-3 text-[#52655F] cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-3 md:pt-6 space-y-4 pb-8">
-        {/* Search Bar + Filter Button (Stitch HZ-RES-010) */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-[230px]">
+        {/* Action Bar: Desktop Search + Filters + Sort + Map/List Toggle (Stitch HZ-RES-010) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden md:block relative flex-1 min-w-[230px]">
             <Search className="w-4 h-4 text-[#52655F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={filters.q}
               onChange={(e) => updateFilter('q', e.target.value)}
               placeholder="Search city, area or landmark"
-              className="w-full pl-11 pr-14 py-3 rounded-xl bg-white border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
+              className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
             />
-            <button
-              type="button"
-              onClick={() => setFilterDrawerOpen(true)}
-              aria-label="Advanced Filters"
-              className="lg:hidden absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-[#006A62] text-white flex items-center justify-center cursor-pointer"
-            >
-              <SlidersHorizontal className="w-4 h-4" />
-            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setFilterDrawerOpen(true)}
+            className="lg:hidden px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#006A62]" /> Filters
+          </button>
 
           <select
             aria-label="Sort results"
             value={filters.sort}
             onChange={(e) => updateFilter('sort', e.target.value)}
-            className="px-3.5 py-3 rounded-xl bg-white border border-[#D2E7DF] text-xs sm:text-sm font-medium text-[#06281F]"
+            className="px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F]"
           >
             <option value="featured">Recommended</option>
             <option value="rent_asc">Price: Low to high</option>
@@ -293,26 +362,14 @@ export default function ExplorePage() {
             <option value="newest">Recently listed</option>
           </select>
 
-          <div className="inline-flex rounded-xl bg-white border border-[#D2E7DF] p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('LIST')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                viewMode === 'LIST' ? 'bg-[#006A62] text-white' : 'text-[#52655F]'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" /> List
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('MAP')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                viewMode === 'MAP' ? 'bg-[#006A62] text-white' : 'text-[#52655F]'
-              }`}
-            >
-              <MapIcon className="w-3.5 h-3.5" /> Map
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === 'LIST' ? 'MAP' : 'LIST')}
+            className="px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {viewMode === 'LIST' ? <MapIcon className="w-3.5 h-3.5 text-[#006A62]" /> : <List className="w-3.5 h-3.5 text-[#006A62]" />}
+            {viewMode === 'LIST' ? 'Map view' : 'List view'}
+          </button>
         </div>
 
         {/* Category Pills (Stitch HZ-RES-010) */}
@@ -327,73 +384,37 @@ export default function ExplorePage() {
                 onClick={() => handleTileSelect(tile.key)}
                 className={`px-4 py-2 rounded-full inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer border text-xs font-medium ${
                   active
-                    ? 'bg-[#006A62] text-white border-[#006A62]'
+                    ? 'bg-[#06281F] text-white border-[#06281F]'
                     : 'bg-white text-[#06281F] border-[#D2E7DF] hover:bg-[#E6F7F2]'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-[#006A62]'}`} />
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#02D8B4]' : 'text-[#006A62]'}`} />
                 <span className="whitespace-nowrap">{tile.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Mobile Promo Banner matching Reference Image 5 */}
-        <div className="md:hidden">
-          <Swiper
-            modules={[Autoplay, Pagination]}
-            autoplay={{ delay: 5000 }}
-            pagination={{ clickable: true }}
-            className="rounded-[20px] overflow-hidden shadow-md"
-          >
-            <SwiperSlide>
-              <div className="relative h-36 bg-[#06281F]">
-                <img
-                  src="/images/room-lakeview.jpg"
-                  alt="Premium Stays"
-                  className="absolute right-0 inset-y-0 w-3/5 h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#06281F] via-[#06281F]/90 to-transparent" />
-                <div className="relative z-10 p-4 max-w-[60%] h-full flex flex-col justify-center">
-                  <h2 className="font-heading text-base font-extrabold text-white leading-snug">
-                    Premium Stays for{' '}
-                    <span className="text-[#A3E635]">Students & Professionals</span>
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => updateFilter('verifiedOnly', 'true')}
-                    className="mt-2.5 w-fit px-3.5 py-1.5 rounded-full bg-white text-[#06281F] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    Book Now <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            </SwiperSlide>
-          </Swiper>
-        </div>
-
         {/* Desktop Left Filter Sidebar + Right Results */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <aside className="hidden lg:block lg:col-span-3 hz-card p-5 sticky top-20">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-heading font-bold text-base text-[#06281F]">Filters</h2>
-              <span className="text-xs text-[#64748B]">{meta.total} stays</span>
-            </div>
+          <aside className="hidden lg:block lg:col-span-3 bg-white rounded-2xl border border-[#D2E7DF] p-5 sticky top-20">
             <FilterControls filters={filters} updateFilter={updateFilter} clearAllFilters={clearAllFilters} />
           </aside>
 
           <div className="lg:col-span-9 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-heading text-base sm:text-lg font-extrabold text-[#101820] flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#006A62]" />
-                {filters.city ? `Popular in ${filters.city}` : 'All Stays'} ({meta.total})
-              </h2>
+              <div>
+                <h2 className="font-heading text-base sm:text-lg font-semibold text-[#06281F]">
+                  Stays in {filters.q || filters.city || 'India'}
+                </h2>
+                <p className="text-xs text-[#52655F]">{meta.total} stays found</p>
+              </div>
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs font-bold text-[#008B80] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer"
               >
-                Reset Filters
+                Reset all
               </button>
             </div>
 
@@ -434,7 +455,7 @@ export default function ExplorePage() {
             )}
 
             {searchQuery.isLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <PropertyCardSkeleton key={i} />
                 ))}
@@ -443,12 +464,12 @@ export default function ExplorePage() {
               <EmptyState
                 icon={Building2}
                 title="No stays match those filters"
-                description="Try clearing a filter or exploring another locality in Hyderabad."
+                description="Try clearing a filter or exploring another locality."
                 actionLabel="Reset Filters"
                 onAction={clearAllFilters}
               />
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {properties.map((p) => (
                   <PropertyCard
                     key={p._id}
@@ -474,67 +495,41 @@ export default function ExplorePage() {
                   type="button"
                   disabled={!meta.hasPrev}
                   onClick={() => updateFilter('page', meta.page - 1)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-[#D2E7DF] bg-white text-xs font-medium disabled:opacity-40 cursor-pointer"
                 >
                   Previous
                 </button>
-                <span className="text-xs font-semibold text-[#64748B]">
+                <span className="text-xs font-medium text-[#52655F]">
                   Page {meta.page} of {meta.totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={!meta.hasNext}
                   onClick={() => updateFilter('page', meta.page + 1)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-[#D2E7DF] bg-white text-xs font-medium disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
               </div>
             )}
-
-            {/* Quick Amenities Strip matching Reference Image 5 bottom */}
-            <div className="rounded-[20px] bg-gradient-to-r from-[#EFF6FF] to-[#EAF9F6] border border-slate-200/70 p-3 grid grid-cols-5 gap-2">
-              {AMENITY_STRIP.map((a) => {
-                const Icon = a.icon;
-                const active = filters[a.key] === 'true';
-                return (
-                  <button
-                    key={a.key}
-                    type="button"
-                    onClick={() => updateFilter(a.key, active ? '' : 'true')}
-                    className={`flex flex-col items-center justify-center py-2 rounded-xl transition cursor-pointer ${
-                      active ? 'bg-white shadow-sm ring-1 ring-[#008B80]' : 'hover:bg-white/60'
-                    }`}
-                  >
-                    <Icon className={`w-5 h-5 ${a.color}`} />
-                    <span className="mt-1 text-[11px] font-semibold text-[#101820]">{a.label}</span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => setFilterDrawerOpen(true)}
-                className="flex flex-col items-center justify-center py-2 rounded-xl hover:bg-white/60 cursor-pointer"
-              >
-                <LayoutGrid className="w-5 h-5 text-[#008B80]" />
-                <span className="mt-1 text-[11px] font-semibold text-[#101820]">And More</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Mobile Filter Bottom Sheet */}
+      {/* Mobile Filter Bottom Sheet (Stitch HZ-RES-011) */}
       {filterDrawerOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center lg:hidden">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setFilterDrawerOpen(false)} />
-          <div className="relative z-10 w-full max-h-[85dvh] overflow-y-auto bg-white rounded-t-3xl p-5 shadow-2xl">
-            <div className="flex items-center justify-between mb-4 sticky top-0 bg-white pb-2 border-b border-slate-100">
-              <h3 className="font-heading font-bold text-lg text-[#101820]">Filter Stays</h3>
+          <div className="fixed inset-0 bg-[#06281F]/60" onClick={() => setFilterDrawerOpen(false)} />
+          <div className="relative z-10 w-full max-h-[88dvh] overflow-y-auto bg-white rounded-t-3xl p-5 border-t border-[#D2E7DF]">
+            <div className="flex items-center justify-between mb-4 sticky top-0 bg-white pb-2 border-b border-[#D2E7DF]">
+              <div>
+                <h3 className="font-heading font-semibold text-lg text-[#06281F]">Filters</h3>
+                <p className="text-[11px] text-[#52655F]">Find a stay that fits you.</p>
+              </div>
               <button
                 type="button"
                 onClick={() => setFilterDrawerOpen(false)}
-                className="p-1.5 rounded-full hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -543,9 +538,9 @@ export default function ExplorePage() {
             <button
               type="button"
               onClick={() => setFilterDrawerOpen(false)}
-              className="mt-5 w-full py-3.5 rounded-2xl hz-primary-gradient text-white font-bold text-sm cursor-pointer"
+              className="mt-5 w-full py-3.5 rounded-full bg-[#06281F] hover:bg-[#006A62] text-white font-medium text-sm cursor-pointer transition"
             >
-              Show {meta.total} Stays
+              Show {meta.total} stays →
             </button>
           </div>
         </div>

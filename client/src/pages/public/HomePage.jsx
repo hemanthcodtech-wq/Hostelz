@@ -3,15 +3,17 @@ import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
+  ArrowUpRight,
   BedDouble,
+  Bell,
   Building2,
   ChevronDown,
-  ChevronRight,
-  Gift,
+  IndianRupee,
   LayoutGrid,
   MapPin,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,15 +35,17 @@ const QUICK_FILTER_CHIPS = [
 ];
 
 const ROOM_TYPES = [
-  { label: 'Private room', sub: 'Solo comfort & quiet focus', query: 'sharingType=SINGLE', icon: BedDouble },
-  { label: '2 sharing', sub: 'Balanced space & value', query: 'sharingType=DOUBLE', icon: Users },
-  { label: '3+ sharing', sub: 'Community-first & budget friendly', query: 'sharingType=TRIPLE', icon: Building2 },
+  { label: 'Private room', sub: '1 bed', query: 'sharingType=SINGLE', icon: BedDouble },
+  { label: '2 sharing', sub: 'Twin beds', query: 'sharingType=DOUBLE', icon: Users },
+  { label: '3 sharing', sub: 'Triple beds', query: 'sharingType=TRIPLE', icon: Building2 },
+  { label: '4+ sharing', sub: 'Dormitory', query: 'sharingType=QUAD', icon: LayoutGrid },
 ];
 
 const BUDGET_BANDS = [
-  { label: 'Under ₹6,000', query: 'maxRent=6000' },
-  { label: '₹6,000 – ₹9,000', query: 'minRent=6000&maxRent=9000' },
-  { label: '₹9,000+', query: 'minRent=9000' },
+  { label: 'Under ₹5,000', query: 'maxRent=5000' },
+  { label: '₹5k – ₹8k', query: 'minRent=5000&maxRent=8000' },
+  { label: '₹8k – ₹12k', query: 'minRent=8000&maxRent=12000' },
+  { label: '₹12,000+', query: 'minRent=12000' },
 ];
 
 const POPULAR_AREAS_BY_CITY = {
@@ -60,6 +64,8 @@ export default function HomePage() {
   const city = useAppStore((s) => s.city);
   const user = useAuthStore((s) => s.user);
   const [searchText, setSearchText] = useState('');
+  const [activeCategory, setActiveCategory] = useState('ALL');
+  const [budgetOpen, setBudgetOpen] = useState(false);
 
   const homeQuery = useQuery({
     queryKey: ['home', city],
@@ -105,25 +111,58 @@ export default function HomePage() {
   const attachSaved = (list) =>
     list.map((p) => ({ ...p, isSaved: savedSet.has(p._id?.toString()) }));
 
-  const firstName = user?.fullName?.split(' ')[0] || 'Guest';
+  const firstName = user?.fullName?.split(' ')[0] || 'Alex';
+  const userInitial = firstName[0]?.toUpperCase() || 'A';
+  const AREA_IMAGES = [
+    '/images/room-lakeview.jpg',
+    '/images/building-hero.jpg',
+    '/images/room-colive.jpg',
+    '/images/room-lakeview.jpg',
+  ];
+
+  const filterByCategory = (list) =>
+    activeCategory === 'ALL' ? list : list.filter((p) => p.propertyType === activeCategory);
 
   return (
-    <div className="bg-[#F3FFF9]">
-      {/* Stitch HZ-RES-008-V3 Mobile Deep Forest Header */}
-      <div className="md:hidden bg-[#06281F] text-white px-4 pt-2 pb-6 rounded-b-3xl space-y-3.5">
-        <button
-          type="button"
-          onClick={openCityModal}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ABCEC0] cursor-pointer"
-        >
-          <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
-          <span>Exploring in</span>
-          <span className="font-semibold text-white">{city}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-[#02D8B4]" />
-        </button>
+    <div className="bg-white min-h-full">
+      {/* Stitch HZ-RES-008-V3 Mobile Deep Forest Header (No logo, no hamburger menu) */}
+      <div className="md:hidden bg-[#06281F] text-white px-4 pt-3 pb-6 rounded-b-3xl space-y-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={openCityModal}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ABCEC0] cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
+            <span>Exploring in</span>
+            <span className="font-semibold text-white">{city}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-[#02D8B4]" />
+          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className="relative w-9 h-9 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center hover:border-[#02D8B4] transition"
+            >
+              <Bell className="w-4 h-4 text-white stroke-[1.8]" />
+            </Link>
+            <Link
+              to={user ? '/profile' : '/login'}
+              aria-label="Profile"
+              className="w-9 h-9 rounded-full bg-[#006A62] border border-[#02D8B4]/50 flex items-center justify-center overflow-hidden text-xs font-heading font-semibold text-white"
+            >
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
+              ) : (
+                <span>{userInitial}</span>
+              )}
+            </Link>
+          </div>
+        </div>
 
         <div>
-          <p className="text-xs text-[#ABCEC0]">Good to see you, {firstName}</p>
+          <p className="text-xs text-[#ABCEC0]">Good to see you, {firstName}!</p>
           <h1 className="font-heading text-2xl font-semibold text-white leading-tight mt-0.5">
             Find your <span className="text-[#02D8B4]">next home.</span>
           </h1>
@@ -149,128 +188,126 @@ export default function HomePage() {
         </form>
       </div>
 
-      {/* 4 Category Cards Row (HZ-RES-008-V3: All stays | Hostels | PGs | Co-livings) */}
-      <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 space-y-6 pb-8">
+      {/* 4 Category Cards Row (HZ-RES-008-V3: All stays selected by default) */}
+      <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 space-y-5 pb-8">
         <section className="grid grid-cols-4 gap-2 sm:gap-4">
           {[
-            { label: 'All stays', icon: LayoutGrid, to: `/explore?city=${encodeURIComponent(city)}` },
-            { label: 'Hostels', icon: BedDouble, to: `/explore?city=${encodeURIComponent(city)}&propertyType=HOSTEL` },
-            { label: 'PGs', icon: Building2, to: `/explore?city=${encodeURIComponent(city)}&propertyType=PG` },
-            { label: 'Co-livings', icon: Users, to: `/explore?city=${encodeURIComponent(city)}&propertyType=CO_LIVING` },
+            { key: 'ALL', label: 'All stays', icon: LayoutGrid },
+            { key: 'HOSTEL', label: 'Hostels', icon: BedDouble },
+            { key: 'PG', label: 'PGs', icon: Building2 },
+            { key: 'CO_LIVING', label: 'Co-livings', icon: Users },
           ].map((cat) => {
             const Icon = cat.icon;
+            const selected = activeCategory === cat.key;
             return (
-              <Link
-                key={cat.label}
-                to={cat.to}
-                className="bg-white rounded-2xl border border-[#D2E7DF] p-2.5 sm:p-4 flex flex-col items-center text-center hover:border-[#006A62] transition"
+              <button
+                key={cat.key}
+                type="button"
+                onClick={() => setActiveCategory(cat.key)}
+                className={`relative rounded-2xl p-2.5 sm:p-4 flex flex-col items-center text-center transition cursor-pointer ${
+                  selected
+                    ? 'bg-white border-2 border-[#06281F] shadow-xs'
+                    : 'bg-white border border-[#D2E7DF] hover:border-[#006A62]'
+                }`}
               >
-                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                <div
+                  className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center ${
+                    selected ? 'bg-[#E6F7F2] text-[#06281F]' : 'bg-[#F3FFF9] text-[#52655F]'
+                  }`}
+                >
                   <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
-                <span className="mt-1.5 font-heading font-medium text-[11px] sm:text-xs text-[#06281F]">
+                <span
+                  className={`mt-1.5 font-heading text-[11px] sm:text-xs ${
+                    selected ? 'font-semibold text-[#06281F]' : 'font-medium text-[#52655F]'
+                  }`}
+                >
                   {cat.label}
                 </span>
-              </Link>
+                {selected && (
+                  <span className="mt-1.5 w-8 h-0.5 rounded-full bg-[#06281F]" />
+                )}
+              </button>
             );
           })}
         </section>
-        {/* Editorial Hero Card (HZ-RES-008-V3) */}
-        <section className="grid md:grid-cols-12 gap-5 items-center bg-[#06281F] rounded-2xl p-6 lg:p-9 text-white border border-[#16362C]">
-          <div className="md:col-span-7 space-y-4">
-            <button
-              type="button"
-              onClick={openCityModal}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-[#8CF4E7] cursor-pointer"
-            >
-              <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
-              Showing stays in {city} • Change
-            </button>
 
-            <h1 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-semibold leading-tight">
+        {/* Overlay Promo / Featured Banner (HZ-RES-008-V3 + Offer/Property Highlight) */}
+        <section className="relative rounded-2xl overflow-hidden bg-[#06281F] text-white border border-[#16362C] min-h-[172px] md:min-h-[210px] flex items-center">
+          <img
+            src="/images/room-lakeview.jpg"
+            alt="Hostelzzz Featured Stay"
+            className="absolute inset-y-0 right-0 w-full md:w-3/5 h-full object-cover opacity-55 md:opacity-75"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#06281F] via-[#06281F]/90 to-[#06281F]/25" />
+
+          <div className="relative z-10 p-5 sm:p-7 max-w-xl space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#02D8B4]/15 border border-[#02D8B4]/40 text-[11px] font-medium text-[#8CF4E7]">
+              <Sparkles className="w-3 h-3 text-[#02D8B4]" />
+              {primaryOffer?.title || 'Code WELCOME1000 • Up to ₹1,000 off first stay'}
+            </span>
+            <h2 className="font-heading text-xl sm:text-2xl lg:text-3xl font-semibold leading-tight">
               Find a space that fits your life.
-            </h1>
-            <p className="text-sm text-[#ABCEC0] max-w-xl leading-relaxed">
-              Verified hostels, PGs &amp; co-living spaces with transparent move-in pricing, exact bed selection, and digital stay management.
+            </h2>
+            <p className="text-xs sm:text-sm text-[#ABCEC0] max-w-md">
+              Discover verified hostels, PGs &amp; co-livings for every lifestyle.
             </p>
-
-            <form
-              onSubmit={handleSearch}
-              className="hidden md:flex items-center gap-2 bg-white rounded-full p-1.5 max-w-xl"
-            >
-              <Search className="w-4 h-4 text-[#52655F] ml-3.5 shrink-0" />
-              <input
-                type="text"
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder={t('searchPlaceholder') || 'Search locality, college or landmark'}
-                className="flex-1 py-2 text-sm text-[#06281F] bg-transparent focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-5 py-2.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white text-sm font-medium transition cursor-pointer"
-              >
-                Explore stays
-              </button>
-            </form>
-
-            <div className="md:hidden pt-1">
+            <div className="pt-1">
               <Link
-                to={`/explore?city=${encodeURIComponent(city)}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-medium text-sm"
+                to={`/explore?city=${encodeURIComponent(city)}${activeCategory !== 'ALL' ? `&propertyType=${activeCategory}` : ''}`}
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#02D8B4] hover:underline"
               >
-                Explore stays
+                <span>Explore stays</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
-
-          <div className="md:col-span-5">
-            <div className="rounded-xl overflow-hidden border border-[#2D4D42]">
-              <img
-                src="/images/room-lakeview.jpg"
-                alt="Hostelzzz Verified Room"
-                className="w-full h-44 sm:h-56 lg:h-64 object-cover"
-              />
-            </div>
-          </div>
         </section>
 
-        {/* Horizontal Quick-Filter Chips (HZ-RES-008-V3) */}
-        <section className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {QUICK_FILTER_CHIPS.map((chip) => (
-            <Link
-              key={chip.label}
-              to={`/explore?city=${encodeURIComponent(city)}&${chip.query}`}
-              className="px-4 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F] hover:bg-[#E6F7F2] hover:border-[#006A62] whitespace-nowrap transition shrink-0"
+        {/* Horizontal Quick-Filter Chips (Budget ▾ dropdown + Men's, Women's, Co-ed...) */}
+        <section className="relative space-y-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button
+              type="button"
+              onClick={() => setBudgetOpen((v) => !v)}
+              className={`px-3.5 py-2 rounded-full border text-xs font-medium whitespace-nowrap transition shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                budgetOpen
+                  ? 'bg-[#06281F] text-white border-[#06281F]'
+                  : 'bg-white border-[#D2E7DF] text-[#06281F] hover:bg-[#E6F7F2]'
+              }`}
             >
-              {chip.label}
-            </Link>
-          ))}
-        </section>
+              <IndianRupee className={`w-3.5 h-3.5 ${budgetOpen ? 'text-[#02D8B4]' : 'text-[#006A62]'}`} />
+              <span>Budget</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${budgetOpen ? 'rotate-180 text-[#02D8B4]' : 'text-[#52655F]'}`} />
+            </button>
 
-        {/* Offer Strip */}
-        {primaryOffer && (
-          <Link
-            to="/offers"
-            className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#E6F7F2] border border-[#D2E7DF] hover:border-[#006A62] transition"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#006A62] text-white flex items-center justify-center shrink-0">
-                <Gift className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="font-heading font-semibold text-sm text-[#06281F] truncate">
-                  {primaryOffer.title || 'New Resident Offer'}
-                </div>
-                <div className="text-xs text-[#52655F] truncate">
-                  {primaryOffer.subtitle || 'Save on your first booking with verified offers'}
-                </div>
-              </div>
+            {QUICK_FILTER_CHIPS.slice(1).map((chip) => (
+              <Link
+                key={chip.label}
+                to={`/explore?city=${encodeURIComponent(city)}&${chip.query}`}
+                className="px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F] hover:bg-[#E6F7F2] hover:border-[#006A62] whitespace-nowrap transition shrink-0"
+              >
+                {chip.label}
+              </Link>
+            ))}
+          </div>
+
+          {budgetOpen && (
+            <div className="p-3 rounded-2xl bg-white border border-[#D2E7DF] grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {BUDGET_BANDS.map((band) => (
+                <Link
+                  key={band.label}
+                  to={`/explore?city=${encodeURIComponent(city)}&${band.query}`}
+                  onClick={() => setBudgetOpen(false)}
+                  className="px-3 py-2 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] hover:border-[#006A62] text-xs font-medium text-[#06281F] flex items-center justify-between"
+                >
+                  <span>{band.label}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#006A62]" />
+                </Link>
+              ))}
             </div>
-            <ChevronRight className="w-5 h-5 text-[#006A62] shrink-0" />
-          </Link>
-        )}
+          )}
+        </section>
 
         {homeQuery.isError && (
           <ErrorState
@@ -301,7 +338,7 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-3.5 overflow-x-auto md:overflow-visible no-scrollbar pb-1">
-              {attachSaved(popular).map((prop) => (
+              {attachSaved(filterByCategory(popular)).map((prop) => (
                 <PropertyCard
                   key={prop._id}
                   property={prop}
@@ -314,48 +351,72 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* Explore Popular Areas */}
+        {/* Explore Popular Areas / Locations (Stitch Photo Cards) */}
         <section className="space-y-3">
-          <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
-            Explore popular areas
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {areas.map((area) => (
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
+                Explore popular areas
+              </h2>
+              <p className="text-xs text-[#52655F]">Find your stay in the right neighbourhood.</p>
+            </div>
+            <Link
+              to={`/explore?city=${encodeURIComponent(city)}`}
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-[#006A62] hover:underline"
+            >
+              View all <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible no-scrollbar pb-1">
+            {areas.map((area, idx) => (
               <Link
                 key={area}
                 to={`/explore?city=${encodeURIComponent(city)}&q=${encodeURIComponent(area)}`}
-                className="p-3.5 rounded-xl bg-white border border-[#D2E7DF] hover:border-[#006A62] transition flex items-center justify-between"
+                className="relative w-40 sm:w-44 md:w-full h-44 rounded-2xl overflow-hidden shrink-0 group border border-[#D2E7DF]"
               >
-                <div className="min-w-0">
-                  <div className="font-heading font-semibold text-sm text-[#06281F] truncate">{area}</div>
-                  <div className="text-xs text-[#52655F]">{city}</div>
+                <img
+                  src={AREA_IMAGES[idx % AREA_IMAGES.length]}
+                  alt={area}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#06281F]/90 via-[#06281F]/30 to-transparent" />
+                <span className="absolute top-3 left-3 w-7 h-7 rounded-full bg-white text-[#06281F] flex items-center justify-center">
+                  <MapPin className="w-3.5 h-3.5" />
+                </span>
+                <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 text-white">
+                  <div className="min-w-0">
+                    <div className="font-heading font-semibold text-sm leading-tight truncate">{area}</div>
+                    <div className="text-[11px] text-[#ABCEC0] truncate">{city}</div>
+                  </div>
+                  <span className="w-7 h-7 rounded-full bg-white text-[#06281F] flex items-center justify-center shrink-0">
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </span>
                 </div>
-                <MapPin className="w-4 h-4 text-[#008B80] shrink-0" />
               </Link>
             ))}
           </div>
         </section>
 
-        {/* Find Your Kind of Room */}
+        {/* Find Your Kind of Room (2x2 Grid) */}
         <section className="space-y-3">
           <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
             Find your kind of room
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {ROOM_TYPES.map((rt) => {
               const Icon = rt.icon;
               return (
                 <Link
                   key={rt.label}
                   to={`/explore?city=${encodeURIComponent(city)}&${rt.query}`}
-                  className="p-4 rounded-2xl bg-white border border-[#D2E7DF] hover:border-[#006A62] transition flex items-center gap-3.5"
+                  className="p-3.5 rounded-2xl bg-white border border-[#D2E7DF] hover:border-[#006A62] transition flex items-center gap-3"
                 >
                   <div className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
                   </div>
-                  <div>
-                    <div className="font-heading font-semibold text-sm text-[#06281F]">{rt.label}</div>
-                    <div className="text-xs text-[#52655F]">{rt.sub}</div>
+                  <div className="min-w-0">
+                    <div className="font-heading font-semibold text-xs sm:text-sm text-[#06281F] truncate">{rt.label}</div>
+                    <div className="text-[11px] text-[#52655F] truncate">{rt.sub}</div>
                   </div>
                 </Link>
               );
@@ -363,19 +424,23 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Stay Within Your Budget */}
+        {/* Stay Within Your Budget (2x2 Grid) */}
         <section className="space-y-3">
-          <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
-            Stay within your budget
-          </h2>
-          <div className="flex flex-wrap gap-2.5">
+          <div>
+            <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
+              Stay within your budget
+            </h2>
+            <p className="text-xs text-[#52655F]">Find a stay that works for you.</p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {BUDGET_BANDS.map((band) => (
               <Link
                 key={band.label}
                 to={`/explore?city=${encodeURIComponent(city)}&${band.query}`}
-                className="px-4 py-2.5 rounded-full bg-white border border-[#D2E7DF] text-xs sm:text-sm font-medium text-[#06281F] hover:bg-[#E6F7F2] hover:border-[#006A62] transition"
+                className="px-4 py-3 rounded-xl bg-white border border-[#D2E7DF] text-xs sm:text-sm font-medium text-[#06281F] hover:bg-[#E6F7F2] hover:border-[#006A62] transition flex items-center justify-between"
               >
-                {band.label}
+                <span>{band.label}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#006A62]" />
               </Link>
             ))}
           </div>
@@ -442,13 +507,14 @@ export default function HomePage() {
           </section>
         )}
 
-        {/* Brand Philosophy Footer (HZ-RES-008-V3) */}
-        <section className="rounded-2xl bg-[#E6F7F2] border border-[#D2E7DF] p-6 text-center">
-          <p className="font-heading font-semibold text-base text-[#06281F]">
-            A place to stay. A place to belong.
+        {/* Brand Philosophy Footer Card (Stitch Dark Forest HZ-RES-008-V3) */}
+        <section className="rounded-2xl bg-[#06281F] border border-[#16362C] p-6 text-white">
+          <p className="font-heading font-semibold text-lg leading-snug">
+            A place to stay.
+            <span className="block text-[#02D8B4]">A place to belong.</span>
           </p>
-          <p className="text-xs text-[#52655F] mt-1">
-            Every property on Hostelzzz is verified for safety, transparent pricing, and comfortable living.
+          <p className="text-xs text-[#ABCEC0] mt-2 tracking-wide">
+            Book • Stay • Manage
           </p>
         </section>
       </div>
