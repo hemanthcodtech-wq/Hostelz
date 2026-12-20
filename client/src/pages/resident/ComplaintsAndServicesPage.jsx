@@ -32,7 +32,7 @@ export function ComplaintsPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Complaints & Issue Tracker</h1>
+      <h1 className="font-heading text-2xl font-extrabold text-[#06281F]">Complaints & Issue Tracker</h1>
 
       <form
         onSubmit={(e) => {
@@ -65,19 +65,19 @@ export function ComplaintsPage() {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <span className="text-xs font-bold text-[#008B80]">{c.ticketNumber} • {c.category}</span>
-                <h3 className="font-heading font-bold text-base text-[#101820]">{c.title}</h3>
+                <h3 className="font-heading font-bold text-base text-[#06281F]">{c.title}</h3>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">
+              <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#06281F] text-xs font-bold">
                 {c.status}
               </span>
             </div>
-            <p className="text-xs text-[#64748B]">{c.description}</p>
+            <p className="text-xs text-[#52655F]">{c.description}</p>
             {c.resolutionNotes && (
               <div className="p-2.5 rounded-xl bg-[#ECFDF5] text-xs text-[#06281F]">
                 <strong>Resolution:</strong> {c.resolutionNotes}
               </div>
             )}
-            <div className="text-[11px] text-[#64748B]">Created {formatDateIN(c.createdAt)}</div>
+            <div className="text-[11px] text-[#52655F]">Created {formatDateIN(c.createdAt)}</div>
           </div>
         ))}
       </div>
@@ -108,7 +108,7 @@ export function ServiceRequestPage({ defaultType = 'LAUNDRY', pageTitle = 'Servi
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-5">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
+      <h1 className="font-heading text-2xl font-extrabold text-[#06281F] flex items-center gap-2">
         <Wrench className="w-6 h-6 text-[#008B80]" /> {pageTitle}
       </h1>
 
@@ -140,10 +140,10 @@ export function ServiceRequestPage({ defaultType = 'LAUNDRY', pageTitle = 'Servi
           <div key={r._id} className="hz-card p-4 flex items-center justify-between">
             <div>
               <div className="text-xs font-bold text-[#008B80]">{r.requestNumber} • {r.serviceType}</div>
-              <div className="font-heading font-bold text-sm text-[#101820]">{r.title}</div>
-              <div className="text-xs text-[#64748B]">{r.preferredSlot} {r.notes && `• ${r.notes}`}</div>
+              <div className="font-heading font-bold text-sm text-[#06281F]">{r.title}</div>
+              <div className="text-xs text-[#52655F]">{r.preferredSlot} {r.notes && `• ${r.notes}`}</div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">{r.status}</span>
+            <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#06281F] text-xs font-bold">{r.status}</span>
           </div>
         ))}
       </div>

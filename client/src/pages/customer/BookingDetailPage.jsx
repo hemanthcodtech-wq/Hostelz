@@ -233,7 +233,7 @@ export default function BookingDetailPage() {
       {/* Review form for completed stays */}
       {['COMPLETED', 'CHECKED_IN'].includes(booking.status) && (
         <div className="hz-card p-5 space-y-3">
-          <h2 className="font-heading font-bold text-base text-[#101820]">Share Your Stay Review</h2>
+          <h2 className="font-heading font-bold text-base text-[#06281F]">Share Your Stay Review</h2>
           <div className="flex items-center gap-1">
             {[1, 2, 3, 4, 5].map((num) => (
               <button key={num} type="button" onClick={() => setRating(num)} className="p-1 cursor-pointer">

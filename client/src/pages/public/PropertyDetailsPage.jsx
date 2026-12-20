@@ -157,39 +157,39 @@ export default function PropertyDetailsPage() {
                   <Check className="w-3.5 h-3.5 stroke-[3]" /> Verified Property
                 </span>
               )}
-              <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#008B80] text-xs font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#008B80] text-xs font-bold">
                 {property.propertyType} • {property.genderEligibility}
               </span>
               {property.isDemoListing && (
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-[#64748B] text-[11px] font-medium">
+                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-[#52655F] text-[11px] font-medium">
                   Demo Showcase Listing
                 </span>
               )}
             </div>
 
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#101820]">
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#06281F]">
               {property.name}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-4 text-sm text-[#64748B]">
+            <div className="flex flex-wrap items-center gap-4 text-sm text-[#52655F]">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 text-[#008B80]" />
                 {property.addressLine}
               </span>
               {property.reviewsEnabled && property.reviewsCount > 0 && (
-                <span className="inline-flex items-center gap-1 font-semibold text-[#101820]">
+                <span className="inline-flex items-center gap-1 font-semibold text-[#06281F]">
                   <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
                   {property.ratingAvg?.toFixed(1)} ({property.reviewsCount} reviews)
                 </span>
               )}
             </div>
 
-            <p className="text-sm text-[#101820]/85 leading-relaxed pt-1">{property.description}</p>
+            <p className="text-sm text-[#06281F]/85 leading-relaxed pt-1">{property.description}</p>
           </div>
 
           {/* Amenities & Food Details */}
           <div className="hz-card p-5 space-y-4">
-            <h2 className="font-heading text-lg font-bold text-[#101820]">Amenities & Facilities</h2>
+            <h2 className="font-heading text-lg font-bold text-[#06281F]">Amenities & Facilities</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 { label: 'High-Speed Wi-Fi', ok: property.hasWifi, icon: Wifi },
@@ -202,7 +202,7 @@ export default function PropertyDetailsPage() {
                   <div
                     key={item.label}
                     className={`p-3 rounded-2xl border flex items-center gap-2.5 text-xs font-semibold ${
-                      item.ok ? 'border-emerald-200 bg-[#EAF9F6]/60 text-[#06281F]' : 'border-slate-100 text-slate-400 line-through'
+                      item.ok ? 'border-emerald-200 bg-[#E6F7F2]/60 text-[#06281F]' : 'border-slate-100 text-slate-400 line-through'
                     }`}
                   >
                     <Icon className="w-4 h-4 text-[#006A62] shrink-0" />
@@ -222,7 +222,7 @@ export default function PropertyDetailsPage() {
           {/* Room Types & Live Bed Preview */}
           <div className="hz-card p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-heading text-lg font-bold text-[#101820]">
+              <h2 className="font-heading text-lg font-bold text-[#06281F]">
                 Rooms & Live Bed Availability ({availableBeds.length} / {beds.length} free)
               </h2>
               <Link
@@ -260,15 +260,15 @@ export default function PropertyDetailsPage() {
           {/* Policies, Security & House Rules */}
           <div className="hz-card p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <h3 className="font-heading font-bold text-base text-[#101820] mb-2">House Rules</h3>
-              <ul className="space-y-1.5 text-xs text-[#64748B] list-disc pl-4">
+              <h3 className="font-heading font-bold text-base text-[#06281F] mb-2">House Rules</h3>
+              <ul className="space-y-1.5 text-xs text-[#52655F] list-disc pl-4">
                 {(property.houseRules || []).map((rule, i) => (
                   <li key={i}>{rule}</li>
                 ))}
               </ul>
             </div>
-            <div className="space-y-2 text-xs text-[#64748B]">
-              <h3 className="font-heading font-bold text-base text-[#101820]">Deposit & Refund Policy</h3>
+            <div className="space-y-2 text-xs text-[#52655F]">
+              <h3 className="font-heading font-bold text-base text-[#06281F]">Deposit & Refund Policy</h3>
               <p>Security Deposit: <strong>{formatINR(property.securityDepositPaise)}</strong></p>
               <p>Notice Period: <strong>{property.noticePeriodDays} days</strong></p>
               <p>{policy?.cancellationRules?.summary || 'Full advance refund up to 72 hours before move-in.'}</p>
@@ -279,23 +279,23 @@ export default function PropertyDetailsPage() {
           {/* Reviews */}
           {property.reviewsEnabled && (
             <div className="hz-card p-5 space-y-3">
-              <h2 className="font-heading text-lg font-bold text-[#101820]">
+              <h2 className="font-heading text-lg font-bold text-[#06281F]">
                 Resident Reviews ({reviews.length})
               </h2>
               {reviews.length === 0 ? (
-                <p className="text-xs text-[#64748B]">No verified reviews published yet.</p>
+                <p className="text-xs text-[#52655F]">No verified reviews published yet.</p>
               ) : (
                 <div className="space-y-3">
                   {reviews.map((rev) => (
                     <div key={rev._id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm text-[#101820]">{rev.user?.fullName || 'Resident'}</span>
+                        <span className="font-semibold text-sm text-[#06281F]">{rev.user?.fullName || 'Resident'}</span>
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
                           <Star className="w-3.5 h-3.5 fill-amber-400" /> {rev.rating}
                         </span>
                       </div>
                       {rev.title && <p className="text-xs font-bold text-[#06281F] mt-1">{rev.title}</p>}
-                      <p className="text-xs text-[#64748B] mt-1">{rev.comment}</p>
+                      <p className="text-xs text-[#52655F] mt-1">{rev.comment}</p>
                     </div>
                   ))}
                 </div>

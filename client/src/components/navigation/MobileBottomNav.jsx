@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Compass, Heart, CalendarCheck2, Home, User } from 'lucide-react';
+import { Compass, Heart, Home, MessageSquare, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export default function MobileBottomNav({
@@ -9,13 +9,14 @@ export default function MobileBottomNav({
   const { t } = useTranslation();
   const location = useLocation();
 
-  // Stitch Floating Dark-Forest Pill Bottom Nav: Explore, Saved, Bookings, My Stay, Profile
+  // Stitch 4258804817839629617 Floating Dark-Forest Pill Bottom Nav:
+  // Explore | Saved | My Stay | Connect | Profile
   const navItems = items || [
     { to: '/', label: t('navExplore') || 'Explore', icon: Compass, exact: true, matchPaths: ['/', '/explore', '/search'] },
     { to: '/saved-stays', label: 'Saved', icon: Heart },
-    { to: '/bookings', label: t('navBookings') || 'Bookings', icon: CalendarCheck2 },
-    { to: '/my-stay', label: t('navMyStay') || 'My Stay', icon: Home },
-    { to: '/profile', label: t('navProfile') || 'Profile', icon: User },
+    { to: '/my-stay', label: t('navMyStay') || 'My Stay', icon: Home, exact: true, matchPaths: ['/my-stay', '/my-stay/details', '/my-stay/rent', '/my-stay/payments', '/my-stay/food-menu', '/my-stay/complaints', '/my-stay/documents', '/my-stay/resident-id', '/my-stay/leave-visitors', '/my-stay/extend', '/my-stay/checkout', '/my-stay/announcements', '/my-stay/history', '/my-stay/join'] },
+    { to: '/my-stay/community', label: 'Connect', icon: MessageSquare, matchPaths: ['/my-stay/community', '/connect'] },
+    { to: '/profile', label: t('navProfile') || 'Profile', icon: User, matchPaths: ['/profile', '/bookings', '/notifications', '/support'] },
   ];
 
   return (
@@ -28,7 +29,7 @@ export default function MobileBottomNav({
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = item.matchPaths
-            ? item.matchPaths.some((p) => (p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)))
+            ? item.matchPaths.some((p) => (p === '/' ? location.pathname === '/' : p === '/my-stay' ? location.pathname === '/my-stay' : location.pathname.startsWith(p)))
             : item.exact
             ? location.pathname === item.to
             : location.pathname.startsWith(item.to);

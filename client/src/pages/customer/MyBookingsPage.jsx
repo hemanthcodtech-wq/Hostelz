@@ -71,7 +71,7 @@ export default function MyBookingsPage() {
         TagIcon: BedDouble,
         tagCls: 'bg-[#FEF3C7]/95 text-[#78350F]',
         statusText: 'Active Stay',
-        statusCls: 'bg-[#DCFCE7] text-[#15803D]',
+        statusCls: 'bg-[#E6F7F2] text-[#15803D]',
         solidCheck: true,
       };
     }
@@ -81,7 +81,7 @@ export default function MyBookingsPage() {
         TagIcon: Calendar,
         tagCls: 'bg-[#DBEAFE]/95 text-[#1E40AF]',
         statusText: 'Confirmed',
-        statusCls: 'bg-[#DCFCE7] text-[#15803D]',
+        statusCls: 'bg-[#E6F7F2] text-[#15803D]',
         solidCheck: true,
       };
     }
@@ -91,7 +91,7 @@ export default function MyBookingsPage() {
         TagIcon: Calendar,
         tagCls: 'bg-[#DBEAFE]/95 text-[#1E40AF]',
         statusText: 'Approved',
-        statusCls: 'bg-[#DCFCE7] text-[#15803D]',
+        statusCls: 'bg-[#E6F7F2] text-[#15803D]',
         solidCheck: true,
       };
     }
@@ -130,8 +130,8 @@ export default function MyBookingsPage() {
       <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-2 md:pt-8 space-y-4">
         <div className="hidden md:flex items-center justify-between">
           <div>
-            <h1 className="font-heading text-2xl font-extrabold text-[#101820]">{t('myBookings')}</h1>
-            <p className="text-sm text-[#64748B]">{t('myBookingsSub')}</p>
+            <h1 className="font-heading text-2xl font-extrabold text-[#06281F]">{t('myBookings')}</h1>
+            <p className="text-sm text-[#52655F]">{t('myBookingsSub')}</p>
           </div>
           <Link
             to="/explore"
@@ -200,10 +200,10 @@ export default function MyBookingsPage() {
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="font-heading font-bold text-sm sm:text-base text-[#101820] truncate">
+                          <h3 className="font-heading font-bold text-sm sm:text-base text-[#06281F] truncate">
                             {b.property?.name}
                           </h3>
-                          <p className="text-[11px] sm:text-xs text-[#64748B] flex items-center gap-1 truncate mt-0.5">
+                          <p className="text-[11px] sm:text-xs text-[#52655F] flex items-center gap-1 truncate mt-0.5">
                             <MapPin className="w-3 h-3 text-[#008B80] shrink-0" />
                             {b.property?.locality}, {b.property?.city}
                           </p>
@@ -221,29 +221,29 @@ export default function MyBookingsPage() {
                             {meta.statusText}
                           </span>
                           {b.status !== 'COMPLETED' && (
-                            <div className="mt-1 font-heading font-extrabold text-sm sm:text-base text-[#101820]">
+                            <div className="mt-1 font-heading font-extrabold text-sm sm:text-base text-[#06281F]">
                               {formatINR(b.pricing?.monthlyRentPaise)}
-                              <span className="block text-[10px] font-medium text-[#64748B] leading-none">/month</span>
+                              <span className="block text-[10px] font-medium text-[#52655F] leading-none">/month</span>
                             </div>
                           )}
                         </div>
                       </div>
 
-                      <div className="space-y-0.5 text-[11px] sm:text-xs text-[#64748B] mt-1">
+                      <div className="space-y-0.5 text-[11px] sm:text-xs text-[#52655F] mt-1">
                         {b.status !== 'COMPLETED' ? (
                           <>
                             <div className="flex items-center gap-1.5">
                               <BedDouble className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                               <span className="truncate">
-                                Bed: <strong className="text-[#101820]">{b.bed?.bedNumber}</strong> | Room:{' '}
-                                <strong className="text-[#101820]">{b.room?.roomNumber}</strong>
+                                Bed: <strong className="text-[#06281F]">{b.bed?.bedNumber}</strong> | Room:{' '}
+                                <strong className="text-[#06281F]">{b.room?.roomNumber}</strong>
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <Calendar className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
                               <span className="truncate">
                                 {b.status === 'CHECKED_IN' ? 'Check-in:' : 'Move-in:'}{' '}
-                                <strong className="text-[#101820]">{formatDateIN(b.checkedInAt || b.moveInDate)}</strong>
+                                <strong className="text-[#06281F]">{formatDateIN(b.checkedInAt || b.moveInDate)}</strong>
                               </span>
                             </div>
                           </>
@@ -252,7 +252,7 @@ export default function MyBookingsPage() {
                             <div className="flex items-center gap-1 text-[11px] text-[#475569]">
                               <span>
                                 Stay Period:{' '}
-                                <strong className="font-semibold text-[#101820]">
+                                <strong className="font-semibold text-[#06281F]">
                                   {formatDateIN(b.checkedInAt || b.moveInDate)} – {formatDateIN(b.completedAt)}
                                 </strong>
                               </span>
@@ -273,7 +273,7 @@ export default function MyBookingsPage() {
                       <>
                         <Link
                           to="/my-stay"
-                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/35 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-[#EAF9F6]"
+                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/35 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-[#E6F7F2]"
                         >
                           <BedDouble className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                           <span className="truncate">My Stay</span>
@@ -287,7 +287,7 @@ export default function MyBookingsPage() {
                         </Link>
                         <Link
                           to="/my-stay/complaints"
-                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/25 text-[#101820] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50"
+                          className="flex-1 min-w-0 py-1.5 sm:py-2 px-2 sm:px-3 rounded-full border border-[#008B80]/25 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-slate-50"
                         >
                           <Headphones className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
                           <span className="truncate">Raise Issue</span>
@@ -322,7 +322,7 @@ export default function MyBookingsPage() {
                               cancelMutation.mutate({ id: b._id, reason: 'Cancelled from My Bookings' });
                             }
                           }}
-                          className="py-1.5 sm:py-2 px-3 sm:px-3.5 rounded-full border border-rose-200 text-[#DC2626] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-rose-50 cursor-pointer shrink-0"
+                          className="py-1.5 sm:py-2 px-3 sm:px-3.5 rounded-full border border-rose-200 text-[#B42318] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-rose-50 cursor-pointer shrink-0"
                         >
                           <X className="w-3.5 h-3.5 shrink-0" /> Cancel
                         </button>
@@ -332,7 +332,7 @@ export default function MyBookingsPage() {
                     {b.status === 'COMPLETED' && (
                       <Link
                         to={`/bookings/${b._id}`}
-                        className="py-1.5 sm:py-2 px-3.5 rounded-full border border-[#008B80]/35 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#EAF9F6]"
+                        className="py-1.5 sm:py-2 px-3.5 rounded-full border border-[#008B80]/35 text-[#06281F] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#E6F7F2]"
                       >
                         <FileText className="w-3.5 h-3.5 text-[#008B80]" /> View History
                       </Link>
@@ -349,7 +349,7 @@ export default function MyBookingsPage() {
       {rescheduleTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
-            <h3 className="font-heading font-bold text-lg text-[#101820]">
+            <h3 className="font-heading font-bold text-lg text-[#06281F]">
               Reschedule Move-in ({rescheduleTarget.property?.name})
             </h3>
             <input

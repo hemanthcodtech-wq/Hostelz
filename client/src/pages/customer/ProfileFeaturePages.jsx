@@ -66,10 +66,10 @@ export function OffersDealsPage() {
       <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-2 md:pt-8 space-y-6">
         <div className="hidden md:flex items-center justify-between">
           <div>
-            <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
+            <h1 className="font-heading text-2xl font-extrabold text-[#06281F] flex items-center gap-2">
               <Tag className="w-6 h-6 text-[#006A62]" /> Offers & Deals
             </h1>
-            <p className="text-sm text-[#64748B]">Exclusive Hostelzzz promos, zero-brokerage discounts & coupon codes</p>
+            <p className="text-sm text-[#52655F]">Exclusive Hostelzzz promos, zero-brokerage discounts & coupon codes</p>
           </div>
           <Link to="/explore?sort=rent_asc" className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold">
             Explore All Deals →
@@ -86,7 +86,7 @@ export function OffersDealsPage() {
               return (
                 <div
                   key={offer._id}
-                  className="hz-card p-5 bg-gradient-to-br from-[#EAF9F6] via-white to-[#F0FDF4] border border-[#02D8B4]/40 flex flex-col justify-between gap-4"
+                  className="hz-card p-5 bg-gradient-to-br from-[#E6F7F2] via-white to-[#F0FDF4] border border-[#02D8B4]/40 flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -94,11 +94,11 @@ export function OffersDealsPage() {
                         <BadgePercent className="w-6 h-6" />
                       </div>
                       <div>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#15803D] text-[10px] font-bold">
                           <Sparkles className="w-3 h-3" /> Active Offer
                         </span>
                         <h2 className="font-heading font-extrabold text-lg text-[#06281F] mt-1">{offer.title}</h2>
-                        <p className="text-xs text-[#64748B] mt-0.5">{offer.subtitle}</p>
+                        <p className="text-xs text-[#52655F] mt-0.5">{offer.subtitle}</p>
                         {offer.minRentPaise > 0 && (
                           <p className="text-[11px] text-[#008B80] font-semibold mt-1">
                             Valid on monthly stays {formatINR(offer.minRentPaise)}+
@@ -112,11 +112,11 @@ export function OffersDealsPage() {
                     <button
                       type="button"
                       onClick={() => handleCopy(code)}
-                      className="px-3.5 py-2 rounded-xl bg-white border border-dashed border-[#008B80] text-xs font-mono font-bold text-[#06281F] inline-flex items-center gap-2 hover:bg-[#EAF9F6] cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-white border border-dashed border-[#008B80] text-xs font-mono font-bold text-[#06281F] inline-flex items-center gap-2 hover:bg-[#E6F7F2] cursor-pointer"
                     >
                       <Ticket className="w-3.5 h-3.5 text-[#006A62]" />
                       {code}
-                      {copiedCode === code ? <Check className="w-3.5 h-3.5 text-[#006A62]" /> : <Copy className="w-3.5 h-3.5 text-[#64748B]" />}
+                      {copiedCode === code ? <Check className="w-3.5 h-3.5 text-[#006A62]" /> : <Copy className="w-3.5 h-3.5 text-[#52655F]" />}
                     </button>
 
                     <button
@@ -136,7 +136,7 @@ export function OffersDealsPage() {
         {/* Best Deal Stays */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-lg font-extrabold text-[#101820]">Best Value Stays in {city}</h2>
+            <h2 className="font-heading text-lg font-extrabold text-[#06281F]">Best Value Stays in {city}</h2>
             <Link to="/explore?sort=rent_asc" className="text-xs font-bold text-[#008B80] hover:underline">
               View All →
             </Link>
@@ -241,7 +241,7 @@ export function ReferAndEarnPage() {
 
         {/* How It Works */}
         <div className="hz-card p-5 space-y-4">
-          <h2 className="font-heading font-bold text-lg text-[#101820]">How Refer & Earn Works</h2>
+          <h2 className="font-heading font-bold text-lg text-[#06281F]">How Refer & Earn Works</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
               { step: '01', title: 'Share Your Code', desc: 'Send your code to friends looking for Hostels, PGs, or Co-Living.' },
@@ -249,11 +249,11 @@ export function ReferAndEarnPage() {
               { step: '03', title: 'Receive Rent Credit', desc: '₹500 unlocks automatically in your Stay Credits on check-in.' },
             ].map((s) => (
               <div key={s.step} className="p-4 rounded-2xl bg-[#F3FFF9] border border-slate-100">
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-extrabold">
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#15803D] text-xs font-extrabold">
                   Step {s.step}
                 </span>
                 <h3 className="font-heading font-bold text-sm text-[#06281F] mt-2">{s.title}</h3>
-                <p className="text-xs text-[#64748B] mt-1 leading-relaxed">{s.desc}</p>
+                <p className="text-xs text-[#52655F] mt-1 leading-relaxed">{s.desc}</p>
               </div>
             ))}
           </div>

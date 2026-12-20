@@ -201,9 +201,9 @@ export default function CustomerLayout() {
         navItems={[
           { to: '/', label: 'Explore', exact: true },
           { to: '/saved-stays', label: 'Saved' },
+          { to: '/my-stay', label: t('navMyStay'), exact: true },
+          { to: '/my-stay/community', label: 'Connect' },
           { to: '/bookings', label: t('navBookings') },
-          { to: '/my-stay', label: t('navMyStay') },
-          { to: '/partner-with-us', label: 'Partner With Us' },
         ]}
         leftSlot={(
           <button

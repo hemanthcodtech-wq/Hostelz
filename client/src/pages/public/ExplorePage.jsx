@@ -426,12 +426,12 @@ export default function ExplorePage() {
             )}
 
             {viewMode === 'MAP' && (
-              <div className="hz-card p-4 bg-gradient-to-br from-[#EAF9F6] to-white">
+              <div className="hz-card p-4 bg-gradient-to-br from-[#E6F7F2] to-white">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-bold text-[#06281F]">
                     Locality Pin Map ({properties.length} properties)
                   </span>
-                  <span className="text-[11px] text-[#64748B]">Click a pin to view property</span>
+                  <span className="text-[11px] text-[#52655F]">Click a pin to view property</span>
                 </div>
                 <div className="relative h-64 rounded-2xl bg-[#DDF4EF] border border-[#02D8B4]/40 overflow-hidden grid grid-cols-2 sm:grid-cols-3 gap-3 p-4">
                   {properties.map((p) => (
@@ -441,10 +441,10 @@ export default function ExplorePage() {
                       className="bg-white rounded-xl p-2.5 shadow-sm border border-emerald-200 hover:border-[#008B80] flex flex-col justify-between transition"
                     >
                       <div className="flex items-start justify-between gap-1">
-                        <span className="text-xs font-bold text-[#101820] truncate">{p.name}</span>
+                        <span className="text-xs font-bold text-[#06281F] truncate">{p.name}</span>
                         <MapPin className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
                       </div>
-                      <div className="text-[10px] text-[#64748B] truncate">{p.locality}</div>
+                      <div className="text-[10px] text-[#52655F] truncate">{p.locality}</div>
                       <div className="text-xs font-extrabold text-[#006A62] mt-1">
                         {formatINR(p.startingRentPaise)}/mo
                       </div>

@@ -18,7 +18,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
         {sections.map((s) => (
           <div key={s.heading} className="pb-4 border-b border-slate-100 last:border-b-0 last:pb-0">
             <h2 className="font-heading font-bold text-base sm:text-lg text-[#06281F]">{s.heading}</h2>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-1.5 leading-relaxed">{s.body}</p>
+            <p className="text-xs sm:text-sm text-[#52655F] mt-1.5 leading-relaxed">{s.body}</p>
           </div>
         ))}
         <div className="pt-2 flex flex-wrap items-center gap-2.5">
@@ -77,7 +77,7 @@ export function PartnerWithUsPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="lg:col-span-5 bg-white text-[#101820] rounded-2xl p-5 space-y-3 shadow-xl">
+        <form onSubmit={handleSubmit(onSubmit)} className="lg:col-span-5 bg-white text-[#06281F] rounded-2xl p-5 space-y-3 shadow-xl">
           <h2 className="font-heading font-bold text-lg">Request Partner Onboarding</h2>
           <input required placeholder="Your Full Name" {...register('name')} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
           <input required type="email" placeholder="Business Email" {...register('email')} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
@@ -101,7 +101,7 @@ export function PartnerWithUsPage() {
 
       {/* Partner Subscription Plans */}
       <div className="space-y-4">
-        <h2 className="font-heading text-2xl font-extrabold text-center text-[#101820]">
+        <h2 className="font-heading text-2xl font-extrabold text-center text-[#06281F]">
           Transparent Subscription Plans for Property Owners
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -116,17 +116,17 @@ export function PartnerWithUsPage() {
                 <div className="flex items-center justify-between">
                   <h3 className="font-heading font-bold text-lg text-[#06281F]">{plan.name}</h3>
                   {plan.isFeatured && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#15803D] text-[11px] font-bold">
                       Most Popular
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-[#64748B] mt-1">{plan.description}</p>
-                <div className="mt-4 font-heading text-3xl font-extrabold text-[#101820]">
+                <p className="text-xs text-[#52655F] mt-1">{plan.description}</p>
+                <div className="mt-4 font-heading text-3xl font-extrabold text-[#06281F]">
                   {formatINR(plan.billingCycles?.monthlyPaise)}
-                  <span className="text-xs font-medium text-[#64748B]">/month</span>
+                  <span className="text-xs font-medium text-[#52655F]">/month</span>
                 </div>
-                <ul className="mt-4 space-y-2 text-xs text-[#101820]">
+                <ul className="mt-4 space-y-2 text-xs text-[#06281F]">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-[#006A62]" /> Up to {plan.limits?.maxProperties} Properties
                   </li>

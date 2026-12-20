@@ -224,49 +224,49 @@ export default function MyStayPage() {
 
                 {/* Stay Details 5-column Bar matching Reference Image 6 */}
                 <div className="space-y-2">
-                  <h3 className="font-heading font-bold text-base text-[#101820]">Stay Details</h3>
+                  <h3 className="font-heading font-bold text-base text-[#06281F]">Stay Details</h3>
                   <div className="hz-card p-3.5 grid grid-cols-5 gap-2 text-center">
                     <div className="flex flex-col items-center">
                       <BedDouble className="w-5 h-5 text-[#006A62] mb-1" />
-                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#101820]">
+                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#06281F]">
                         {active.bed?.bedNumber}
                       </div>
-                      <div className="text-[10px] text-[#64748B]">Bed No.</div>
+                      <div className="text-[10px] text-[#52655F]">Bed No.</div>
                     </div>
                     <div className="flex flex-col items-center">
                       <DoorOpen className="w-5 h-5 text-[#006A62] mb-1" />
-                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#101820]">
+                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#06281F]">
                         {active.room?.roomNumber}
                       </div>
-                      <div className="text-[10px] text-[#64748B]">Room No.</div>
+                      <div className="text-[10px] text-[#52655F]">Room No.</div>
                     </div>
                     <div className="flex flex-col items-center">
                       <Building2 className="w-5 h-5 text-[#006A62] mb-1" />
-                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#101820]">
+                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#06281F]">
                         {active.floor?.label || '2nd Floor'}
                       </div>
-                      <div className="text-[10px] text-[#64748B]">Floor</div>
+                      <div className="text-[10px] text-[#52655F]">Floor</div>
                     </div>
                     <div className="flex flex-col items-center">
                       <Wifi className="w-5 h-5 text-[#006A62] mb-1" />
-                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#101820]">
+                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#06281F]">
                         {active.property?.hasWifi ? 'Yes' : 'No'}
                       </div>
-                      <div className="text-[10px] text-[#64748B]">Wi-Fi</div>
+                      <div className="text-[10px] text-[#52655F]">Wi-Fi</div>
                     </div>
                     <div className="flex flex-col items-center">
                       <Utensils className="w-5 h-5 text-[#006A62] mb-1" />
-                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#101820]">
+                      <div className="font-heading font-extrabold text-xs sm:text-sm text-[#06281F]">
                         {active.property?.hasFood ? 'Yes' : 'No'}
                       </div>
-                      <div className="text-[10px] text-[#64748B]">Food</div>
+                      <div className="text-[10px] text-[#52655F]">Food</div>
                     </div>
                   </div>
                 </div>
 
                 {/* Quick Actions 5 Pastel Square Tiles matching Reference Image 6 */}
                 <div className="space-y-2">
-                  <h3 className="font-heading font-bold text-base text-[#101820]">Quick Actions</h3>
+                  <h3 className="font-heading font-bold text-base text-[#06281F]">Quick Actions</h3>
                   <div className="grid grid-cols-5 gap-2 sm:gap-3">
                     {quickTiles.map((tile) => {
                       const Icon = tile.icon;
@@ -277,7 +277,7 @@ export default function MyStayPage() {
                           className={`${tile.bg} rounded-2xl p-2 sm:p-3.5 flex flex-col items-center justify-center text-center hover:scale-[1.03] transition shadow-2xs`}
                         >
                           <Icon className={`w-6 h-6 ${tile.color} mb-1`} />
-                          <span className="text-[10px] sm:text-xs font-bold text-[#101820] leading-tight">
+                          <span className="text-[10px] sm:text-xs font-bold text-[#06281F] leading-tight">
                             {tile.label}
                           </span>
                         </Link>
@@ -291,15 +291,15 @@ export default function MyStayPage() {
                   <div className="hz-card p-4 space-y-2">
                     <div className="text-xs font-bold uppercase text-[#008B80]">Financial Summary</div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-[#64748B]">Monthly Rent</span>
+                      <span className="text-[#52655F]">Monthly Rent</span>
                       <span className="font-bold">{formatINR(active.monthlyRentPaise)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-[#64748B]">Outstanding Dues</span>
-                      <span className="font-extrabold text-[#DC2626]">{formatINR(active.outstandingDuesPaise)}</span>
+                      <span className="text-[#52655F]">Outstanding Dues</span>
+                      <span className="font-extrabold text-[#B42318]">{formatINR(active.outstandingDuesPaise)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-[#64748B]">Deposit Held</span>
+                      <span className="text-[#52655F]">Deposit Held</span>
                       <span className="font-bold text-[#006A62]">{formatINR(active.deposit?.amountHeldPaise || active.securityDepositPaise)}</span>
                     </div>
                   </div>
@@ -326,13 +326,13 @@ export default function MyStayPage() {
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-[#64748B]">Ask warden for Wi-Fi credentials.</p>
+                      <p className="text-xs text-[#52655F]">Ask warden for Wi-Fi credentials.</p>
                     )}
                     <div className="pt-1 border-t border-slate-100 space-y-1 text-xs">
                       {(active.property?.emergencyContacts || []).map((c, idx) => (
                         <div key={idx} className="flex items-center justify-between">
-                          <span className="text-[#64748B]">{c.label}</span>
-                          <span className="font-semibold text-[#101820] inline-flex items-center gap-1">
+                          <span className="text-[#52655F]">{c.label}</span>
+                          <span className="font-semibold text-[#06281F] inline-flex items-center gap-1">
                             <Phone className="w-3 h-3 text-[#006A62]" /> {c.phone}
                           </span>
                         </div>
@@ -350,13 +350,13 @@ export default function MyStayPage() {
                       </Link>
                     </div>
                     {(active.announcements || []).slice(0, 2).map((ann) => (
-                      <div key={ann._id} className="p-2.5 rounded-xl bg-[#EAF9F6]/70 text-xs">
+                      <div key={ann._id} className="p-2.5 rounded-xl bg-[#E6F7F2]/70 text-xs">
                         <div className="font-bold text-[#06281F]">{ann.title}</div>
-                        <div className="text-[#64748B] line-clamp-2 mt-0.5">{ann.body}</div>
+                        <div className="text-[#52655F] line-clamp-2 mt-0.5">{ann.body}</div>
                       </div>
                     ))}
                     {(!active.announcements || active.announcements.length === 0) && (
-                      <p className="text-xs text-[#64748B]">No recent property announcements.</p>
+                      <p className="text-xs text-[#52655F]">No recent property announcements.</p>
                     )}
                   </div>
                 </div>
@@ -366,13 +366,13 @@ export default function MyStayPage() {
             {/* Stay History Section matching Reference Image 6 */}
             <div className="space-y-2.5 pt-1">
               <div className="flex items-center justify-between">
-                <h3 className="font-heading font-bold text-base text-[#101820]">Stay History</h3>
+                <h3 className="font-heading font-bold text-base text-[#06281F]">Stay History</h3>
                 <Link to="/my-stay/history" className="text-xs font-bold text-[#008B80] hover:underline">
                   View All →
                 </Link>
               </div>
               {past.length === 0 ? (
-                <p className="text-xs text-[#64748B]">No past stays completed yet.</p>
+                <p className="text-xs text-[#52655F]">No past stays completed yet.</p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {past.slice(0, 2).map((s) => {
@@ -393,21 +393,21 @@ export default function MyStayPage() {
                           className="w-20 h-16 rounded-xl object-cover shrink-0"
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="font-heading font-bold text-sm text-[#101820] truncate">
+                          <div className="font-heading font-bold text-sm text-[#06281F] truncate">
                             {s.property?.name}
                           </div>
-                          <div className="text-[11px] text-[#64748B] truncate">
+                          <div className="text-[11px] text-[#52655F] truncate">
                             {s.property?.locality}, {s.property?.city}
                           </div>
-                          <div className="text-[11px] text-[#64748B] mt-0.5">
+                          <div className="text-[11px] text-[#52655F] mt-0.5">
                             {formatDateIN(s.checkInDate)} – {formatDateIN(s.actualCheckoutDate || s.expectedCheckoutDate)} ({days} Days)
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#15803D] text-[10px] font-bold">
                             <Check className="w-3 h-3" /> Completed
                           </span>
-                          <div className="font-heading font-extrabold text-sm text-[#101820] mt-1">
+                          <div className="font-heading font-extrabold text-sm text-[#06281F] mt-1">
                             {formatINR(totalPaidEst)}
                           </div>
                         </div>
@@ -429,12 +429,12 @@ export default function MyStayPage() {
               upcoming.map((b) => (
                 <Link key={b._id} to={`/bookings/${b._id}`} className="hz-card p-4 flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="font-heading font-bold text-base text-[#101820]">{b.property?.name}</h3>
-                    <p className="text-xs text-[#64748B]">
+                    <h3 className="font-heading font-bold text-base text-[#06281F]">{b.property?.name}</h3>
+                    <p className="text-xs text-[#52655F]">
                       Bed {b.bed?.bedNumber} • Room {b.room?.roomNumber} • Move-in {formatDateIN(b.moveInDate)}
                     </p>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#EAF9F6] text-[#008B80] text-xs font-bold">
+                  <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#008B80] text-xs font-bold">
                     {b.status}
                   </span>
                 </Link>
@@ -451,8 +451,8 @@ export default function MyStayPage() {
               past.map((s) => (
                 <div key={s._id} className="hz-card p-4 flex items-center justify-between">
                   <div>
-                    <h3 className="font-heading font-bold text-base text-[#101820]">{s.property?.name}</h3>
-                    <p className="text-xs text-[#64748B]">
+                    <h3 className="font-heading font-bold text-base text-[#06281F]">{s.property?.name}</h3>
+                    <p className="text-xs text-[#52655F]">
                       {s.stayNumber} • {formatDateIN(s.checkInDate)} – {formatDateIN(s.actualCheckoutDate || s.expectedCheckoutDate)}
                     </p>
                   </div>

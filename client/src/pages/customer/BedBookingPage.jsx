@@ -136,15 +136,24 @@ export default function BedBookingPage() {
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-5 space-y-6">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#06281F] cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back to {property.name}
-        </button>
-        <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#EAF9F6] text-[#008B80]">
+      {/* Stitch HZ-RES-016-V5 Deep Forest Bed Selector Header */}
+      <div className="bg-[#06281F] text-white rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ABCEC0] hover:text-white cursor-pointer mb-2"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to {property.name}
+          </button>
+          <h1 className="font-heading text-xl sm:text-2xl font-semibold">
+            Select your bed — <span className="text-[#02D8B4]">{property.name}</span>
+          </h1>
+          <p className="text-xs text-[#ABCEC0] mt-0.5">
+            Building → Floor → Room → Exact Bed with atomic reservation lock.
+          </p>
+        </div>
+        <span className="text-xs font-medium px-3 py-1 rounded-full bg-[#16362C] border border-[#2D4D42] text-[#02D8B4]">
           Live Bed Availability
         </span>
       </div>
@@ -152,15 +161,7 @@ export default function BedBookingPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Interactive Visual Bed Map */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="hz-card p-5 space-y-4">
-            <div>
-              <h1 className="font-heading text-xl sm:text-2xl font-extrabold text-[#101820]">
-                Select Your Bed — {property.name}
-              </h1>
-              <p className="text-xs text-[#64748B] mt-1">
-                Property → Building → Floor → Room → Individual Bed (protected by atomic transaction lock)
-              </p>
-            </div>
+          <div className="bg-white rounded-2xl border border-[#D2E7DF] p-5 space-y-4">
 
             {/* Building & Floor Selectors */}
             <div className="flex flex-wrap gap-2">
@@ -175,7 +176,7 @@ export default function BedBookingPage() {
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                     activeBuildingId === b._id
                       ? 'bg-[#06281F] text-white border-[#06281F]'
-                      : 'bg-white text-[#101820] border-slate-200'
+                      : 'bg-white text-[#06281F] border-slate-200'
                   }`}
                 >
                   {b.name} ({b.code})
@@ -192,7 +193,7 @@ export default function BedBookingPage() {
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
                     activeFloorId === f._id
                       ? 'bg-[#008B80] text-white border-[#008B80]'
-                      : 'bg-[#F3FFF9] text-[#64748B] border-slate-200'
+                      : 'bg-[#F3FFF9] text-[#52655F] border-slate-200'
                   }`}
                 >
                   {f.label}
@@ -205,7 +206,7 @@ export default function BedBookingPage() {
               {Object.entries(BED_STATE_META).map(([status, meta]) => {
                 const Icon = meta.icon;
                 return (
-                  <span key={status} className="inline-flex items-center gap-1 text-[#64748B] font-medium">
+                  <span key={status} className="inline-flex items-center gap-1 text-[#52655F] font-medium">
                     <Icon className="w-3.5 h-3.5" />
                     {meta.label}
                   </span>
@@ -221,10 +222,10 @@ export default function BedBookingPage() {
                   <div key={room._id} className="p-4 rounded-2xl border border-slate-200 bg-[#F8FAFC] space-y-3">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div>
-                        <h3 className="font-heading font-bold text-sm text-[#101820]">
+                        <h3 className="font-heading font-bold text-sm text-[#06281F]">
                           Room {room.roomNumber} • {room.sharingType} Sharing
                         </h3>
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-[11px] text-[#52655F]">
                           {room.isAc ? 'Air Conditioned' : 'Non-AC'} • {room.hasAttachedBath ? 'Attached Bath' : 'Common Bath'}
                         </p>
                       </div>
@@ -284,10 +285,10 @@ export default function BedBookingPage() {
 
         {/* Right: Booking Details & Summary Form */}
         <form onSubmit={handleConfirmBooking} className="lg:col-span-5 hz-card p-5 space-y-4 lg:sticky lg:top-20">
-          <h2 className="font-heading font-bold text-lg text-[#101820]">Booking Summary</h2>
+          <h2 className="font-heading font-bold text-lg text-[#06281F]">Booking Summary</h2>
 
           {selectedBed ? (
-            <div className="p-3.5 rounded-2xl bg-[#EAF9F6] border border-[#02D8B4]/40 flex items-center justify-between">
+            <div className="p-3.5 rounded-2xl bg-[#E6F7F2] border border-[#02D8B4]/40 flex items-center justify-between">
               <div>
                 <div className="text-xs font-bold text-[#008B80]">Selected Bed</div>
                 <div className="font-heading font-extrabold text-base text-[#06281F]">
@@ -298,20 +299,20 @@ export default function BedBookingPage() {
                 <div className="font-heading font-extrabold text-base text-[#006A62]">
                   {formatINR(selectedBed.monthlyRentPaise)}/mo
                 </div>
-                <div className="text-[11px] text-[#64748B]">
+                <div className="text-[11px] text-[#52655F]">
                   Deposit: {formatINR(selectedBed.depositPaise ?? property.securityDepositPaise)}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-xs text-[#64748B] text-center">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-xs text-[#52655F] text-center">
               Tap an available green bed on the left to continue.
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#64748B] mb-1">
+              <label className="block text-xs font-semibold text-[#52655F] mb-1">
                 <Calendar className="w-3.5 h-3.5 inline mr-1" /> Move-in Date
               </label>
               <input
@@ -323,7 +324,7 @@ export default function BedBookingPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#64748B] mb-1">Stay Duration</label>
+              <label className="block text-xs font-semibold text-[#52655F] mb-1">Stay Duration</label>
               <select
                 value={intendedStayMonths}
                 onChange={(e) => setIntendedStayMonths(Number(e.target.value))}
@@ -372,7 +373,7 @@ export default function BedBookingPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#64748B] mb-1">Coupon / Promo Code</label>
+            <label className="block text-xs font-semibold text-[#52655F] mb-1">Coupon / Promo Code</label>
             <input
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
@@ -383,11 +384,11 @@ export default function BedBookingPage() {
 
           <div className="p-3.5 rounded-2xl bg-[#F3FFF9] space-y-1.5 text-xs">
             <div className="flex justify-between">
-              <span className="text-[#64748B]">Monthly Rent</span>
+              <span className="text-[#52655F]">Monthly Rent</span>
               <span className="font-bold">{formatINR(selectedBed?.monthlyRentPaise || property.startingRentPaise)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">Security Deposit</span>
+              <span className="text-[#52655F]">Security Deposit</span>
               <span className="font-bold">{formatINR(selectedBed?.depositPaise ?? property.securityDepositPaise)}</span>
             </div>
             <div className="flex justify-between pt-1.5 border-t border-slate-200 text-sm">
@@ -396,7 +397,7 @@ export default function BedBookingPage() {
             </div>
           </div>
 
-          <label className="flex items-start gap-2.5 text-xs text-[#64748B] cursor-pointer">
+          <label className="flex items-start gap-2.5 text-xs text-[#52655F] cursor-pointer">
             <input
               type="checkbox"
               checked={termsAccepted}

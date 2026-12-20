@@ -179,19 +179,19 @@ export function ProfilePage({ initialSection = 'overview' }) {
             <div className="grid grid-cols-4 gap-2 px-4 py-3 text-center bg-white">
               <div>
                 <div className="font-heading text-base font-extrabold text-[#06281F]">{counts.ALL || 0}</div>
-                <div className="text-[10px] font-medium text-[#64748B]">Total Stays</div>
+                <div className="text-[10px] font-medium text-[#52655F]">Total Stays</div>
               </div>
               <div>
                 <div className="font-heading text-base font-extrabold text-[#008B80]">{counts.UPCOMING || 0}</div>
-                <div className="text-[10px] font-medium text-[#64748B]">Upcoming</div>
+                <div className="text-[10px] font-medium text-[#52655F]">Upcoming</div>
               </div>
               <div>
                 <div className="font-heading text-base font-extrabold text-[#006A62]">{counts.COMPLETED || 0}</div>
-                <div className="text-[10px] font-medium text-[#64748B]">Completed</div>
+                <div className="text-[10px] font-medium text-[#52655F]">Completed</div>
               </div>
               <div>
                 <div className="font-heading text-base font-extrabold text-rose-500">{savedCount}</div>
-                <div className="text-[10px] font-medium text-[#64748B]">Saved</div>
+                <div className="text-[10px] font-medium text-[#52655F]">Saved</div>
               </div>
             </div>
           </div>
@@ -207,7 +207,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   className={`flex items-center justify-between px-4 py-3 text-sm transition ${
                     item.highlight
                       ? 'bg-[#D1FAE5]/55 text-[#06281F] font-semibold'
-                      : 'text-[#101820] font-medium hover:bg-slate-50'
+                      : 'text-[#06281F] font-medium hover:bg-slate-50'
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -216,7 +216,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   </span>
                   <span className="flex items-center gap-2">
                     {item.badgeCount > 0 && (
-                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center">
+                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#B42318] text-white text-[11px] font-bold flex items-center justify-center">
                         {item.badgeCount}
                       </span>
                     )}
@@ -235,7 +235,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="flex items-center justify-between px-4 py-3 text-sm font-medium text-[#101820] hover:bg-slate-50 transition"
+                  className="flex items-center justify-between px-4 py-3 text-sm font-medium text-[#06281F] hover:bg-slate-50 transition"
                 >
                   <span className="flex items-center gap-3">
                     <Icon className={`w-5 h-5 ${item.color}`} />
@@ -243,7 +243,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   </span>
                   <span className="flex items-center gap-2">
                     {item.pill && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#15803D] text-[11px] font-bold">
                         {item.pill}
                       </span>
                     )}
@@ -256,7 +256,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
 
           {/* Card Group 3: Account Management Sub-screens */}
           <div className="hz-card overflow-hidden divide-y divide-slate-100">
-            <div className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B] bg-slate-50/70">
+            <div className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#52655F] bg-slate-50/70">
               Account Preferences
             </div>
             {accountMenu.map((m) => {
@@ -267,7 +267,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   key={m.key}
                   to={m.to}
                   className={`flex items-center justify-between px-4 py-3 text-sm transition ${
-                    active ? 'bg-[#EAF9F6] text-[#06281F] font-bold' : 'text-[#101820] font-medium hover:bg-slate-50'
+                    active ? 'bg-[#E6F7F2] text-[#06281F] font-bold' : 'text-[#06281F] font-medium hover:bg-slate-50'
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -283,7 +283,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
           <button
             type="button"
             onClick={() => handleLogout(false)}
-            className="w-full py-3.5 rounded-2xl bg-[#EAF9F6] hover:bg-red-50 text-[#DC2626] font-bold text-sm flex items-center justify-center gap-2 border border-emerald-100 transition cursor-pointer"
+            className="w-full py-3.5 rounded-full bg-[#E6F7F2] hover:bg-red-50 text-[#B42318] font-medium text-sm flex items-center justify-center gap-2 border border-[#D2E7DF] transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" /> Logout
           </button>
@@ -302,14 +302,14 @@ export function ProfilePage({ initialSection = 'overview' }) {
           )}
           {section === 'overview' && (
             <div className="space-y-4">
-              <h2 className="font-heading font-bold text-xl text-[#101820]">Account Overview</h2>
+              <h2 className="font-heading font-bold text-xl text-[#06281F]">Account Overview</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div className="p-4 rounded-2xl bg-[#F3FFF9]">
-                  <div className="text-xs text-[#64748B]">Preferred City</div>
-                  <div className="font-bold text-[#101820] mt-0.5">{user?.preferredCity || 'Hyderabad'}</div>
+                  <div className="text-xs text-[#52655F]">Preferred City</div>
+                  <div className="font-bold text-[#06281F] mt-0.5">{user?.preferredCity || 'Hyderabad'}</div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#F3FFF9]">
-                  <div className="text-xs text-[#64748B]">Referral Code</div>
+                  <div className="text-xs text-[#52655F]">Referral Code</div>
                   <div className="font-bold text-[#008B80] mt-0.5">{user?.referralCode || 'HZUSER'}</div>
                 </div>
               </div>
@@ -338,25 +338,75 @@ export function ProfilePage({ initialSection = 'overview' }) {
                 e.preventDefault();
                 updateProfileMut.mutate({ fullName, preferredCity });
               }}
-              className="space-y-4 max-w-md"
+              className="space-y-5"
             >
-              <h2 className="font-heading font-bold text-xl">Edit Profile</h2>
-              <div>
-                <label className="block text-xs font-semibold text-[#64748B] mb-1">Full Name</label>
-                <input value={fullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              {/* Stitch HZ-RES-046-V6 Deep Forest Header */}
+              <div className="bg-[#06281F] text-white rounded-2xl p-5 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#02D8B4]">
+                    EDIT PROFILE
+                  </p>
+                  <h2 className="font-heading text-2xl font-semibold mt-0.5">
+                    Your identity. <span className="text-[#02D8B4]">Your way.</span>
+                  </h2>
+                  <p className="text-xs text-[#ABCEC0] mt-1">
+                    Keep your Hostelzzz profile accurate for bookings &amp; stay records.
+                  </p>
+                </div>
+                <div className="w-14 h-14 rounded-full bg-[#16362C] border-2 border-[#02D8B4] text-[#02D8B4] font-heading text-xl font-semibold flex items-center justify-center shrink-0">
+                  {(fullName || 'A')[0]?.toUpperCase()}
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#64748B] mb-1">Preferred City</label>
-                <select value={preferredCity} onChange={(e) => setEditCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
-                  <option value="Hyderabad">Hyderabad</option>
-                  <option value="Bengaluru">Bengaluru</option>
-                  <option value="Pune">Pune</option>
-                  <option value="Chennai">Chennai</option>
-                </select>
+
+              <div className="space-y-4 max-w-lg">
+                <div className="space-y-3">
+                  <h3 className="font-heading font-semibold text-sm text-[#06281F]">Personal information</h3>
+                  <div>
+                    <label className="block text-xs font-medium text-[#52655F] mb-1">Full name</label>
+                    <input
+                      value={fullName}
+                      onChange={(e) => setEditFullName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#52655F] mb-1">Preferred city</label>
+                    <select
+                      value={preferredCity}
+                      onChange={(e) => setEditCity(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                    >
+                      <option value="Hyderabad">Hyderabad</option>
+                      <option value="Visakhapatnam">Visakhapatnam</option>
+                      <option value="Vijayawada">Vijayawada</option>
+                      <option value="Bengaluru">Bengaluru</option>
+                      <option value="Chennai">Chennai</option>
+                      <option value="Pune">Pune</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pt-2 border-t border-[#D2E7DF]">
+                  <h3 className="font-heading font-semibold text-sm text-[#06281F]">Contact information</h3>
+                  <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between text-xs">
+                    <span className="text-[#06281F]">{user?.phone || '+91 98••• ••210'}</span>
+                    <span className="inline-flex items-center gap-1 font-medium text-[#006A62]">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] flex items-center justify-between text-xs">
+                    <span className="text-[#06281F]">{user?.email || 'No email linked'}</span>
+                    <span className="text-[#52655F]">Account email</span>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#06281F] hover:bg-[#006A62] text-white text-sm font-medium transition cursor-pointer"
+                >
+                  Save changes
+                </button>
               </div>
-              <button type="submit" className="px-5 py-2.5 rounded-xl hz-primary-gradient text-white text-sm font-bold cursor-pointer">
-                Save Changes
-              </button>
             </form>
           )}
 
@@ -367,8 +417,8 @@ export function ProfilePage({ initialSection = 'overview' }) {
                 {(user?.savedAddresses || []).map((a) => (
                   <div key={a._id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between">
                     <div>
-                      <div className="font-bold text-sm text-[#101820]">{a.label}</div>
-                      <div className="text-xs text-[#64748B]">{a.line1}, {a.city}, {a.state} - {a.pincode}</div>
+                      <div className="font-bold text-sm text-[#06281F]">{a.label}</div>
+                      <div className="text-xs text-[#52655F]">{a.line1}, {a.city}, {a.state} - {a.pincode}</div>
                     </div>
                     <button type="button" onClick={() => deleteAddressMut.mutate(a._id)} className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl cursor-pointer">
                       <Trash2 className="w-4 h-4" />
@@ -398,7 +448,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
           {section === 'payment-methods' && (
             <div className="space-y-3">
               <h2 className="font-heading font-bold text-xl">Payment Methods</h2>
-              <p className="text-sm text-[#64748B]">
+              <p className="text-sm text-[#52655F]">
                 For PCI-DSS security compliance, Hostelzzz never stores raw credit/debit card numbers or CVV codes. All online UPI, Card, and Netbanking payments are processed directly via Razorpay Checkout.
               </p>
             </div>
@@ -408,7 +458,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
             <div className="space-y-4 max-w-md">
               <h2 className="font-heading font-bold text-xl">App Language & Settings</h2>
               <div>
-                <label className="block text-xs font-semibold text-[#64748B] mb-1">Language</label>
+                <label className="block text-xs font-semibold text-[#52655F] mb-1">Language</label>
                 <select
                   value={i18n.language}
                   onChange={(e) => {
@@ -429,13 +479,13 @@ export function ProfilePage({ initialSection = 'overview' }) {
           {section === 'privacy' && (
             <div className="space-y-4">
               <h2 className="font-heading font-bold text-xl">Privacy & Active Sessions</h2>
-              <p className="text-sm text-[#64748B]">
+              <p className="text-sm text-[#52655F]">
                 Your refresh tokens are stored as HttpOnly rotated cookies. You can revoke every active session across all phones and browsers below.
               </p>
               <button
                 type="button"
                 onClick={() => handleLogout(true)}
-                className="px-4 py-2.5 rounded-xl bg-[#DC2626] text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-[#B42318] text-white text-xs font-bold cursor-pointer"
               >
                 Logout From All Devices
               </button>
@@ -550,6 +600,7 @@ export function SavedStaysPage() {
 
 export function NotificationsPage() {
   const queryClient = useQueryClient();
+  const [filter, setFilter] = useState('ALL');
   const q = useQuery({ queryKey: ['notifications'], queryFn: authService.listNotifications });
   const readMut = useMutation({
     mutationFn: (id) => authService.markNotificationRead(id),
@@ -557,33 +608,81 @@ export function NotificationsPage() {
   });
 
   const list = q.data?.notifications || [];
+  const unreadCount = list.filter((n) => !n.isRead).length;
+  const filtered = filter === 'UNREAD' ? list.filter((n) => !n.isRead) : list;
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Notifications</h1>
-        {list.length > 0 && (
-          <button type="button" onClick={() => readMut.mutate('all')} className="text-xs font-bold text-[#008B80] cursor-pointer">
-            Mark All Read
-          </button>
-        )}
+    <div className="max-w-3xl mx-auto px-4 py-4 md:py-6 space-y-4">
+      {/* Stitch HZ-RES-047-V5 Deep Forest Header */}
+      <div className="bg-[#06281F] text-white rounded-2xl p-5 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#02D8B4]">
+              NOTIFICATIONS
+            </p>
+            <h1 className="font-heading text-2xl font-semibold mt-0.5">
+              What matters. <span className="text-[#02D8B4]">When it matters.</span>
+            </h1>
+          </div>
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => readMut.mutate('all')}
+              className="px-3 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] text-[11px] font-medium text-[#8CF4E7] cursor-pointer shrink-0"
+            >
+              Mark all read
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 text-xs">
+          <div className="p-2.5 rounded-xl bg-[#16362C] border border-[#2D4D42]">
+            <div className="font-heading text-lg font-semibold text-white tabular-nums">{unreadCount}</div>
+            <div className="text-[11px] text-[#ABCEC0]">Unread updates</div>
+          </div>
+          <div className="p-2.5 rounded-xl bg-[#16362C] border border-[#2D4D42]">
+            <div className="font-heading text-lg font-semibold text-[#02D8B4] tabular-nums">{list.length}</div>
+            <div className="text-[11px] text-[#ABCEC0]">Total alerts</div>
+          </div>
+        </div>
       </div>
+
+      <div className="flex gap-2">
+        {[
+          { key: 'ALL', label: 'All' },
+          { key: 'UNREAD', label: `Unread (${unreadCount})` },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setFilter(t.key)}
+            className={`px-4 py-1.5 rounded-full text-xs font-medium border cursor-pointer ${
+              filter === t.key ? 'bg-[#06281F] text-white border-[#06281F]' : 'bg-white text-[#06281F] border-[#D2E7DF]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {q.isLoading ? (
         <PageSkeleton rows={3} />
-      ) : list.length === 0 ? (
-        <EmptyState icon={Bell} title="All caught up!" description="You have no notifications." />
+      ) : filtered.length === 0 ? (
+        <EmptyState icon={Bell} title="All caught up!" description="You have no notifications here." />
       ) : (
         <div className="space-y-2.5">
-          {list.map((n) => (
+          {filtered.map((n) => (
             <div
               key={n._id}
               onClick={() => !n.isRead && readMut.mutate(n._id)}
-              className={`hz-card p-4 cursor-pointer border-l-4 ${n.isRead ? 'border-l-slate-200 opacity-80' : 'border-l-[#006A62]'}`}
+              className={`bg-white rounded-2xl border p-4 cursor-pointer transition ${
+                n.isRead ? 'border-[#D2E7DF] opacity-80' : 'border-[#006A62] bg-[#F3FFF9]'
+              }`}
             >
-              <div className="flex items-center justify-between">
-                <h3 className="font-heading font-bold text-sm text-[#101820]">{n.title}</h3>
-                <span className="text-[11px] text-[#64748B]">{formatDateIN(n.createdAt)}</span>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-heading font-semibold text-sm text-[#06281F]">{n.title}</h3>
+                <span className="text-[11px] text-[#52655F] shrink-0">{formatDateIN(n.createdAt)}</span>
               </div>
-              <p className="text-xs text-[#64748B] mt-1">{n.message}</p>
+              <p className="text-xs text-[#52655F] mt-1">{n.message}</p>
             </div>
           ))}
         </div>
@@ -640,10 +739,10 @@ export function SupportPage() {
           <div key={t._id} className="hz-card p-4 flex items-center justify-between">
             <div>
               <div className="text-xs font-bold text-[#008B80]">{t.ticketNumber} • {t.category}</div>
-              <div className="font-heading font-bold text-sm text-[#101820]">{t.subject}</div>
-              <div className="text-xs text-[#64748B]">{t.description}</div>
+              <div className="font-heading font-bold text-sm text-[#06281F]">{t.subject}</div>
+              <div className="text-xs text-[#52655F]">{t.description}</div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#EAF9F6] text-[#06281F] text-xs font-bold">{t.status}</span>
+            <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#06281F] text-xs font-bold">{t.status}</span>
           </div>
         ))}
       </div>
