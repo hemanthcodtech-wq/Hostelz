@@ -3,21 +3,36 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  ArrowRight,
+  Bath,
   BedDouble,
+  BookOpen,
   Calendar,
-  Check,
+  CalendarSync,
+  CheckCircle2,
+  ChevronDown,
+  Fingerprint,
   Heart,
+  HeartHandshake,
+  Images,
+  Info,
+  LayoutGrid,
+  ListChecks,
   MapPin,
   MessageSquare,
+  Navigation,
+  Phone,
   Share2,
   ShieldCheck,
   Star,
+  Ticket,
   Utensils,
+  Wallet,
   Wifi,
   X,
 } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Navigation, Pagination } from 'swiper/modules';
+import { Navigation as SwiperNav, Pagination } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
@@ -77,6 +92,15 @@ export default function PropertyDetailsPage() {
   const rooms = inventory?.rooms || [];
   const availableBeds = beds.filter((b) => b.status === 'AVAILABLE');
   const images = property.images?.length ? property.images : [{ url: '/images/room-lakeview.jpg', caption: property.name }];
+  const lowestRoom = rooms.length
+    ? rooms.slice().sort((a, b) => (a.baseRentPaise || 0) - (b.baseRentPaise || 0))[0]
+    : null;
+  const lowestRoomFreeCount = lowestRoom
+    ? beds.filter((b) => b.room === lowestRoom._id && b.status === 'AVAILABLE').length
+    : 0;
+  const moveInTotal = (property.startingRentPaise || 0) + (property.securityDepositPaise || 0);
+  const bedVizTotal = Math.min(Math.max(beds.length, 5), 8);
+  const bedVizFree = Math.min(availableBeds.length, bedVizTotal);
 
   const handleShare = async () => {
     try {
@@ -87,303 +111,677 @@ export default function PropertyDetailsPage() {
     }
   };
 
+  const formatPropType = (t) =>
+    t === 'CO_LIVING' ? 'Co-living' : t === 'HOSTEL' ? 'Hostel' : t === 'LONG_STAY' ? 'Long stay' : 'PG';
+
+  const formatGender = (g) =>
+    g === 'BOYS' ? "Men's" : g === 'GIRLS' ? "Women's" : 'Unisex';
+
+  const amenities = [
+    { label: 'High-speed Wi-Fi', ok: property.hasWifi, icon: Wifi },
+    { label: 'Food available', ok: property.hasFood, icon: Utensils },
+    { label: '24/7 CCTV', ok: property.hasCctv, icon: ShieldCheck },
+    { label: 'Attached bath', ok: property.hasAttachedBath, icon: Bath },
+    { label: 'Study lounge', ok: true, icon: BookOpen },
+    { label: 'Biometric access', ok: true, icon: Fingerprint },
+  ];
+
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-4 md:py-8">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between mb-4">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#06281F] hover:text-[#006A62] cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back
-        </button>
+    <div className="bg-white md:bg-[#F3FFF9] min-h-full">
+      {/* 1. SIGNATURE DEEP FOREST PROPERTY HEADER */}
+      <header className="relative overflow-hidden bg-[#06281F] text-white pt-4 pb-6 md:pt-7 md:pb-8 rounded-b-[28px] md:rounded-b-none">
+        <div
+          className="pointer-events-none absolute -top-14 -right-10 w-44 h-44 md:w-72 md:h-72 rounded-full border border-dashed border-[#2D4D42]/60"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute bottom-0 left-6 w-20 h-16 border-t border-l border-r border-[#2D4D42]/30 rounded-t-sm"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute bottom-3 inset-x-0 border-t border-dashed border-[#2D4D42]/40"
+          aria-hidden="true"
+        />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleShare}
-            className="p-2.5 rounded-full bg-white border border-[#D2E7DF] hover:bg-[#F3FFF9] cursor-pointer"
-            aria-label="Share property"
-          >
-            <Share2 className="w-4 h-4 text-[#06281F]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!user) return navigate('/login');
-              saveMutation.mutate(property._id);
-            }}
-            className="p-2.5 rounded-full bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer"
-            aria-label="Save property"
-          >
-            <Heart
-              className={`w-4 h-4 ${property.isSaved ? 'fill-rose-500 text-rose-500' : 'text-[#06281F]'}`}
-            />
-          </button>
-        </div>
-      </div>
+        <div className="relative z-10 max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 flex flex-col gap-5">
+          {/* Top Navigation & Actions Row */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Go back"
+                className="w-11 h-11 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="font-headline text-lg font-semibold text-white leading-tight">Property details</h1>
+                <p className="text-xs text-[#ABCEC0]">Find your place to belong.</p>
+              </div>
+            </div>
 
-      {/* Main 2-Column Layout on Desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 space-y-6">
-          {/* Gallery */}
-          <div className="rounded-[24px] overflow-hidden shadow-md bg-slate-100">
-            <Swiper modules={[Navigation, Pagination]} navigation pagination={{ clickable: true }}>
-              {images.map((img, idx) => (
-                <SwiperSlide key={idx}>
-                  <button
-                    type="button"
-                    onClick={() => setLightboxUrl(img.url)}
-                    className="w-full block relative cursor-zoom-in"
-                  >
-                    <img
-                      src={img.url}
-                      alt={img.caption || property.name}
-                      className="w-full h-64 sm:h-80 lg:h-[420px] object-cover"
-                    />
-                  </button>
-                </SwiperSlide>
-              ))}
-            </Swiper>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label={`Share ${property.name}`}
+                className="w-11 h-11 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+              >
+                <Share2 className="w-5 h-5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) return navigate('/login');
+                  saveMutation.mutate(property._id);
+                }}
+                aria-pressed={Boolean(property.isSaved)}
+                aria-label={property.isSaved ? `Remove ${property.name} from Saved stays` : `Save ${property.name}`}
+                className="w-11 h-11 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+              >
+                <Heart className={`w-5 h-5 ${property.isSaved ? 'fill-[#02D8B4] text-[#02D8B4]' : 'text-white'}`} />
+              </button>
+            </div>
           </div>
 
-          {/* Header Summary */}
-          <div className="hz-card p-5 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Hero Property Identity */}
+          <div className="space-y-2">
+            <div>
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#ABCEC0]">
+                Discover your next home
+              </span>
+              <p className="font-headline text-2xl sm:text-3xl md:text-4xl font-semibold text-white mt-1 leading-tight">
+                {property.name}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start gap-1.5 min-w-0">
+                <MapPin className="w-4 h-4 text-[#02D8B4] shrink-0 mt-0.5" />
+                <p className="text-xs sm:text-sm text-[#ABCEC0]">{property.addressLine}</p>
+              </div>
+              <a
+                href={`https://maps.google.com/?q=${encodeURIComponent(property.addressLine || property.name)}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Get directions to ${property.name}`}
+                className="w-10 h-10 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-[#02D8B4] shrink-0 hover:bg-[#003732] transition"
+              >
+                <Navigation className="w-4 h-4" />
+              </a>
+            </div>
+
+            {property.reviewsEnabled && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-sm">
+                  <Star className="w-4 h-4 fill-[#02D8B4] text-[#02D8B4]" />
+                  <span className="font-headline font-semibold text-white tabular-nums">
+                    {(property.ratingAvg || 4.7).toFixed(1)}
+                  </span>
+                  <span className="text-xs text-[#ABCEC0] tabular-nums">
+                    · {property.reviewsCount || reviews.length} reviews
+                  </span>
+                </div>
+                <a href="#reviews-section" className="text-xs font-medium text-[#02D8B4] hover:underline whitespace-nowrap">
+                  View reviews
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* MAIN CONTENT */}
+      <main className="max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 pt-5 pb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* LEFT / MAIN COLUMN */}
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-6">
+            {/* 2. Immersive Property Photography */}
+            <section aria-label="Property photography">
+              <div className="relative rounded-2xl overflow-hidden bg-[#F3FFF9] border border-[#DEE5E1] h-64 sm:h-80 lg:h-[400px]">
+                <Swiper
+                  modules={[SwiperNav, Pagination]}
+                  navigation
+                  pagination={{ clickable: true }}
+                  className="h-full w-full"
+                >
+                  {images.map((img, idx) => (
+                    <SwiperSlide key={idx}>
+                      <button
+                        type="button"
+                        onClick={() => setLightboxUrl(img.url)}
+                        className="w-full h-full block relative cursor-zoom-in"
+                      >
+                        <img
+                          src={img.url}
+                          alt={img.caption || property.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    </SwiperSlide>
+                  ))}
+                </Swiper>
+
+                <button
+                  type="button"
+                  onClick={() => setLightboxUrl(images[0]?.url)}
+                  className="absolute bottom-3 right-3 z-10 rounded-full bg-[#06281F] text-white px-3 py-1.5 inline-flex items-center gap-1.5 border border-[#2D4D42] text-xs font-medium hover:opacity-90 transition cursor-pointer"
+                >
+                  <Images className="w-4 h-4 text-[#02D8B4]" />
+                  <span>View photos ({images.length})</span>
+                </button>
+              </div>
+            </section>
+
+            {/* 3. Trust & Category Badges */}
+            <section aria-label="Property highlights" className="flex items-center gap-1.5 flex-wrap">
               {property.isVerified && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#006A62] text-white text-xs font-bold">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" /> Verified Property
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F7F2] border border-[#D2E7DF] px-2.5 py-1 text-xs font-medium text-[#006A62]">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Verified Property
                 </span>
               )}
-              <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#008B80] text-xs font-bold">
-                {property.propertyType} • {property.genderEligibility}
+              <span className="rounded-full bg-[#F3FFF9] border border-[#DEE5E1] px-2.5 py-1 text-xs font-medium text-[#06281F]">
+                {formatPropType(property.propertyType)} · {formatGender(property.genderEligibility)}
               </span>
               {property.isDemoListing && (
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-[#52655F] text-[11px] font-medium">
-                  Demo Showcase Listing
+                <span className="rounded-full bg-[#F3FFF9] border border-[#DEE5E1] px-2.5 py-1 text-xs font-medium text-[#52655F]">
+                  Demo Listing
                 </span>
               )}
-            </div>
+            </section>
 
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#06281F]">
-              {property.name}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-4 text-sm text-[#52655F]">
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#008B80]" />
-                {property.addressLine}
-              </span>
-              {property.reviewsEnabled && property.reviewsCount > 0 && (
-                <span className="inline-flex items-center gap-1 font-semibold text-[#06281F]">
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  {property.ratingAvg?.toFixed(1)} ({property.reviewsCount} reviews)
-                </span>
-              )}
-            </div>
-
-            <p className="text-sm text-[#06281F]/85 leading-relaxed pt-1">{property.description}</p>
-          </div>
-
-          {/* Amenities & Food Details */}
-          <div className="hz-card p-5 space-y-4">
-            <h2 className="font-heading text-lg font-bold text-[#06281F]">Amenities & Facilities</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { label: 'High-Speed Wi-Fi', ok: property.hasWifi, icon: Wifi },
-                { label: 'Food Available', ok: property.hasFood, icon: Utensils },
-                { label: '24/7 CCTV Security', ok: property.hasCctv, icon: ShieldCheck },
-                { label: 'Attached Bath', ok: property.hasAttachedBath, icon: BedDouble },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.label}
-                    className={`p-3 rounded-2xl border flex items-center gap-2.5 text-xs font-semibold ${
-                      item.ok ? 'border-emerald-200 bg-[#E6F7F2]/60 text-[#06281F]' : 'border-slate-100 text-slate-400 line-through'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 text-[#006A62] shrink-0" />
-                    <span>{item.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {property.hasFood && property.foodDetails?.description && (
-              <div className="p-3.5 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-xs text-[#06281F]">
-                <strong>Meal Plan:</strong> {property.foodDetails.description}
-              </div>
-            )}
-          </div>
-
-          {/* Room Types & Live Bed Preview */}
-          <div className="hz-card p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-heading text-lg font-bold text-[#06281F]">
-                Rooms & Live Bed Availability ({availableBeds.length} / {beds.length} free)
-              </h2>
-              <Link
-                to={`/booking/${property._id}/select-bed`}
-                className="text-xs font-bold text-[#008B80] hover:underline"
-              >
-                Open Visual Bed Selector →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {rooms.map((r) => {
-                const rBeds = beds.filter((b) => b.room === r._id);
-                const freeCount = rBeds.filter((b) => b.status === 'AVAILABLE').length;
-                return (
-                  <div key={r._id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-heading font-semibold text-sm text-[#06281F]">
-                        Room {r.roomNumber} ({r.sharingType})
+            {/* 4. Mobile Pricing at a Glance (also shown on desktop sidebar) */}
+            <section aria-label="Pricing at a glance" className="lg:hidden">
+              <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4 space-y-3">
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <span className="block text-xs text-[#52655F]">Listed rent from</span>
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-headline text-2xl font-semibold text-[#06281F] tabular-nums">
+                        {formatINR(property.startingRentPaise)}
                       </span>
-                      <span className="text-xs font-medium text-[#006A62]">{freeCount} bed(s) free</span>
-                    </div>
-                    <div className="text-xs text-[#52655F]">
-                      {r.isAc ? 'AC' : 'Non-AC'} • {r.hasAttachedBath ? 'Attached Bath' : 'Shared Bath'}
-                    </div>
-                    <div className="font-heading font-semibold text-sm text-[#06281F]">
-                      {formatINR(r.baseRentPaise)}/month
+                      <span className="text-xs text-[#52655F]">/ person / month</span>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                  <a href="#rooms-section" className="min-h-10 inline-flex items-center gap-1 text-[#006A62] text-xs font-medium hover:underline shrink-0">
+                    Explore rooms <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
 
-          {/* Policies, Security & House Rules */}
-          <div className="hz-card p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <h3 className="font-heading font-bold text-base text-[#06281F] mb-2">House Rules</h3>
-              <ul className="space-y-1.5 text-xs text-[#52655F] list-disc pl-4">
-                {(property.houseRules || []).map((rule, i) => (
-                  <li key={i}>{rule}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="space-y-2 text-xs text-[#52655F]">
-              <h3 className="font-heading font-bold text-base text-[#06281F]">Deposit & Refund Policy</h3>
-              <p>Security Deposit: <strong>{formatINR(property.securityDepositPaise)}</strong></p>
-              <p>Notice Period: <strong>{property.noticePeriodDays} days</strong></p>
-              <p>{policy?.cancellationRules?.summary || 'Full advance refund up to 72 hours before move-in.'}</p>
-              <p className="pt-1">Host Contact (Privacy Protected): <strong>{property.contactPhoneMasked || 'Available upon booking'}</strong></p>
-            </div>
-          </div>
+                {lowestRoom && lowestRoomFreeCount === 0 && (
+                  <div className="bg-[#F3FFF9] border border-[#DEE5E1] rounded-xl px-3 py-2 flex items-center gap-2 text-xs text-[#B45309]">
+                    <Info className="w-4 h-4 shrink-0" />
+                    <span>Lowest-priced room currently unavailable.</span>
+                  </div>
+                )}
+              </div>
+            </section>
 
-          {/* Reviews */}
-          {property.reviewsEnabled && (
-            <div className="hz-card p-5 space-y-3">
-              <h2 className="font-heading text-lg font-bold text-[#06281F]">
-                Resident Reviews ({reviews.length})
+            {/* 5. Editorial Property Description */}
+            <section aria-labelledby="description-heading" className="space-y-1.5">
+              <h2 id="description-heading" className="font-headline text-xl font-semibold text-[#06281F]">
+                A place that feels like home.
               </h2>
-              {reviews.length === 0 ? (
-                <p className="text-xs text-[#52655F]">No verified reviews published yet.</p>
-              ) : (
-                <div className="space-y-3">
-                  {reviews.map((rev) => (
-                    <div key={rev._id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm text-[#06281F]">{rev.user?.fullName || 'Resident'}</span>
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
-                          <Star className="w-3.5 h-3.5 fill-amber-400" /> {rev.rating}
+              <p className="text-sm text-[#52655F] leading-relaxed">{property.description}</p>
+            </section>
+
+            {/* 6. Amenities & Facilities */}
+            <section aria-labelledby="amenities-heading" className="space-y-3">
+              <div>
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
+                  MADE FOR EVERYDAY LIVING
+                </span>
+                <h2 id="amenities-heading" className="font-headline text-xl font-semibold text-[#06281F]">
+                  Amenities &amp; facilities
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 items-stretch">
+                {amenities.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.label}
+                      className={`bg-white border border-[#DEE5E1] rounded-2xl p-3 flex flex-col items-center text-center gap-2 ${
+                        item.ok ? '' : 'opacity-50'
+                      }`}
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                        <Icon className="w-5 h-5" />
+                      </span>
+                      <span className="text-xs font-medium text-[#06281F] leading-tight">{item.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 7. Food & Dining */}
+            {property.hasFood && (
+              <section aria-label="Food and dining">
+                <div className="bg-[#E6F7F2] border border-[#D2E7DF] rounded-2xl p-4 flex items-start gap-3">
+                  <span className="w-11 h-11 rounded-xl bg-white border border-[#D2E7DF] text-[#006A62] flex items-center justify-center shrink-0">
+                    <Utensils className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <h3 className="font-headline text-base font-semibold text-[#06281F]">Good food. Better days.</h3>
+                    <p className="text-xs sm:text-sm text-[#52655F]">
+                      {property.foodDetails?.description || 'Three freshly prepared meals daily, served in the dining lounge.'}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* 8. Room & Bed Availability Section */}
+            <section id="rooms-section" aria-labelledby="rooms-heading" className="space-y-4">
+              <div>
+                <h2 id="rooms-heading" className="font-headline text-xl font-semibold text-[#06281F]">
+                  Find your kind of room
+                </h2>
+                <p className="text-xs text-[#52655F]">Choose a space that suits your lifestyle.</p>
+              </div>
+
+              {/* Dark Forest Bed Availability Card */}
+              <div className="bg-[#06281F] text-white rounded-2xl p-4 sm:p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="space-y-1 min-w-0">
+                    <span className="text-xs text-[#ABCEC0] block">Reported bed availability</span>
+                    <span className="font-headline text-3xl font-semibold text-[#02D8B4] tabular-nums block">
+                      {availableBeds.length} / {beds.length}
+                    </span>
+                    <span className="text-xs text-[#ABCEC0] block">
+                      Live inventory · Availability requires confirmation.
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 pt-1 shrink-0" aria-label={`${availableBeds.length} of ${beds.length} beds available`}>
+                    {Array.from({ length: bedVizTotal }).map((_, idx) => {
+                      const isFree = idx < bedVizFree;
+                      return (
+                        <span
+                          key={idx}
+                          className={`w-6 h-8 rounded-md flex items-center justify-center ${
+                            isFree
+                              ? 'bg-[#02D8B4] text-[#06281F]'
+                              : 'bg-[#16362C] border border-[#2D4D42] text-[#ABCEC0]'
+                          }`}
+                        >
+                          <BedDouble className="w-3.5 h-3.5" />
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <Link
+                  to={`/booking/${property._id}/select-bed`}
+                  className="w-full min-h-12 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 text-sm font-semibold hover:opacity-90 transition"
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                  <span>Open visual bed selector</span>
+                </Link>
+              </div>
+
+              {/* Room Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {rooms.map((r) => {
+                  const rBeds = beds.filter((b) => b.room === r._id);
+                  const freeCount = rBeds.filter((b) => b.status === 'AVAILABLE').length;
+                  const unavailable = freeCount === 0;
+                  return (
+                    <article
+                      key={r._id}
+                      className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                            <BedDouble className="w-5 h-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="font-headline text-sm sm:text-base font-semibold text-[#06281F] truncate">
+                              {r.sharingType || 'Room'}
+                            </h3>
+                            <span className="block text-xs text-[#52655F] truncate">
+                              Room {r.roomNumber} · {r.isAc ? 'AC' : 'Non-AC'} · {r.hasAttachedBath ? 'Attached' : 'Shared'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium whitespace-nowrap shrink-0 border ${
+                            unavailable
+                              ? 'bg-[#F3FFF9] border-[#DEE5E1] text-[#52655F]'
+                              : 'bg-[#E6F7F2] border-[#D2E7DF] text-[#006A62]'
+                          }`}
+                        >
+                          {unavailable ? 'Unavailable' : `${freeCount} free`}
                         </span>
                       </div>
-                      {rev.title && <p className="text-xs font-bold text-[#06281F] mt-1">{rev.title}</p>}
-                      <p className="text-xs text-[#52655F] mt-1">{rev.comment}</p>
+
+                      <div className="border-t border-[#DEE5E1] pt-3 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="flex items-baseline gap-1">
+                            <span className="font-headline text-base font-semibold text-[#06281F] tabular-nums">
+                              {formatINR(r.baseRentPaise)}
+                            </span>
+                            <span className="text-[11px] text-[#52655F]">/ mo</span>
+                          </div>
+                          <span className={`text-[11px] ${unavailable ? 'text-[#52655F]' : 'text-[#006A62]'}`}>
+                            {unavailable ? '0 beds available' : 'Ready to reserve'}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={unavailable}
+                          onClick={() => navigate(`/booking/${property._id}/select-bed`)}
+                          className={`min-h-10 px-3.5 rounded-lg text-xs font-medium shrink-0 transition ${
+                            unavailable
+                              ? 'bg-[#F3FFF9] border border-[#DEE5E1] text-[#52655F] cursor-not-allowed'
+                              : 'bg-[#06281F] text-white hover:opacity-95 cursor-pointer'
+                          }`}
+                        >
+                          {unavailable ? 'Unavailable' : 'Select bed'}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 9. Property Policies Accordions */}
+            <section aria-labelledby="policies-heading" className="space-y-3">
+              <h2 id="policies-heading" className="font-headline text-xl font-semibold text-[#06281F]">
+                Good to know
+              </h2>
+
+              <div className="bg-white border border-[#DEE5E1] rounded-2xl divide-y divide-[#DEE5E1] overflow-hidden">
+                <details className="group">
+                  <summary className="min-h-14 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer list-none hover:bg-[#F3FFF9]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                        <ListChecks className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="block font-headline text-sm font-semibold text-[#06281F]">House rules</span>
+                        <span className="block text-xs text-[#52655F]">Living guidelines and visitor arrangements.</span>
+                      </div>
                     </div>
-                  ))}
+                    <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-4 pb-4 pt-1 flex flex-col gap-1.5 text-xs text-[#52655F]">
+                    {(property.houseRules?.length
+                      ? property.houseRules
+                      : [
+                          'Biometric entry available 24/7.',
+                          'Quiet hours from 10:30 PM to 6:00 AM.',
+                          'Visitors permitted in the common lounge from 9:00 AM to 8:00 PM.',
+                        ]
+                    ).map((rule, i) => (
+                      <span key={i}>• {rule}</span>
+                    ))}
+                  </div>
+                </details>
+
+                <details className="group">
+                  <summary className="min-h-14 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer list-none hover:bg-[#F3FFF9]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                        <Wallet className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="block font-headline text-sm font-semibold text-[#06281F]">Security deposit</span>
+                        <span className="block text-xs text-[#52655F] tabular-nums">
+                          Listed deposit {formatINR(property.securityDepositPaise)}.
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-4 pb-4 pt-1 text-xs text-[#52655F]">
+                    Security deposit settlement follows the applicable property agreement terms.
+                  </div>
+                </details>
+
+                <details className="group">
+                  <summary className="min-h-14 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer list-none hover:bg-[#F3FFF9]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                        <CalendarSync className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="block font-headline text-sm font-semibold text-[#06281F]">Notice period &amp; refund policy</span>
+                        <span className="block text-xs text-[#52655F]">
+                          {property.noticePeriodDays || 30}-day notice period.
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-4 pb-4 pt-1 text-xs text-[#52655F]">
+                    {policy?.cancellationRules?.summary || 'Full booking advance refund up to 72 hours before move-in.'}
+                  </div>
+                </details>
+
+                <details className="group">
+                  <summary className="min-h-14 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer list-none hover:bg-[#F3FFF9]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                        <Phone className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="block font-headline text-sm font-semibold text-[#06281F]">Contact property</span>
+                        <span className="block text-xs text-[#52655F]">Privacy-protected property contact.</span>
+                      </div>
+                    </div>
+                    <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-4 pb-4 pt-1 text-xs font-medium text-[#06281F] tabular-nums">
+                    {property.contactPhoneMasked || '+91 98490 XXXXX'}
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            {/* 10. Resident Reviews */}
+            {property.reviewsEnabled && (
+              <section id="reviews-section" aria-labelledby="reviews-heading" className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 id="reviews-heading" className="font-headline text-xl font-semibold text-[#06281F]">
+                    What residents say
+                  </h2>
+                  <div className="flex items-center gap-1 text-sm">
+                    <Star className="w-4 h-4 fill-[#B45309] text-[#B45309]" />
+                    <span className="font-headline font-semibold text-[#06281F] tabular-nums">
+                      {(property.ratingAvg || 4.7).toFixed(1)}
+                    </span>
+                    <span className="text-xs text-[#52655F] tabular-nums">
+                      ({property.reviewsCount || reviews.length} reviews)
+                    </span>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
+
+                {reviews.length === 0 ? (
+                  <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4 text-xs text-[#52655F]">
+                    No verified reviews published yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {reviews.map((rev, idx) => (
+                      <article
+                        key={rev._id}
+                        className="bg-white border border-[#DEE5E1] rounded-2xl p-4 space-y-2.5"
+                      >
+                        {idx === 0 && (
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
+                            Featured review
+                          </span>
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#06281F] font-headline text-xs font-semibold flex items-center justify-center shrink-0">
+                              {(rev.user?.fullName || 'RK').slice(0, 2).toUpperCase()}
+                            </span>
+                            <span className="font-headline text-sm font-semibold text-[#06281F]">
+                              {rev.user?.fullName || 'Resident'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Star className="w-4 h-4 fill-[#B45309] text-[#B45309]" />
+                            <span className="font-headline text-xs font-semibold text-[#06281F] tabular-nums">
+                              {Number(rev.rating || 5).toFixed(1)}
+                            </span>
+                          </div>
+                        </div>
+                        {rev.title && <p className="text-xs font-semibold text-[#06281F]">{rev.title}</p>}
+                        <p className="text-xs sm:text-sm text-[#52655F] leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+
+          {/* RIGHT COLUMN: Sticky Move-in Cost, Offer & Booking CTAs */}
+          <aside className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 space-y-5">
+            {/* 11. Flagship Move-in Cost Breakdown */}
+            <section aria-labelledby="movein-cost-heading" className="space-y-2.5">
+              <div>
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
+                  NO CONFUSION. JUST CLARITY.
+                </span>
+                <h2 id="movein-cost-heading" className="font-headline text-xl font-semibold text-[#06281F]">
+                  Know your move-in cost
+                </h2>
+              </div>
+
+              <div className="bg-[#06281F] text-white rounded-2xl p-5 space-y-3">
+                <span className="text-xs text-[#ABCEC0] block">
+                  Illustrative cost · {lowestRoom?.sharingType || 'Standard sharing'}
+                </span>
+
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-[#ABCEC0]">First month&apos;s rent</span>
+                  <span className="font-headline font-semibold text-white tabular-nums">
+                    {formatINR(property.startingRentPaise)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-[#ABCEC0]">Security deposit</span>
+                  <span className="font-headline font-semibold text-white tabular-nums">
+                    {formatINR(property.securityDepositPaise)}
+                  </span>
+                </div>
+
+                <div className="border-t border-[#2D4D42] pt-3 flex items-center justify-between gap-2">
+                  <span className="font-headline text-sm font-semibold text-white">Total move-in cost</span>
+                  <span className="font-headline text-2xl font-semibold text-[#02D8B4] tabular-nums">
+                    {formatINR(moveInTotal)}
+                  </span>
+                </div>
+
+                <div className="border-t border-[#2D4D42] pt-3 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#ABCEC0]">Listed booking advance</span>
+                  <span className="font-medium text-[#ABCEC0] tabular-nums">
+                    {formatINR(property.bookingAdvancePaise)}
+                  </span>
+                </div>
+
+                <div className="bg-[#16362C] border border-[#2D4D42] rounded-xl p-3 flex items-start gap-2 text-xs text-[#ABCEC0]">
+                  <Info className="w-4 h-4 text-[#02D8B4] shrink-0 mt-0.5" />
+                  <p>
+                    Final pricing and booking advance adjustments are confirmed during your booking request.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 12. New User Offer Card */}
+            <section aria-label="New user offer">
+              <div className="bg-[#E6F7F2] border border-[#D2E7DF] rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
+                    NEW USER OFFER
+                  </span>
+                  <h3 className="font-headline text-lg font-semibold text-[#06281F] tabular-nums">
+                    {offers?.[0]?.title || 'Up to ₹1,000 OFF'}
+                  </h3>
+                  <p className="text-xs text-[#52655F]">
+                    {offers?.[0]?.subtitle || 'On eligible first bookings.'}
+                  </p>
+                  <Link to="/offers" className="inline-flex items-center gap-1 text-[#006A62] text-xs font-medium pt-0.5 hover:underline">
+                    View offer terms <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+                <span className="w-12 h-12 rounded-xl bg-white border border-[#D2E7DF] text-[#006A62] flex items-center justify-center shrink-0">
+                  <Ticket className="w-6 h-6" />
+                </span>
+              </div>
+            </section>
+
+            {/* 13. Premium Property Booking Actions */}
+            <section aria-labelledby="booking-cta-heading">
+              <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-4">
+                <div className="space-y-1">
+                  <h2 id="booking-cta-heading" className="font-headline text-lg font-semibold text-[#06281F]">
+                    Ready to make this your home?
+                  </h2>
+                  <p className="text-xs text-[#52655F]">
+                    Explore available rooms and choose the stay that works for you.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate(`/booking/${property._id}/select-bed`)}
+                  className="w-full min-h-14 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 font-headline text-sm font-semibold hover:opacity-90 transition cursor-pointer"
+                >
+                  <span>Select room &amp; request booking</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEnquiryOpen(true)}
+                    className="min-h-12 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] px-3 flex items-center justify-center gap-2 text-xs font-medium hover:bg-[#F3FFF9] transition cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4 text-[#006A62]" />
+                    Enquire
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setVisitOpen(true)}
+                    className="min-h-12 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] px-3 flex items-center justify-center gap-2 text-xs font-medium hover:bg-[#F3FFF9] transition cursor-pointer"
+                  >
+                    <Calendar className="w-4 h-4 text-[#006A62]" />
+                    Schedule visit
+                  </button>
+                </div>
+              </div>
+            </section>
+          </aside>
         </div>
 
-        {/* Sticky Desktop Booking Card (Stitch HZ-RES-014 Move-in Cost) */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
-          <div className="bg-white rounded-2xl border border-[#D2E7DF] p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs text-[#52655F]">Starting from</span>
-                <div className="font-heading text-2xl font-semibold text-[#06281F]">
-                  {formatINR(property.startingRentPaise)}
-                  <span className="text-sm font-normal text-[#52655F]"> / month</span>
-                </div>
-              </div>
-              {property.isVerified && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-[11px] font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Verified
-                </span>
-              )}
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] space-y-2 text-xs">
-              <div className="font-heading font-semibold text-[#06281F]">Know your move-in cost</div>
-              <div className="flex justify-between">
-                <span className="text-[#52655F]">First month&apos;s rent</span>
-                <span className="font-medium text-[#06281F]">{formatINR(property.startingRentPaise)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#52655F]">Security deposit</span>
-                <span className="font-medium text-[#06281F]">{formatINR(property.securityDepositPaise)}</span>
-              </div>
-              <div className="flex justify-between pt-1.5 border-t border-[#D2E7DF]">
-                <span className="font-semibold text-[#06281F]">Total move-in</span>
-                <span className="font-semibold text-[#006A62]">
-                  {formatINR((property.startingRentPaise || 0) + (property.securityDepositPaise || 0))}
-                </span>
-              </div>
-              <div className="flex justify-between pt-1">
-                <span className="text-[#52655F]">Booking advance</span>
-                <span className="font-medium text-[#06281F]">{formatINR(property.bookingAdvancePaise)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#52655F]">Available beds</span>
-                <span className="font-medium text-[#006A62]">{availableBeds.length} beds ready</span>
-              </div>
-            </div>
-
-            {offers?.length > 0 && (
-              <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]">
-                <strong>Offer Available:</strong> {offers[0].title} — {offers[0].subtitle}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => navigate(`/booking/${property._id}/select-bed`)}
-              className="w-full py-3.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white font-heading font-medium text-sm transition cursor-pointer"
-            >
-              Request booking →
-            </button>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setEnquiryOpen(true)}
-                className="py-2.5 rounded-full bg-white border border-[#D2E7DF] text-[#06281F] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#F3FFF9] transition cursor-pointer"
-              >
-                <MessageSquare className="w-3.5 h-3.5 text-[#006A62]" />
-                Enquire
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisitOpen(true)}
-                className="py-2.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#D2E7DF] transition cursor-pointer"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                Schedule visit
-              </button>
-            </div>
-          </div>
-        </aside>
-      </div>
+        {/* 14. Signature Hostelzzz Brand Footer */}
+        <footer className="pt-8 pb-2 flex flex-col items-center text-center gap-1.5">
+          <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+            <HeartHandshake className="w-5 h-5" />
+          </span>
+          <span className="font-headline text-sm font-semibold text-[#06281F]">
+            More than a place to stay. <span className="text-[#006A62]">A place to belong.</span>
+          </span>
+        </footer>
+      </main>
 
       {/* Fullscreen Image Lightbox */}
       {lightboxUrl && (
@@ -408,7 +806,7 @@ export default function PropertyDetailsPage() {
           <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 border border-[#D2E7DF] space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-heading font-semibold text-lg text-[#06281F]">Schedule a visit</h3>
+                <h3 className="font-headline font-semibold text-lg text-[#06281F]">Schedule a visit</h3>
                 <p className="text-xs text-[#52655F]">{property.name}</p>
               </div>
               <button type="button" onClick={() => setVisitOpen(false)} className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer">
@@ -450,7 +848,7 @@ export default function PropertyDetailsPage() {
           <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 border border-[#D2E7DF] space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-heading font-semibold text-lg text-[#06281F]">Enquire with property team</h3>
+                <h3 className="font-headline font-semibold text-lg text-[#06281F]">Enquire with property team</h3>
                 <p className="text-xs text-[#52655F]">{property.name}</p>
               </div>
               <button type="button" onClick={() => setEnquiryOpen(false)} className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer">

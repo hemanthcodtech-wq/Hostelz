@@ -337,7 +337,7 @@ export default function HomePage() {
               ))}
             </div>
           ) : (
-            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-3.5 overflow-x-auto md:overflow-visible no-scrollbar pb-1">
+            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
               {attachSaved(filterByCategory(popular)).map((prop) => (
                 <PropertyCard
                   key={prop._id}
@@ -367,12 +367,12 @@ export default function HomePage() {
               View all <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible no-scrollbar pb-1">
+          <div className="flex md:grid md:grid-cols-4 gap-3.5 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
             {areas.map((area, idx) => (
               <Link
                 key={area}
                 to={`/explore?city=${encodeURIComponent(city)}&q=${encodeURIComponent(area)}`}
-                className="relative w-40 sm:w-44 md:w-full h-44 rounded-2xl overflow-hidden shrink-0 group border border-[#D2E7DF]"
+                className="relative w-44 h-52 md:w-full md:h-48 rounded-2xl overflow-hidden shrink-0 snap-start group border border-[#D2E7DF]"
               >
                 <img
                   src={AREA_IMAGES[idx % AREA_IMAGES.length]}
@@ -457,12 +457,13 @@ export default function HomePage() {
                 View all →
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
               {attachSaved(recommended.slice(0, 4)).map((prop) => (
                 <PropertyCard
                   key={prop._id}
                   property={prop}
                   onToggleSave={handleSave}
+                  compact
                   showBedsBadge
                 />
               ))}
@@ -481,12 +482,13 @@ export default function HomePage() {
                 Lowest rent →
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
               {attachSaved(budget.slice(0, 4)).map((prop) => (
                 <PropertyCard
                   key={prop._id}
                   property={prop}
                   onToggleSave={handleSave}
+                  compact
                   showBedsBadge
                 />
               ))}
@@ -499,7 +501,7 @@ export default function HomePage() {
             <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
               Recently viewed
             </h2>
-            <div className="flex md:grid md:grid-cols-4 gap-3.5 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex md:grid md:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
               {attachSaved(recentlyViewed).map((prop) => (
                 <PropertyCard key={prop._id} property={prop} onToggleSave={handleSave} compact />
               ))}

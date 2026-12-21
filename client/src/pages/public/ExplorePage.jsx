@@ -3,9 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  ArrowUpDown,
   BedDouble,
+  Bell,
   Building2,
   Cctv,
+  ChevronDown,
+  Compass,
   LayoutGrid,
   List,
   Map as MapIcon,
@@ -302,58 +306,149 @@ export default function ExplorePage() {
 
   return (
     <div className="bg-white min-h-full">
-      {/* Stitch HZ-RES-010 Mobile Deep Forest Search Header */}
-      <div className="md:hidden bg-[#06281F] text-white px-4 pt-3 pb-4 space-y-3 rounded-b-2xl">
-        <div className="flex items-center justify-between">
-          <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1.5 text-xs text-[#ABCEC0] cursor-pointer">
-            <ArrowLeft className="w-4 h-4" /> Back
-          </button>
-          <span className="text-xs font-medium text-[#02D8B4]">{filters.city || 'All Cities'}</span>
-        </div>
-        <div className="relative flex items-center">
-          <Search className="w-4 h-4 text-[#52655F] absolute left-3.5 pointer-events-none" />
-          <input
-            type="text"
-            value={filters.q}
-            onChange={(e) => updateFilter('q', e.target.value)}
-            placeholder="Search city, area or landmark"
-            className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none"
-          />
-          {filters.q && (
-            <button type="button" onClick={() => updateFilter('q', '')} className="absolute right-3 text-[#52655F] cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
+      {/* 1. Stitch HZ-RES-009-V5 Mobile Deep Forest Search Header */}
+      <header className="md:hidden bg-[#06281F] text-white pt-4 pb-5 px-4 rounded-b-[28px]">
+        <div className="flex flex-col gap-3.5">
+          {/* Top Row: Back + Explore Stays + Notification */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                aria-label="Go back to Explore"
+                className="w-11 h-11 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <h1 className="font-heading text-lg font-semibold text-white truncate">Explore Stays</h1>
+            </div>
 
-      <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-3 md:pt-6 space-y-4 pb-8">
-        {/* Action Bar: Desktop Search + Filters + Sort + Map/List Toggle (Stitch HZ-RES-010) */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden md:block relative flex-1 min-w-[230px]">
-            <Search className="w-4 h-4 text-[#52655F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className="relative w-11 h-11 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0"
+            >
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#02D8B4]" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {/* Exploration Location Pill */}
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] px-3.5 py-1.5 text-xs cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
+              <span className="text-[#ABCEC0]">Exploring in</span>
+              <span className="font-heading font-semibold text-white">{filters.city || 'All Cities'}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#ABCEC0]" />
+            </button>
+          </div>
+
+          {/* Universal White Search Bar */}
+          <div className="min-h-[54px] rounded-xl bg-white px-3.5 flex items-center gap-2.5 border border-[#DEE5E1]">
+            <Search className="w-5 h-5 text-[#52655F] shrink-0" />
             <input
-              type="text"
+              id="explore-mobile-search"
+              type="search"
               value={filters.q}
               onChange={(e) => updateFilter('q', e.target.value)}
               placeholder="Search city, area or landmark"
-              className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
+              className="w-full bg-transparent border-0 p-0 text-[#06281F] placeholder:text-[#52655F] text-sm focus:outline-none"
             />
+            {filters.q && (
+              <button
+                type="button"
+                onClick={() => updateFilter('q', '')}
+                aria-label="Clear search"
+                className="w-8 h-8 rounded-full bg-[#F3FFF9] text-[#52655F] flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
+        </div>
+      </header>
 
+      {/* 2. Sticky 3-Button Search Control Toolbar (Filters | Sort | Map view) */}
+      <div className="sticky top-0 z-30 bg-white border-b border-[#DEE5E1] px-4 md:px-6 lg:px-8 py-2.5 lg:hidden">
+        <div className="grid grid-cols-3 gap-2 max-w-[1440px] mx-auto">
           <button
             type="button"
             onClick={() => setFilterDrawerOpen(true)}
-            className="lg:hidden px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-11 rounded-lg bg-white border border-[#DEE5E1] px-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[#06281F] cursor-pointer"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#006A62]" /> Filters
+            <SlidersHorizontal className="w-4 h-4 text-[#006A62] shrink-0" />
+            <span>Filters</span>
           </button>
+
+          <label className="relative min-h-11 rounded-lg bg-white border border-[#DEE5E1] px-2 flex items-center justify-center gap-1 text-xs font-medium text-[#06281F] cursor-pointer">
+            <ArrowUpDown className="w-4 h-4 text-[#006A62] shrink-0" />
+            <select
+              aria-label="Sort results"
+              value={filters.sort}
+              onChange={(e) => updateFilter('sort', e.target.value)}
+              className="bg-transparent border-0 p-0 text-xs font-medium text-[#06281F] focus:outline-none truncate max-w-[82px] cursor-pointer"
+            >
+              <option value="featured">Recommended</option>
+              <option value="rent_asc">Low to high</option>
+              <option value="rent_desc">High to low</option>
+              <option value="rating">Top rated</option>
+              <option value="newest">Newest</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === 'LIST' ? 'MAP' : 'LIST')}
+            className={`min-h-11 rounded-lg border px-2 flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition ${
+              viewMode === 'MAP'
+                ? 'bg-[#06281F] border-[#06281F] text-white'
+                : 'bg-[#E6F7F2] border-[#D2E7DF] text-[#06281F]'
+            }`}
+          >
+            {viewMode === 'LIST' ? (
+              <MapIcon className="w-4 h-4 text-[#006A62] shrink-0" />
+            ) : (
+              <List className="w-4 h-4 text-[#02D8B4] shrink-0" />
+            )}
+            <span className="whitespace-nowrap">{viewMode === 'LIST' ? 'Map view' : 'List view'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 space-y-4 pb-10">
+        {/* Desktop Search + Sort + Map Toggle Bar */}
+        <div className="hidden lg:flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-[#52655F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="explore-desktop-search"
+              type="search"
+              value={filters.q}
+              onChange={(e) => updateFilter('q', e.target.value)}
+              placeholder="Search city, area or landmark"
+              className="w-full pl-11 pr-10 py-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
+            />
+            {filters.q && (
+              <button
+                type="button"
+                onClick={() => updateFilter('q', '')}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#52655F] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
 
           <select
             aria-label="Sort results"
             value={filters.sort}
             onChange={(e) => updateFilter('sort', e.target.value)}
-            className="px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F]"
+            className="px-4 py-3 rounded-xl bg-white border border-[#DEE5E1] text-xs font-medium text-[#06281F]"
           >
             <option value="featured">Recommended</option>
             <option value="rent_asc">Price: Low to high</option>
@@ -365,15 +460,19 @@ export default function ExplorePage() {
           <button
             type="button"
             onClick={() => setViewMode(viewMode === 'LIST' ? 'MAP' : 'LIST')}
-            className="px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F] inline-flex items-center gap-1.5 cursor-pointer"
+            className={`px-4 py-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition ${
+              viewMode === 'MAP'
+                ? 'bg-[#06281F] border-[#06281F] text-white'
+                : 'bg-[#E6F7F2] border-[#D2E7DF] text-[#06281F]'
+            }`}
           >
-            {viewMode === 'LIST' ? <MapIcon className="w-3.5 h-3.5 text-[#006A62]" /> : <List className="w-3.5 h-3.5 text-[#006A62]" />}
+            {viewMode === 'LIST' ? <MapIcon className="w-4 h-4 text-[#006A62]" /> : <List className="w-4 h-4 text-[#02D8B4]" />}
             {viewMode === 'LIST' ? 'Map view' : 'List view'}
           </button>
         </div>
 
-        {/* Category Pills (Stitch HZ-RES-010) */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {/* 3. Category Pills (Stitch HZ-RES-009-V5) */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {EXPLORE_TILES.map((tile) => {
             const Icon = tile.icon;
             const active = activeTile === tile.key;
@@ -382,13 +481,13 @@ export default function ExplorePage() {
                 key={tile.key}
                 type="button"
                 onClick={() => handleTileSelect(tile.key)}
-                className={`px-4 py-2 rounded-full inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer border text-xs font-medium ${
+                className={`min-h-11 px-4 py-2 rounded-full inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer border text-xs font-medium ${
                   active
                     ? 'bg-[#06281F] text-white border-[#06281F]'
-                    : 'bg-white text-[#06281F] border-[#D2E7DF] hover:bg-[#E6F7F2]'
+                    : 'bg-white text-[#06281F] border-[#DEE5E1] hover:bg-[#F3FFF9]'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#02D8B4]' : 'text-[#006A62]'}`} />
+                <Icon className={`w-4 h-4 ${active ? 'text-[#02D8B4]' : 'text-[#006A62]'}`} />
                 <span className="whitespace-nowrap">{tile.label}</span>
               </button>
             );
@@ -402,17 +501,23 @@ export default function ExplorePage() {
           </aside>
 
           <div className="lg:col-span-9 space-y-4">
-            <div className="flex items-center justify-between">
+            {/* 4. Search Results Summary */}
+            <div className="flex items-end justify-between gap-2">
               <div>
-                <h2 className="font-heading text-base sm:text-lg font-semibold text-[#06281F]">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
+                  DISCOVER YOUR NEXT HOME
+                </span>
+                <h2 className="font-heading text-xl font-semibold text-[#06281F]">
                   Stays in {filters.q || filters.city || 'India'}
                 </h2>
-                <p className="text-xs text-[#52655F]">{meta.total} stays found</p>
+                <p className="text-xs text-[#52655F] tabular-nums">
+                  {meta.total === 1 ? '1 stay found' : `${meta.total} stays found`}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer py-1 px-2"
               >
                 Reset all
               </button>
@@ -509,6 +614,32 @@ export default function ExplorePage() {
                   className="px-4 py-2 rounded-full border border-[#D2E7DF] bg-white text-xs font-medium disabled:opacity-40 cursor-pointer"
                 >
                   Next
+                </button>
+              </div>
+            )}
+
+            {/* 6. End-of-results component (Stitch HZ-RES-009-V5) */}
+            {!searchQuery.isLoading && properties.length > 0 && (
+              <div className="pt-4 pb-2 flex flex-col items-center text-center gap-1.5">
+                <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                  <Compass className="w-5 h-5" />
+                </span>
+                <span className="font-heading text-sm font-semibold text-[#06281F]">
+                  {meta.total === 1 ? "You've explored 1 stay." : `You've explored all ${meta.total} stays.`}
+                </span>
+                <p className="text-xs text-[#52655F] max-w-xs">
+                  Try a different locality or adjust your filters to discover more options.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    document.getElementById('explore-mobile-search')?.focus();
+                    document.getElementById('explore-desktop-search')?.focus();
+                  }}
+                  className="mt-1 text-xs font-medium text-[#006A62] hover:underline cursor-pointer"
+                >
+                  Change search
                 </button>
               </div>
             )}

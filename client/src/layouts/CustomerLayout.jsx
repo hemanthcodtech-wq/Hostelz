@@ -27,7 +27,16 @@ import CustomerDrawer from '../components/navigation/CustomerDrawer';
 import CityPickerModal from '../components/common/CityPickerModal';
 
 function resolveMobileHeaderConfig(pathname, t) {
-  if (pathname === '/') {
+  if (
+    pathname === '/' ||
+    pathname === '/my-stay' ||
+    pathname === '/profile' ||
+    pathname === '/profile/edit' ||
+    pathname === '/my-stay/community' ||
+    pathname === '/my-stay/food-menu' ||
+    pathname.startsWith('/properties/') ||
+    pathname.startsWith('/booking/')
+  ) {
     return { compact: true };
   }
   if (pathname.startsWith('/explore') || pathname.startsWith('/search')) {

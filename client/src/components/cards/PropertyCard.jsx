@@ -40,7 +40,7 @@ export default function PropertyCard({
   return (
     <div
       className={`bg-white rounded-2xl border border-[#D2E7DF] overflow-hidden flex flex-col shrink-0 transition-colors hover:border-[#006A62] ${
-        compact ? 'w-[250px] sm:w-[270px] md:w-full' : 'w-full'
+        compact ? 'w-[288px] snap-start md:w-full' : 'w-full'
       }`}
     >
       <Link to={`/properties/${property.slug || property._id}`} className="block group flex-1 flex flex-col">
