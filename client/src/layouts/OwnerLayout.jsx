@@ -245,7 +245,7 @@ export default function OwnerLayout() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F3FFF9]">
+    <div className="min-h-dvh flex flex-col bg-[#F4F8F6]">
       {/* Mobile Customer-Matched Sticky Header + Animated Wave Sub-Header */}
       <BrandHeader
         badgeText="Owner Portal"
@@ -275,9 +275,9 @@ export default function OwnerLayout() {
           <>
             <Link
               to="/"
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] hover:bg-[#003732] text-xs font-semibold text-white transition"
             >
-              <Home className="w-3.5 h-3.5 text-[#A3E635]" />
+              <Home className="w-3.5 h-3.5 text-[#02D8B4]" />
               Marketplace
             </Link>
             {hasAdminAccess && (
@@ -324,10 +324,10 @@ export default function OwnerLayout() {
         />
 
         <main className="flex-1 min-w-0 pb-28 md:pb-6">
-          {/* Compact Mobile Context Switcher Bar (matching Customer floating utility card feel) */}
-          <div className="md:hidden hz-card p-3 mb-4">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#008B80] mb-1.5">
-              Active Organization & Property
+          {/* Compact Mobile Context Switcher Bar */}
+          <div className="md:hidden bg-white border border-[#DEE5E1] rounded-2xl p-3 mb-4">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#006A62] mb-1.5">
+              Active Organization &amp; Property
             </div>
             {renderContextSelectors('card')}
           </div>

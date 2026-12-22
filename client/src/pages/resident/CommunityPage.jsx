@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -169,9 +169,15 @@ const INITIAL_THREADS = [
 export default function CommunityPage() {
   const user = useAuthStore((s) => s.user);
   const myName = user?.fullName || 'Aarav Mehta';
+  const { setHideMobileNav } = useOutletContext() || {};
 
   // View state mirrors all Stitch HZ-CON screens (001–017)
   const [view, setView] = useState('LIST');
+
+  useEffect(() => {
+    setHideMobileNav?.(view !== 'LIST');
+    return () => setHideMobileNav?.(false);
+  }, [view, setHideMobileNav]);
   const [noActiveStay] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -344,11 +350,14 @@ export default function CommunityPage() {
     setView('RESIDENT_PROFILE');
   };
 
-  // Create Poll state (HZ-CON-013)
+  // Create Poll state (HZ-CON-013 / CN-POLL-01)
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['', '']);
   const [pollMultiple, setPollMultiple] = useState(false);
   const [pollAnonymous, setPollAnonymous] = useState(false);
+  const [pollEnds, setPollEnds] = useState('No end time');
+  const [expirySheetOpen, setExpirySheetOpen] = useState(false);
+  const [discardPollOpen, setDiscardPollOpen] = useState(false);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) || threads[0],
@@ -3148,66 +3157,333 @@ export default function CommunityPage() {
             );
           })()}
 
-          {/* HZ-CON-013: Create Poll */}
-          {view === 'CREATE_POLL' && (
-            <form onSubmit={handleCreatePoll} className="flex-1 flex flex-col">
-              <div className="bg-[#06281F] text-white p-5 space-y-1.5">
-                <button type="button" onClick={() => setView('CHAT')} className="inline-flex items-center gap-1.5 text-xs text-[#ABCEC0] cursor-pointer">
-                  <ArrowLeft className="w-4 h-4" /> Create poll
-                </button>
-                <h2 className="font-heading text-xl font-semibold">Every opinion. <span className="text-[#02D8B4]">Matters.</span></h2>
-                <p className="text-xs text-[#ABCEC0]">Posting to {activeThread.title}</p>
-              </div>
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-[#06281F] mb-1">Your question *</label>
-                  <input required value={pollQuestion} onChange={(e) => setPollQuestion(e.target.value)} placeholder="Which showtime works for everyone?" className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm" />
-                </div>
-                <div className="space-y-2">
-                  <label className="block text-xs font-medium text-[#06281F]">Answer options</label>
-                  {pollOptions.map((opt, idx) => (
-                    <div key={idx} className="flex gap-2">
-                      <input
-                        value={opt}
-                        onChange={(e) => {
-                          const next = [...pollOptions];
-                          next[idx] = e.target.value;
-                          setPollOptions(next);
-                        }}
-                        placeholder={`Option ${idx + 1}`}
-                        className="flex-1 px-3.5 py-2 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm"
+          {/* CN-POLL-01 / HZ-CON-013: Create Poll */}
+          {view === 'CREATE_POLL' && (() => {
+            const trimmedQ = pollQuestion.trim();
+            const nonEmpty = pollOptions.map((o) => o.trim()).filter(Boolean);
+            const hasEmpty = pollOptions.some((o) => o.trim().length === 0);
+            const uniqueCount = new Set(nonEmpty.map((o) => o.toLowerCase())).size;
+            const isValid =
+              trimmedQ.length >= 5 &&
+              nonEmpty.length >= 2 &&
+              !hasEmpty &&
+              uniqueCount === nonEmpty.length;
+            const isDirty = trimmedQ.length > 0 || nonEmpty.length > 0;
+
+            return (
+              <div className="flex-1 flex flex-col bg-[#F4F8F6] overflow-hidden">
+                {/* 1. Solid Deep Forest Header */}
+                <header className="bg-[#06281F] text-white pt-4 pb-5 px-5 rounded-b-[28px] md:rounded-b-none">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => (isDirty ? setDiscardPollOpen(true) : setView('CHAT'))}
+                      aria-label={`Back to ${activeThread.title}`}
+                      className="w-11 h-11 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+                    >
+                      <ArrowLeft className="w-5 h-5" />
+                    </button>
+
+                    <div className="flex flex-col min-w-0">
+                      <h2 className="font-headline text-xl font-semibold text-white truncate">
+                        Create Poll
+                      </h2>
+                      <div className="flex items-center gap-1.5 text-[#ABCEC0] min-w-0">
+                        <Users className="w-3.5 h-3.5 shrink-0" />
+                        <p className="text-xs truncate">
+                          Posting to {activeThread.title} · {activeThread.membersCount || 8} members
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </header>
+
+                {/* 2. Form Card */}
+                <form
+                  id="cn-create-poll-form"
+                  onSubmit={handleCreatePoll}
+                  noValidate
+                  className="flex-1 overflow-y-auto px-4 sm:px-5 pt-4 pb-6"
+                >
+                  <div className="bg-white border border-[#DEE5E1] rounded-3xl p-5 shadow-sm flex flex-col gap-5 max-w-xl mx-auto">
+                    {/* Question */}
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="cn-poll-q" className="text-xs font-medium text-[#06281F]">
+                        Your question <span className="text-[#B42318]">*</span>
+                      </label>
+                      <textarea
+                        id="cn-poll-q"
+                        rows={2}
+                        maxLength={150}
+                        value={pollQuestion}
+                        onChange={(e) => setPollQuestion(e.target.value)}
+                        placeholder="Which showtime works for everyone?"
+                        className="w-full min-h-14 max-h-32 p-3.5 rounded-2xl border border-[#DEE5E1] bg-white text-sm text-[#06281F] placeholder:text-[#52655F] focus:border-[#006A62] focus:outline-none resize-none"
                       />
-                      {pollOptions.length > 2 && (
-                        <button type="button" onClick={() => setPollOptions(pollOptions.filter((_, i) => i !== idx))} className="p-2 text-[#52655F] cursor-pointer">
-                          <X className="w-4 h-4" />
+                      <div className="flex items-center justify-between gap-2">
+                        {trimmedQ.length > 0 && trimmedQ.length < 5 ? (
+                          <p className="text-xs text-[#B42318]">
+                            Enter a question (at least 5 characters)
+                          </p>
+                        ) : (
+                          <span />
+                        )}
+                        <span className="text-xs text-[#52655F] tabular-nums">
+                          {pollQuestion.length}/150
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Options */}
+                    <div className="flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[#06281F]">Options</span>
+                        <span className="text-xs text-[#52655F]">Add 2 to 10 options</span>
+                      </div>
+
+                      <div className="flex flex-col gap-2.5">
+                        {pollOptions.map((opt, idx) => (
+                          <div
+                            key={idx}
+                            className="min-h-12 px-3 py-2 rounded-2xl border border-[#DEE5E1] bg-white flex items-center gap-2.5 focus-within:border-[#006A62]"
+                          >
+                            <span className="w-7 h-7 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold flex items-center justify-center shrink-0 tabular-nums">
+                              {idx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              maxLength={60}
+                              value={opt}
+                              onChange={(e) => {
+                                const next = [...pollOptions];
+                                next[idx] = e.target.value;
+                                setPollOptions(next);
+                              }}
+                              placeholder={`Option ${idx + 1}`}
+                              aria-label={`Option ${idx + 1}`}
+                              className="flex-1 min-w-0 border-0 bg-transparent p-0 text-sm text-[#06281F] placeholder:text-[#52655F] focus:outline-none"
+                            />
+                            {pollOptions.length > 2 && (
+                              <button
+                                type="button"
+                                aria-label={`Remove option ${idx + 1}`}
+                                onClick={() =>
+                                  setPollOptions(pollOptions.filter((_, i) => i !== idx))
+                                }
+                                className="w-9 h-9 rounded-full flex items-center justify-center text-[#52655F] hover:text-[#B42318] cursor-pointer shrink-0"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {nonEmpty.length >= 2 && uniqueCount !== nonEmpty.length && (
+                        <p className="text-xs text-[#B42318]">Each option must be different</p>
+                      )}
+
+                      {pollOptions.length < 10 ? (
+                        <button
+                          type="button"
+                          onClick={() => setPollOptions([...pollOptions, ''])}
+                          className="min-h-10 px-1 inline-flex items-center gap-1.5 font-semibold text-sm text-[#006A62] hover:underline w-fit cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Add option</span>
                         </button>
+                      ) : (
+                        <p className="text-xs text-[#52655F]">Maximum 10 options reached</p>
                       )}
                     </div>
-                  ))}
-                  {pollOptions.length < 5 && (
-                    <button type="button" onClick={() => setPollOptions([...pollOptions, ''])} className="text-xs font-medium text-[#006A62] hover:underline inline-flex items-center gap-1 cursor-pointer">
-                      <Plus className="w-3.5 h-3.5" /> Add another option
-                    </button>
-                  )}
+
+                    {/* Poll Settings */}
+                    <div className="flex flex-col gap-2">
+                      <div className="rounded-2xl border border-[#DEE5E1] divide-y divide-[#DEE5E1] overflow-hidden">
+                        <div className="min-h-14 px-4 py-3 flex items-center justify-between gap-3">
+                          <div className="flex flex-col gap-0.5 min-w-0">
+                            <span className="font-medium text-sm text-[#06281F]">
+                              Allow multiple answers
+                            </span>
+                            <span className="text-xs text-[#52655F]">
+                              Members can pick more than one option
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={pollMultiple}
+                            onClick={() => setPollMultiple((v) => !v)}
+                            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
+                              pollMultiple ? 'bg-[#006A62]' : 'bg-[#DEE5E1]'
+                            }`}
+                          >
+                            <span
+                              className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                                pollMultiple ? 'translate-x-6' : 'translate-x-1'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <div className="min-h-14 px-4 py-3 flex items-center justify-between gap-3">
+                          <div className="flex flex-col gap-0.5 min-w-0">
+                            <span className="font-medium text-sm text-[#06281F]">
+                              Anonymous voting
+                            </span>
+                            <span className="text-xs text-[#52655F]">
+                              Members see vote counts, but not who voted for what
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={pollAnonymous}
+                            onClick={() => setPollAnonymous((v) => !v)}
+                            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
+                              pollAnonymous ? 'bg-[#006A62]' : 'bg-[#DEE5E1]'
+                            }`}
+                          >
+                            <span
+                              className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                                pollAnonymous ? 'translate-x-6' : 'translate-x-1'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setExpirySheetOpen(true)}
+                          className="w-full min-h-14 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F4F8F6] transition cursor-pointer"
+                        >
+                          <span className="font-medium text-sm text-[#06281F]">Poll ends</span>
+                          <span className="flex items-center gap-1 text-[#52655F] shrink-0 text-sm">
+                            <span>{pollEnds}</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 px-1 text-[#52655F]">
+                        <Info className="w-4 h-4 shrink-0" />
+                        <p className="text-xs">
+                          Settings can&apos;t be changed after the poll is created.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+
+                {/* Sticky Action Bar */}
+                <div className="bg-white border-t border-[#DEE5E1] px-5 py-3">
+                  <button
+                    type="submit"
+                    form="cn-create-poll-form"
+                    disabled={!isValid}
+                    className={`w-full max-w-xl mx-auto min-h-12 px-5 py-3 rounded-2xl font-semibold text-sm flex items-center justify-center transition ${
+                      isValid
+                        ? 'bg-[#006A62] text-white hover:bg-[#06281F] cursor-pointer'
+                        : 'bg-[#DEE5E1] text-[#52655F] cursor-not-allowed'
+                    }`}
+                  >
+                    Create Poll
+                  </button>
                 </div>
-                <div className="space-y-2 text-xs">
-                  <label className="flex items-center justify-between p-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] cursor-pointer">
-                    <span className="font-medium text-[#06281F]">Allow multiple answers</span>
-                    <input type="checkbox" checked={pollMultiple} onChange={(e) => setPollMultiple(e.target.checked)} className="w-4 h-4 accent-[#006A62]" />
-                  </label>
-                  <label className="flex items-center justify-between p-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] cursor-pointer">
-                    <span className="font-medium text-[#06281F]">Anonymous voting</span>
-                    <input type="checkbox" checked={pollAnonymous} onChange={(e) => setPollAnonymous(e.target.checked)} className="w-4 h-4 accent-[#006A62]" />
-                  </label>
-                </div>
+
+                {/* Poll End Time Bottom Sheet */}
+                {expirySheetOpen && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center sm:p-4"
+                    onClick={() => setExpirySheetOpen(false)}
+                  >
+                    <div
+                      className="w-full max-w-md bg-white rounded-t-[28px] sm:rounded-3xl border-t sm:border border-[#DEE5E1] p-5 pb-8 sm:pb-5 flex flex-col gap-3 shadow-xl"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="w-10 h-1 rounded-full bg-[#DEE5E1] mx-auto sm:hidden" aria-hidden="true" />
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-headline text-lg font-semibold text-[#06281F]">
+                          Poll ends
+                        </h3>
+                        <button
+                          type="button"
+                          aria-label="Close picker"
+                          onClick={() => setExpirySheetOpen(false)}
+                          className="w-10 h-10 rounded-full flex items-center justify-center text-[#52655F] hover:bg-[#F4F8F6] cursor-pointer"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+                      <div className="flex flex-col divide-y divide-[#DEE5E1]">
+                        {['No end time', '1 hour', '24 hours', '3 days', 'Custom date & time'].map(
+                          (opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => {
+                                setPollEnds(opt);
+                                setExpirySheetOpen(false);
+                              }}
+                              className="min-h-12 px-2 flex items-center justify-between text-left text-sm text-[#06281F] hover:bg-[#E6F7F2] rounded-xl cursor-pointer"
+                            >
+                              <span>{opt}</span>
+                              {pollEnds === opt && <Check className="w-4 h-4 text-[#006A62]" />}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Discard Poll Dialog */}
+                {discardPollOpen && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-center justify-center p-5"
+                    onClick={() => setDiscardPollOpen(false)}
+                  >
+                    <div
+                      className="w-full max-w-sm bg-white rounded-3xl border border-[#DEE5E1] p-5 flex flex-col gap-3 shadow-xl"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <h3 className="font-headline text-lg font-semibold text-[#06281F]">
+                        Discard this poll?
+                      </h3>
+                      <p className="text-sm text-[#52655F]">
+                        Your question and options haven&apos;t been posted yet.
+                      </p>
+                      <div className="flex items-center gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setDiscardPollOpen(false)}
+                          className="flex-1 min-h-12 rounded-2xl border border-[#DEE5E1] bg-white text-[#06281F] font-semibold text-sm hover:bg-[#F4F8F6] cursor-pointer"
+                        >
+                          Keep editing
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDiscardPollOpen(false);
+                            setPollQuestion('');
+                            setPollOptions(['', '']);
+                            setView('CHAT');
+                          }}
+                          className="flex-1 min-h-12 rounded-2xl border border-[#B42318] bg-white text-[#B42318] font-semibold text-sm hover:bg-[#F4F8F6] cursor-pointer"
+                        >
+                          Discard
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="p-4 border-t border-[#D2E7DF]">
-                <button type="submit" className="w-full py-3.5 rounded-full bg-[#006A62] text-white text-sm font-medium cursor-pointer">
-                  Create poll
-                </button>
-              </div>
-            </form>
-          )}
+            );
+          })()}
 
           {/* HZ-CON-014: Poll Voting & Results */}
           {view === 'POLL_DETAIL' && activePoll && (() => {

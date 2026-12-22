@@ -337,7 +337,7 @@ export default function HomePage() {
               ))}
             </div>
           ) : (
-            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
+            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1">
               {attachSaved(filterByCategory(popular)).map((prop) => (
                 <PropertyCard
                   key={prop._id}
@@ -367,7 +367,7 @@ export default function HomePage() {
               View all <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="flex md:grid md:grid-cols-4 gap-3.5 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
+          <div className="flex md:grid md:grid-cols-4 gap-3.5 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1">
             {areas.map((area, idx) => (
               <Link
                 key={area}
@@ -457,7 +457,7 @@ export default function HomePage() {
                 View all →
               </Link>
             </div>
-            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
+            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1">
               {attachSaved(recommended.slice(0, 4)).map((prop) => (
                 <PropertyCard
                   key={prop._id}
@@ -482,7 +482,7 @@ export default function HomePage() {
                 Lowest rent →
               </Link>
             </div>
-            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
+            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1">
               {attachSaved(budget.slice(0, 4)).map((prop) => (
                 <PropertyCard
                   key={prop._id}
@@ -501,7 +501,7 @@ export default function HomePage() {
             <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
               Recently viewed
             </h2>
-            <div className="flex md:grid md:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1 -mx-4 px-4 md:mx-0 md:px-0">
+            <div className="flex md:grid md:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1">
               {attachSaved(recentlyViewed).map((prop) => (
                 <PropertyCard key={prop._id} property={prop} onToggleSave={handleSave} compact />
               ))}

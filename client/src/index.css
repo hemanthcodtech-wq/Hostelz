@@ -129,3 +129,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+.hz-property-swiper .swiper-pagination {
+  bottom: 14px !important;
+}
+
+.hz-property-swiper .swiper-pagination-bullet {
+  width: 7px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.85);
+  opacity: 1;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.hz-property-swiper .swiper-pagination-bullet-active {
+  width: 20px;
+  border-radius: 9999px;
+  background: #02D8B4;
+}

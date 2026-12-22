@@ -11,7 +11,6 @@ import {
   FileBarChart,
   Landmark,
   MapPin,
-  ShieldCheck,
   TrendingUp,
   UserCheck,
   Users,
@@ -81,7 +80,7 @@ export default function AdminDashboardPage() {
       value: m.totalUsers ?? 0,
       sub: `${m.activeCustomers ?? 0} Customers • ${m.activeResidents ?? 0} Active Residents`,
       icon: Users,
-      color: 'text-[#008B80]',
+      color: 'text-[#006A62]',
       bg: 'bg-[#E6F7F2]',
       to: '/admin/customers',
     },
@@ -91,7 +90,7 @@ export default function AdminDashboardPage() {
       sub: `${m.activeSubscriptions ?? 0} Active • ${m.expiredSubscriptions ?? 0} Expired`,
       icon: CreditCard,
       color: 'text-[#06281F]',
-      bg: 'bg-slate-100',
+      bg: 'bg-[#F3FFF9]',
       to: '/admin/owners',
     },
     {
@@ -100,7 +99,7 @@ export default function AdminDashboardPage() {
       sub: `${m.verifiedProperties ?? 0} Verified • ${m.pendingVerifications ?? 0} Pending Verify`,
       icon: Building2,
       color: 'text-[#006A62]',
-      bg: 'bg-[#DCFCE7]',
+      bg: 'bg-[#E6F7F2]',
       to: '/admin/properties',
     },
     {
@@ -108,7 +107,7 @@ export default function AdminDashboardPage() {
       value: `${m.totalRooms ?? 0} / ${m.totalBeds ?? 0}`,
       sub: `${m.occupiedBeds ?? 0} Occupied • ${m.availableBeds ?? 0} Free • ${m.blockedBeds ?? 0} Blocked`,
       icon: BedDouble,
-      color: 'text-[#008B80]',
+      color: 'text-[#006A62]',
       bg: 'bg-[#E6F7F2]',
       to: '/admin/inventory',
     },
@@ -117,8 +116,8 @@ export default function AdminDashboardPage() {
       value: m.totalMarketplaceBookings ?? 0,
       sub: `${m.pendingBookings ?? 0} Pending • Conversion ${m.bookingConversionRate ?? 0}%`,
       icon: TrendingUp,
-      color: 'text-sky-600',
-      bg: 'bg-sky-50',
+      color: 'text-[#006A62]',
+      bg: 'bg-[#E6F7F2]',
       to: '/admin/bookings',
     },
     {
@@ -127,7 +126,7 @@ export default function AdminDashboardPage() {
       sub: `Sub: ${formatINR(m.subscriptionRevenuePaise)} • Comm: ${formatINR(m.commissionRevenuePaise)}`,
       icon: Landmark,
       color: 'text-[#006A62]',
-      bg: 'bg-[#DCFCE7]',
+      bg: 'bg-[#E6F7F2]',
       to: '/admin/finance',
     },
   ];
@@ -144,45 +143,29 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Executive Forest-Teal Platform Hero */}
-      <section
-        className="rounded-[24px] text-white p-5 sm:p-7 relative overflow-hidden shadow-md"
-        style={{
-          background: 'linear-gradient(135deg, #06281F 0%, #06281F 55%, #006A62 100%)',
-        }}
-      >
-        <svg
-          viewBox="0 0 600 180"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full pointer-events-none opacity-35"
-        >
-          <path d="M360 0 C430 45, 490 95, 600 40 L600 180 L280 180 C340 120, 390 60, 360 0 Z" fill="#02D8B4" />
-          <path d="M430 180 C470 110, 520 85, 600 100 L600 180 Z" fill="#006A62" fillOpacity="0.65" />
-        </svg>
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Stitch Flagship Deep Forest Platform Governance Hero */}
+      <section className="bg-[#06281F] text-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-[#16362C] relative overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold text-[#A7F3D0]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#006A62]" />
-              Central Governance & Platform Control
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#02D8B4] block">
+              PLATFORM GOVERNANCE
             </span>
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Platform Executive Overview
+            <h1 className="font-headline text-2xl sm:text-3xl font-semibold tracking-tight leading-tight">
+              Marketplace health. <span className="text-[#02D8B4]">At a glance.</span>
             </h1>
-            <p className="text-xs sm:text-sm text-white/80 max-w-2xl">
-              Real-time supervision across users, partner clients, properties, bed inventory, marketplace bookings & finances.
+            <p className="text-xs sm:text-sm text-[#ABCEC0] max-w-2xl">
+              Real-time supervision across users, partner clients, properties, bed inventory, marketplace bookings &amp; finances.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs">
-              <MapPin className="w-3.5 h-3.5 text-[#A3E635]" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#16362C] border border-[#2D4D42] text-xs">
+              <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
               <select
                 aria-label="Filter dashboard by city"
                 value={cityFilter}
                 onChange={(e) => setCityFilter(e.target.value)}
-                className="bg-transparent font-semibold text-white cursor-pointer focus:outline-none [&>option]:text-[#101820]"
+                className="bg-transparent font-semibold text-white cursor-pointer focus:outline-none [&>option]:text-[#06281F]"
               >
                 <option value="">All Cities</option>
                 <option value="Hyderabad">Hyderabad</option>
@@ -194,7 +177,7 @@ export default function AdminDashboardPage() {
               aria-label="Date range"
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-semibold text-white cursor-pointer [&>option]:text-[#101820]"
+              className="px-3 py-2 rounded-xl bg-[#16362C] border border-[#2D4D42] text-xs font-semibold text-white cursor-pointer [&>option]:text-[#06281F]"
             >
               <option value="7D">Last 7 Days</option>
               <option value="30D">Last 30 Days</option>
@@ -203,61 +186,61 @@ export default function AdminDashboardPage() {
             </select>
             <Link
               to="/admin/verifications"
-              className="px-4 py-2 rounded-xl bg-white text-[#06281F] hover:bg-[#E6F7F2] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+              className="px-4 py-2 rounded-xl bg-[#02D8B4] hover:opacity-95 text-[#06281F] text-xs font-semibold inline-flex items-center gap-1.5 transition"
             >
-              <BadgeCheck className="w-4 h-4 text-[#006A62]" />
+              <BadgeCheck className="w-4 h-4" />
               Verify ({m.pendingVerifications ?? 0})
             </Link>
             <Link
               to="/admin/reports"
-              className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+              className="px-4 py-2 rounded-xl bg-[#16362C] hover:bg-[#003732] border border-[#2D4D42] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
             >
-              <FileBarChart className="w-4 h-4" />
+              <FileBarChart className="w-4 h-4 text-[#02D8B4]" />
               Reports
             </Link>
           </div>
         </div>
 
         {/* Live Executive Metrics Strip inside Hero */}
-        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
-          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
-            <div className="flex items-center justify-between text-[11px] text-white/75 font-semibold">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+          <div className="rounded-xl bg-[#16362C] border border-[#2D4D42] p-3.5">
+            <div className="flex items-center justify-between text-[11px] text-[#ABCEC0] font-medium">
               <span>Booking Conversion</span>
-              <span className="text-[#A3E635] font-bold">{m.bookingConversionRate ?? 0}%</span>
+              <span className="text-[#02D8B4] font-semibold tabular-nums">{m.bookingConversionRate ?? 0}%</span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-white/15 overflow-hidden">
-              <div className="h-full rounded-full bg-[#006A62]" style={{ width: `${Math.min(100, m.bookingConversionRate ?? 0)}%` }} />
+            <div className="mt-2 h-1.5 rounded-full bg-[#06281F] overflow-hidden">
+              <div className="h-full rounded-full bg-[#02D8B4]" style={{ width: `${Math.min(100, m.bookingConversionRate ?? 0)}%` }} />
             </div>
-            <div className="text-[11px] text-white/70 mt-1.5">{m.totalMarketplaceBookings ?? 0} total bookings</div>
+            <div className="text-[11px] text-[#ABCEC0] mt-1.5 tabular-nums">{m.totalMarketplaceBookings ?? 0} total bookings</div>
           </div>
 
-          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
-            <div className="flex items-center justify-between text-[11px] text-white/75 font-semibold">
+          <div className="rounded-xl bg-[#16362C] border border-[#2D4D42] p-3.5">
+            <div className="flex items-center justify-between text-[11px] text-[#ABCEC0] font-medium">
               <span>Platform Occupancy</span>
-              <span className="text-[#02D8B4] font-bold">{m.platformOccupancyPercent ?? 0}%</span>
+              <span className="text-[#02D8B4] font-semibold tabular-nums">{m.platformOccupancyPercent ?? 0}%</span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-white/15 overflow-hidden">
+            <div className="mt-2 h-1.5 rounded-full bg-[#06281F] overflow-hidden">
               <div className="h-full rounded-full bg-[#02D8B4]" style={{ width: `${Math.min(100, m.platformOccupancyPercent ?? 0)}%` }} />
             </div>
-            <div className="text-[11px] text-white/70 mt-1.5">{m.occupiedBeds ?? 0}/{m.totalBeds ?? 0} beds occupied</div>
+            <div className="text-[11px] text-[#ABCEC0] mt-1.5 tabular-nums">{m.occupiedBeds ?? 0}/{m.totalBeds ?? 0} beds occupied</div>
           </div>
 
-          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
-            <div className="text-[11px] text-white/75 font-semibold">Outstanding Dues & Refunds</div>
-            <div className="font-heading text-lg font-extrabold text-white mt-0.5">
+          <div className="rounded-xl bg-[#16362C] border border-[#2D4D42] p-3.5">
+            <div className="text-[11px] text-[#ABCEC0] font-medium">Outstanding Dues &amp; Refunds</div>
+            <div className="font-headline text-lg font-semibold text-white mt-0.5 tabular-nums">
               {formatINR(m.outstandingCommissionsPaise)}
             </div>
-            <div className="text-[10px] text-[#A7F3D0] mt-0.5">
+            <div className="text-[11px] text-[#02D8B4] mt-0.5">
               {m.pendingSettlementsCount ?? 0} settlements • {m.pendingRefundsCount ?? 0} pending refunds
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs p-3.5">
-            <div className="text-[11px] text-white/75 font-semibold">Active Ecosystem</div>
-            <div className="font-heading text-lg font-extrabold text-white mt-0.5">
+          <div className="rounded-xl bg-[#16362C] border border-[#2D4D42] p-3.5">
+            <div className="text-[11px] text-[#ABCEC0] font-medium">Active Ecosystem</div>
+            <div className="font-headline text-lg font-semibold text-white mt-0.5 tabular-nums">
               {m.totalUsers ?? 0} Users • {m.totalOwners ?? 0} Clients
             </div>
-            <div className="text-[10px] text-white/70 mt-0.5">{m.activeSubscriptions ?? 0} active partner plans</div>
+            <div className="text-[11px] text-[#ABCEC0] mt-0.5">{m.activeSubscriptions ?? 0} active partner plans</div>
           </div>
         </div>
       </section>

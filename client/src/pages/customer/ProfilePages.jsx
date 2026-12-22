@@ -14,6 +14,7 @@ import {
   Check,
   CheckCircle2,
   CheckSquare,
+  ChevronDown,
   ChevronRight,
   Clock,
   Columns2,
@@ -35,13 +36,20 @@ import {
   MapPin,
   MessageSquare,
   MinusCircle,
+  Monitor,
+  MoreVertical,
   Phone,
+  Plus,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Square,
+  Ticket,
   Trash2,
   User,
   Users,
+  Wrench,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +86,6 @@ export function ProfilePage({ initialSection = 'overview' }) {
   const [college, setCollege] = useState('');
   const [company, setCompany] = useState('');
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
-  const [addrForm, setAddrForm] = useState({ label: 'Home', line1: '', city: '', state: '', pincode: '' });
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   const fullName = editFullName ?? user?.fullName ?? '';
@@ -110,7 +117,6 @@ export function ProfilePage({ initialSection = 'overview' }) {
     onSuccess: async () => {
       const ctx = await authService.me();
       setAuth({ user: ctx.user, memberships: ctx.memberships });
-      setAddrForm({ label: 'Home', line1: '', city: '', state: '', pincode: '' });
       toast.success('Address saved!');
     },
   });
@@ -763,7 +769,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
   }
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 py-4 md:py-8">
+    <div className="max-w-[1280px] mx-auto px-0 lg:px-8 py-0 lg:py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Desktop Sidebar for Sub-Sections */}
         <aside className="hidden lg:block lg:col-span-4 space-y-3">
@@ -810,8 +816,8 @@ export function ProfilePage({ initialSection = 'overview' }) {
         </aside>
 
         {/* Sub-Section Content Panel */}
-        <section className="lg:col-span-8 bg-white border border-[#DEE5E1] rounded-2xl p-5 sm:p-6 space-y-5">
-          {isMobileSubSection && (
+        <section className="lg:col-span-8 lg:bg-white lg:border lg:border-[#DEE5E1] lg:rounded-2xl lg:p-6 space-y-5">
+          {isMobileSubSection && !['privacy', 'addresses', 'payment-methods', 'settings', 'edit'].includes(section) && (
             <button
               type="button"
               onClick={() => navigate('/profile')}
@@ -837,10 +843,10 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   if (!nameValid) return;
                   updateProfileMut.mutate({ fullName: fullName.trim(), preferredCity });
                 }}
-                className="space-y-6"
+                className="space-y-6 px-4 lg:px-0 pb-24 lg:pb-0"
               >
                 {/* 1. Signature Edit Profile Header + Personalization Hero */}
-                <header className="bg-[#06281F] text-white relative overflow-hidden p-5 sm:p-6 rounded-2xl -mx-5 -mt-5 sm:mx-0 sm:mt-0">
+                <header className="bg-[#06281F] text-white relative overflow-hidden p-5 sm:p-6 rounded-b-[28px] lg:rounded-2xl -mx-4 lg:mx-0">
                   <svg
                     className="absolute -right-6 -top-2 w-44 h-44 text-[#2D4D42] opacity-35 pointer-events-none"
                     viewBox="0 0 180 180"
@@ -1196,88 +1202,1122 @@ export function ProfilePage({ initialSection = 'overview' }) {
           })()}
 
           {section === 'addresses' && (
-            <div className="space-y-4">
-              <h2 className="font-heading font-bold text-xl">Saved Addresses</h2>
-              <div className="space-y-2.5">
-                {(user?.savedAddresses || []).map((a) => (
-                  <div key={a._id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-sm text-[#06281F]">{a.label}</div>
-                      <div className="text-xs text-[#52655F]">{a.line1}, {a.city}, {a.state} - {a.pincode}</div>
-                    </div>
-                    <button type="button" onClick={() => deleteAddressMut.mutate(a._id)} className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl cursor-pointer">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addAddressMut.mutate(addrForm);
-                }}
-                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100"
-              >
-                <input required placeholder="Label (Home / Parents)" value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                <input required placeholder="Address Line" value={addrForm.line1} onChange={(e) => setAddrForm({ ...addrForm, line1: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                <input required placeholder="City" value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                <input required placeholder="State" value={addrForm.state} onChange={(e) => setAddrForm({ ...addrForm, state: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                <input required placeholder="Pincode" value={addrForm.pincode} onChange={(e) => setAddrForm({ ...addrForm, pincode: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                <button type="submit" className="px-4 py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
-                  + Add Address
-                </button>
-              </form>
-            </div>
+            <SavedAddressesSection
+              initialAddresses={user?.savedAddresses}
+              onAddAddress={(payload) => addAddressMut.mutate(payload)}
+              onDeleteAddress={(id) => deleteAddressMut.mutate(id)}
+            />
           )}
 
-          {section === 'payment-methods' && (
-            <div className="space-y-3">
-              <h2 className="font-heading font-bold text-xl">Payment Methods</h2>
-              <p className="text-sm text-[#52655F]">
-                For PCI-DSS security compliance, Hostelzzz never stores raw credit/debit card numbers or CVV codes. All online UPI, Card, and Netbanking payments are processed directly via Razorpay Checkout.
-              </p>
-            </div>
-          )}
+          {section === 'payment-methods' && <PaymentMethodsSection />}
 
           {section === 'settings' && (
-            <div className="space-y-4 max-w-md">
-              <h2 className="font-heading font-bold text-xl">App Language & Settings</h2>
-              <div>
-                <label className="block text-xs font-semibold text-[#52655F] mb-1">Language</label>
-                <select
-                  value={i18n.language}
-                  onChange={(e) => {
-                    i18n.changeLanguage(e.target.value);
-                    localStorage.setItem('hz_lang', e.target.value);
-                    updateProfileMut.mutate({ preferredLanguage: e.target.value });
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
-                >
-                  <option value="en">English</option>
-                  <option value="hi">हिन्दी (Hindi)</option>
-                  <option value="te">తెలుగు (Telugu)</option>
-                </select>
-              </div>
-            </div>
+            <AppSettingsSection
+              currentLanguage={i18n.language}
+              onChangeLanguage={(lang) => {
+                i18n.changeLanguage(lang);
+                localStorage.setItem('hz_lang', lang);
+                updateProfileMut.mutate({ preferredLanguage: lang });
+              }}
+            />
           )}
 
           {section === 'privacy' && (
-            <div className="space-y-4">
-              <h2 className="font-heading font-bold text-xl">Privacy & Active Sessions</h2>
-              <p className="text-sm text-[#52655F]">
-                Your refresh tokens are stored as HttpOnly rotated cookies. You can revoke every active session across all phones and browsers below.
-              </p>
-              <button
-                type="button"
-                onClick={() => handleLogout(true)}
-                className="px-4 py-2.5 rounded-xl bg-[#B42318] text-white text-xs font-bold cursor-pointer"
-              >
-                Logout From All Devices
-              </button>
-            </div>
+            <ActiveSessionsSection onSignOutAll={() => handleLogout(true)} />
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function SavedAddressesSection({ initialAddresses, onAddAddress, onDeleteAddress }) {
+  const navigate = useNavigate();
+  const [addresses, setAddresses] = useState(() => {
+    if (Array.isArray(initialAddresses) && initialAddresses.length > 0) {
+      return initialAddresses.map((a, idx) => ({
+        ...a,
+        _id: a._id || `addr-${idx}`,
+        area: a.area || '',
+        isDefault: Boolean(a.isDefault ?? idx === 0),
+      }));
+    }
+    return [
+      {
+        _id: 'demo-addr-1',
+        label: 'Home',
+        line1: 'Flat 302, Sai Nilayam, MVP Colony',
+        area: 'Sector 4, Near Rythu Bazaar',
+        city: 'Visakhapatnam',
+        state: 'Andhra Pradesh',
+        pincode: '530017',
+        isDefault: true,
+      },
+      {
+        _id: 'demo-addr-2',
+        label: 'Work',
+        line1: 'Tower B, 5th Floor, Mindspace IT Park',
+        area: 'HITEC City, Madhapur',
+        city: 'Hyderabad',
+        state: 'Telangana',
+        pincode: '500081',
+        isDefault: false,
+      },
+      {
+        _id: 'demo-addr-3',
+        label: 'Billing',
+        line1: '42-18-9, Ram Nagar Main Road',
+        area: 'Near RTC Complex',
+        city: 'Visakhapatnam',
+        state: 'Andhra Pradesh',
+        pincode: '530002',
+        isDefault: false,
+      },
+    ];
+  });
+
+  const [menuAddressId, setMenuAddressId] = useState(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [form, setForm] = useState({
+    label: 'Home',
+    line1: '',
+    area: '',
+    pincode: '',
+    city: '',
+    state: '',
+    isDefault: false,
+  });
+
+  const openAddSheet = () => {
+    if (addresses.length >= 5) {
+      toast.error('You can save up to 5 addresses.');
+      return;
+    }
+    setEditingId(null);
+    setForm({
+      label: 'Home',
+      line1: '',
+      area: '',
+      pincode: '',
+      city: '',
+      state: '',
+      isDefault: addresses.length === 0,
+    });
+    setSheetOpen(true);
+  };
+
+  const openEditSheet = (addr) => {
+    setMenuAddressId(null);
+    setEditingId(addr._id);
+    setForm({
+      label: addr.label || 'Home',
+      line1: addr.line1 || '',
+      area: addr.area || '',
+      pincode: addr.pincode || '',
+      city: addr.city || '',
+      state: addr.state || '',
+      isDefault: Boolean(addr.isDefault),
+    });
+    setSheetOpen(true);
+  };
+
+  const handleSetDefault = (id) => {
+    setMenuAddressId(null);
+    setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a._id === id })));
+    toast.success('Default address updated');
+  };
+
+  const handleRequestDelete = (addr) => {
+    setMenuAddressId(null);
+    if (addr.isDefault && addresses.length > 1) {
+      toast.error('Set another address as default before deleting this one.');
+      return;
+    }
+    setDeleteTarget(addr);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const id = deleteTarget._id;
+    setAddresses((prev) => prev.filter((a) => a._id !== id));
+    if (!id.startsWith('demo-')) {
+      onDeleteAddress?.(id);
+    } else {
+      toast.success('Address removed');
+    }
+    setDeleteTarget(null);
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (!form.line1.trim() || !form.city.trim() || !form.state.trim() || !form.pincode.trim()) {
+      toast.error('Please fill all required address fields.');
+      return;
+    }
+
+    if (editingId) {
+      setAddresses((prev) =>
+        prev.map((a) => {
+          if (a._id === editingId) {
+            return { ...a, ...form };
+          }
+          return form.isDefault ? { ...a, isDefault: false } : a;
+        })
+      );
+      toast.success('Address updated');
+    } else {
+      const newId = `demo-addr-${Date.now()}`;
+      setAddresses((prev) => {
+        const base = form.isDefault ? prev.map((a) => ({ ...a, isDefault: false })) : prev;
+        return [...base, { _id: newId, ...form }];
+      });
+      onAddAddress?.({
+        label: form.label,
+        line1: form.line1,
+        city: form.city,
+        state: form.state,
+        pincode: form.pincode,
+      });
+    }
+    setSheetOpen(false);
+  };
+
+  const getAddressIcon = (label) => {
+    const lower = (label || '').toLowerCase();
+    if (lower === 'home') return Home;
+    if (lower === 'work') return Briefcase;
+    if (lower === 'billing') return FileText;
+    return MapPin;
+  };
+
+  return (
+    <div className="bg-[#F4F8F6] min-h-full pb-24 lg:pb-8">
+      {/* Stitch PRF-ADR-01 Deep Forest Header */}
+      <header className="bg-[#06281F] text-white pt-4 pb-5 px-5 rounded-b-[28px] lg:rounded-3xl mb-4">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              aria-label="Back to Profile"
+              className="w-12 h-12 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <h1 className="font-headline text-xl font-semibold text-white truncate">
+              Saved Addresses
+            </h1>
+          </div>
+          {addresses.length < 5 && (
+            <button
+              type="button"
+              onClick={openAddSheet}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-[#02D8B4] hover:bg-[#003732] transition cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="px-5 sm:px-0 max-w-2xl space-y-4">
+        <p className="text-xs text-[#52655F]">
+          Used for booking forms, emergency contacts and billing.
+        </p>
+
+        {addresses.length === 0 ? (
+          <div className="bg-white border border-[#DEE5E1] rounded-2xl p-6 text-center space-y-2">
+            <span className="w-12 h-12 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center mx-auto">
+              <MapPin className="w-5 h-5" />
+            </span>
+            <h2 className="font-headline text-base font-semibold text-[#06281F]">No saved addresses yet</h2>
+            <p className="text-xs text-[#52655F]">
+              Add your home, work, or billing address for faster booking checkouts.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {addresses.map((addr) => {
+              const Icon = getAddressIcon(addr.label);
+              const isMenuOpen = menuAddressId === addr._id;
+              return (
+                <div
+                  key={addr._id}
+                  className="bg-white border border-[#DEE5E1] rounded-2xl p-4 relative"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                        <Icon className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-[#06281F]">{addr.label}</span>
+                          {addr.isDefault && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[11px] font-medium">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#06281F] leading-relaxed">
+                          {addr.line1}
+                          {addr.area ? `, ${addr.area}` : ''}
+                        </p>
+                        <p className="text-xs text-[#52655F]">
+                          {addr.city}, {addr.state} - {addr.pincode}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setMenuAddressId(isMenuOpen ? null : addr._id)}
+                      aria-label={`Actions for ${addr.label}`}
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-[#52655F] hover:bg-[#F4F8F6] transition cursor-pointer shrink-0"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {isMenuOpen && (
+                    <div className="mt-3 pt-3 border-t border-[#DEE5E1] flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditSheet(addr)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DEE5E1] bg-white text-xs font-medium text-[#06281F] hover:bg-[#F4F8F6] cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-[#006A62]" /> Edit
+                      </button>
+                      {!addr.isDefault && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefault(addr._id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D2E7DF] bg-[#E6F7F2] text-xs font-medium text-[#006A62] hover:bg-[#DDF3EA] cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" /> Set as default
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRequestDelete(addr)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#B42318]/20 bg-white text-xs font-medium text-[#B42318] hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="pt-1 space-y-2">
+          <button
+            type="button"
+            onClick={openAddSheet}
+            disabled={addresses.length >= 5}
+            className="w-full py-3.5 px-4 rounded-xl bg-[#06281F] text-white text-sm font-medium flex items-center justify-center gap-2 hover:bg-[#0D1F1A] disabled:opacity-50 transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-[#02D8B4]" />
+            Add new address
+          </button>
+          <p className="text-center text-xs text-[#52655F]">
+            You can save up to 5 addresses ({addresses.length}/5 used).
+          </p>
+        </div>
+      </div>
+
+      {/* Add / Edit Address Bottom Sheet */}
+      {sheetOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingId ? 'Edit address' : 'Add new address'}
+        >
+          <form
+            onSubmit={handleSave}
+            className="bg-white w-full sm:max-w-lg rounded-t-[28px] sm:rounded-2xl p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-xl"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-headline text-lg font-semibold text-[#06281F]">
+                {editingId ? 'Edit address' : 'Add new address'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                aria-label="Close"
+                className="w-9 h-9 rounded-full bg-[#F4F8F6] text-[#06281F] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#52655F] mb-2">Address label</label>
+              <div className="flex flex-wrap gap-2">
+                {['Home', 'Work', 'Billing', 'Other'].map((lbl) => (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => setForm({ ...form, label: lbl })}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+                      form.label === lbl
+                        ? 'bg-[#06281F] text-white border-[#06281F]'
+                        : 'bg-white text-[#06281F] border-[#DEE5E1] hover:bg-[#F4F8F6]'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-[#52655F] mb-1">
+                  Street / House / Flat *
+                </label>
+                <input
+                  required
+                  value={form.line1}
+                  onChange={(e) => setForm({ ...form, line1: e.target.value })}
+                  placeholder="e.g. Flat 302, Sai Nilayam"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#52655F] mb-1">
+                  Area / Locality
+                </label>
+                <input
+                  value={form.area}
+                  onChange={(e) => setForm({ ...form, area: e.target.value })}
+                  placeholder="e.g. MVP Colony, Sector 4"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#52655F] mb-1">Pincode *</label>
+                  <input
+                    required
+                    value={form.pincode}
+                    onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+                    placeholder="530017"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#52655F] mb-1">City *</label>
+                  <input
+                    required
+                    value={form.city}
+                    onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    placeholder="Visakhapatnam"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#52655F] mb-1">State *</label>
+                <input
+                  required
+                  value={form.state}
+                  onChange={(e) => setForm({ ...form, state: e.target.value })}
+                  placeholder="Andhra Pradesh"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 text-xs text-[#06281F] cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={form.isDefault}
+                onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
+                className="w-4 h-4 rounded accent-[#006A62]"
+              />
+              Set as default address
+            </label>
+
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                className="flex-1 py-3 rounded-xl border border-[#DEE5E1] text-sm font-medium text-[#06281F] hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-3 rounded-xl bg-[#06281F] text-white text-sm font-medium hover:bg-[#0D1F1A] cursor-pointer"
+              >
+                Save address
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete address confirmation"
+        >
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+            <div className="space-y-1">
+              <h3 className="font-headline text-lg font-semibold text-[#06281F]">
+                Delete {deleteTarget.label} address?
+              </h3>
+              <p className="text-xs text-[#52655F]">
+                This saved address will be removed from your Hostelzzz profile.
+              </p>
+            </div>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 py-2.5 rounded-xl border border-[#DEE5E1] text-sm font-medium text-[#06281F] hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="flex-1 py-2.5 rounded-xl bg-[#B42318] text-white text-sm font-medium hover:opacity-90 cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PaymentMethodsSection() {
+  const navigate = useNavigate();
+  const [methods, setMethods] = useState([
+    {
+      id: 'pm-upi-1',
+      type: 'UPI',
+      title: 'aarav.mehta@okaxis',
+      subtitle: 'Google Pay UPI · Verified',
+    },
+    {
+      id: 'pm-card-1',
+      type: 'CARD',
+      title: 'HDFC Debit Card ···· 4821',
+      subtitle: 'Expires 09/28 · Tokenized',
+    },
+  ]);
+  const [removeTarget, setRemoveTarget] = useState(null);
+
+  const handleConfirmRemove = () => {
+    if (!removeTarget) return;
+    setMethods((prev) => prev.filter((m) => m.id !== removeTarget.id));
+    toast.success('Payment method removed');
+    setRemoveTarget(null);
+  };
+
+  return (
+    <div className="bg-[#F4F8F6] min-h-full pb-24 lg:pb-8">
+      {/* Stitch PRF-PAY-01 Deep Forest Header */}
+      <header className="bg-[#06281F] text-white pt-4 pb-5 px-5 rounded-b-[28px] lg:rounded-3xl mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate('/profile')}
+            aria-label="Back to Profile"
+            className="w-12 h-12 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <h1 className="font-headline text-xl font-semibold text-white truncate">
+            Payment Methods
+          </h1>
+        </div>
+      </header>
+
+      <div className="px-5 sm:px-0 max-w-2xl space-y-4">
+        {/* Soft Mint Razorpay Security Banner */}
+        <div className="bg-[#E6F7F2] border border-[#D2E7DF] rounded-2xl p-3.5 flex items-start gap-3">
+          <span className="w-9 h-9 rounded-full bg-white text-[#006A62] flex items-center justify-center shrink-0">
+            <Lock className="w-4 h-4" />
+          </span>
+          <div className="text-xs text-[#06281F] leading-relaxed">
+            <span className="font-semibold">Secured by Razorpay.</span> Hostelzzz never stores raw credit/debit card numbers or CVV codes.
+          </div>
+        </div>
+
+        {/* Saved Payment Methods */}
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DEE5E1] flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#52655F]">
+              Saved payment methods
+            </h2>
+            <span className="text-[11px] font-medium text-[#006A62]">{methods.length} saved</span>
+          </div>
+
+          {methods.length === 0 ? (
+            <div className="p-6 text-center space-y-1.5">
+              <span className="w-11 h-11 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center mx-auto">
+                <CreditCard className="w-5 h-5" />
+              </span>
+              <p className="text-sm font-semibold text-[#06281F]">No saved payment methods</p>
+              <p className="text-xs text-[#52655F]">
+                UPI IDs and tokenized cards saved during Razorpay checkout will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#DEE5E1]">
+              {methods.map((m) => {
+                const Icon = m.type === 'UPI' ? Smartphone : CreditCard;
+                return (
+                  <div key={m.id} className="p-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                        <Icon className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[#06281F] truncate">{m.title}</div>
+                        <div className="text-xs text-[#52655F] truncate">{m.subtitle}</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRemoveTarget(m)}
+                      className="px-3 py-1.5 rounded-xl border border-[#DEE5E1] text-xs font-medium text-[#B42318] hover:bg-rose-50 transition cursor-pointer shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Info Note */}
+        <div className="bg-[#F3FFF9] border border-[#D2E7DF] rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-[#52655F]">
+          <Info className="w-4 h-4 text-[#006A62] shrink-0 mt-0.5" />
+          <span>
+            For PCI-DSS compliance, all online UPI, Card, and Netbanking payments are processed directly via Razorpay Checkout.
+          </span>
+        </div>
+
+        {/* Quick Links */}
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl divide-y divide-[#DEE5E1] overflow-hidden">
+          <Link
+            to="/my-stay/payments"
+            className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F3FFF9] transition"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                <History className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="text-sm font-medium text-[#06281F]">Payment history &amp; receipts</div>
+                <div className="text-xs text-[#52655F]">View rent invoices and advance receipts</div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#81958E]" />
+          </Link>
+          <Link
+            to="/bookings"
+            className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F3FFF9] transition"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                <FileText className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="text-sm font-medium text-[#06281F]">Refund status</div>
+                <div className="text-xs text-[#52655F]">Track security deposit and booking refunds</div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#81958E]" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Remove Confirmation Modal */}
+      {removeTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Remove payment method"
+        >
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+            <div className="space-y-1">
+              <h3 className="font-headline text-lg font-semibold text-[#06281F]">
+                Remove payment method?
+              </h3>
+              <p className="text-xs text-[#52655F]">
+                {removeTarget.title} will be unlinked from quick checkout. You can add it again anytime.
+              </p>
+            </div>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setRemoveTarget(null)}
+                className="flex-1 py-2.5 rounded-xl border border-[#DEE5E1] text-sm font-medium text-[#06281F] hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRemove}
+                className="flex-1 py-2.5 rounded-xl bg-[#B42318] text-white text-sm font-medium hover:opacity-90 cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AppSettingsSection({ currentLanguage, onChangeLanguage }) {
+  const navigate = useNavigate();
+  const [pendingLang, setPendingLang] = useState(null);
+  const [prefs, setPrefs] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hz_notif_prefs');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return {
+      myStay: true,
+      complaints: true,
+      connect: true,
+      offers: false,
+    };
+  });
+
+  const LANGUAGES = [
+    { code: 'en', label: 'English', native: 'English (Default)' },
+    { code: 'te', label: 'Telugu', native: 'తెలుగు' },
+    { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
+  ];
+
+  const togglePref = (key) => {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem('hz_notif_prefs', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    toast.success('Notification preference saved');
+  };
+
+  const confirmLanguageChange = () => {
+    if (!pendingLang) return;
+    onChangeLanguage(pendingLang.code);
+    toast.success(`Language switched to ${pendingLang.label}`);
+    setPendingLang(null);
+  };
+
+  return (
+    <div className="bg-[#F4F8F6] min-h-full pb-24 lg:pb-8">
+      {/* Stitch PRF-SET-01 Deep Forest Header */}
+      <header className="bg-[#06281F] text-white pt-4 pb-5 px-5 rounded-b-[28px] lg:rounded-3xl mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate('/profile')}
+            aria-label="Back to Profile"
+            className="w-12 h-12 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <h1 className="font-headline text-xl font-semibold text-white truncate">
+            App Settings
+          </h1>
+        </div>
+      </header>
+
+      <div className="px-5 sm:px-0 max-w-2xl space-y-4">
+        {/* Language Card */}
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DEE5E1]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#52655F]">
+              Language
+            </h2>
+          </div>
+          <div className="divide-y divide-[#DEE5E1]">
+            {LANGUAGES.map((lang) => {
+              const selected = (currentLanguage || 'en').startsWith(lang.code);
+              return (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() => {
+                    if (!selected) setPendingLang(lang);
+                  }}
+                  className={`w-full px-4 py-3.5 flex items-center justify-between text-left transition cursor-pointer ${
+                    selected ? 'bg-[#F3FFF9]' : 'hover:bg-[#F4F8F6]'
+                  }`}
+                >
+                  <div>
+                    <div className="text-sm font-medium text-[#06281F]">{lang.native}</div>
+                    <div className="text-xs text-[#52655F]">{lang.label}</div>
+                  </div>
+                  <span
+                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                      selected ? 'border-[#006A62] bg-[#006A62]' : 'border-[#81958E]'
+                    }`}
+                  >
+                    {selected && <Check className="w-3 h-3 text-white" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Notifications Card */}
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DEE5E1]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#52655F]">
+              Notifications
+            </h2>
+          </div>
+          <div className="divide-y divide-[#DEE5E1]">
+            {/* Locked ON row */}
+            <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-[#F3FFF9]/60">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-sm font-medium text-[#06281F]">
+                  Bookings &amp; payments
+                  <Lock className="w-3.5 h-3.5 text-[#006A62]" />
+                </div>
+                <div className="text-xs text-[#52655F]">
+                  Required for booking confirmations and receipts
+                </div>
+              </div>
+              <span
+                aria-label="Always enabled"
+                className="w-11 h-6 rounded-full bg-[#006A62]/70 flex items-center justify-end px-1 shrink-0"
+              >
+                <span className="w-4 h-4 rounded-full bg-white" />
+              </span>
+            </div>
+
+            {[
+              { key: 'myStay', title: 'My Stay updates', desc: 'Food menu cutoffs, notices, and rent reminders' },
+              { key: 'complaints', title: 'Complaints', desc: 'Status updates on your service requests' },
+              { key: 'connect', title: 'Connect', desc: 'Resident messages, polls, and group invites' },
+              { key: 'offers', title: 'Offers & promotions', desc: 'Cashback deals and seasonal hostel discounts' },
+            ].map((item) => {
+              const enabled = Boolean(prefs[item.key]);
+              return (
+                <div key={item.key} className="px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[#06281F]">{item.title}</div>
+                    <div className="text-xs text-[#52655F]">{item.desc}</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    onClick={() => togglePref(item.key)}
+                    className={`w-11 h-6 rounded-full flex items-center px-1 transition cursor-pointer shrink-0 ${
+                      enabled ? 'bg-[#006A62] justify-end' : 'bg-[#DEE5E1] justify-start'
+                    }`}
+                  >
+                    <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Permissions Card */}
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DEE5E1]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#52655F]">
+              Permissions
+            </h2>
+          </div>
+          <div className="divide-y divide-[#DEE5E1]">
+            {[
+              { label: 'Location access', value: 'While using app' },
+              { label: 'Push notifications', value: 'Enabled' },
+              { label: 'Camera & photos', value: 'Ask every time' },
+            ].map((perm) => (
+              <div key={perm.label} className="px-4 py-3.5 flex items-center justify-between gap-3">
+                <span className="text-sm font-medium text-[#06281F]">{perm.label}</span>
+                <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-[11px] font-medium">
+                  {perm.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* About Card */}
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DEE5E1]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#52655F]">
+              About
+            </h2>
+          </div>
+          <div className="divide-y divide-[#DEE5E1]">
+            <Link
+              to="/terms"
+              className="px-4 py-3.5 flex items-center justify-between text-sm font-medium text-[#06281F] hover:bg-[#F3FFF9] transition"
+            >
+              <span>Terms &amp; Conditions</span>
+              <ChevronRight className="w-4 h-4 text-[#81958E]" />
+            </Link>
+            <Link
+              to="/privacy"
+              className="px-4 py-3.5 flex items-center justify-between text-sm font-medium text-[#06281F] hover:bg-[#F3FFF9] transition"
+            >
+              <span>Privacy Policy</span>
+              <ChevronRight className="w-4 h-4 text-[#81958E]" />
+            </Link>
+            <div className="px-4 py-3.5 flex items-center justify-between text-sm">
+              <span className="font-medium text-[#06281F]">App version</span>
+              <span className="text-xs text-[#52655F] tabular-nums">1.0.0 (100)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Language Switch Confirmation Modal */}
+      {pendingLang && (
+        <div
+          className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Change language confirmation"
+        >
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+            <div className="space-y-1">
+              <h3 className="font-headline text-lg font-semibold text-[#06281F]">
+                Switch language to {pendingLang.label}?
+              </h3>
+              <p className="text-xs text-[#52655F]">
+                The app interface will update to {pendingLang.native}. You can switch back anytime in App Settings.
+              </p>
+            </div>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingLang(null)}
+                className="flex-1 py-2.5 rounded-xl border border-[#DEE5E1] text-sm font-medium text-[#06281F] hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmLanguageChange}
+                className="flex-1 py-2.5 rounded-xl bg-[#06281F] text-white text-sm font-medium hover:bg-[#0D1F1A] cursor-pointer"
+              >
+                Switch language
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActiveSessionsSection({ onSignOutAll }) {
+  const navigate = useNavigate();
+  const [otherSessions, setOtherSessions] = useState([
+    {
+      id: 'sess-1',
+      device: 'Chrome on Windows',
+      sub: 'Hostelzzz web · Hyderabad, IN (approx.)',
+      lastActive: 'Last active 20 Dec 2026, 9:42 PM',
+      type: 'desktop',
+    },
+    {
+      id: 'sess-2',
+      device: 'Samsung Galaxy S23',
+      sub: 'Hostelzzz Android app · Visakhapatnam, IN (approx.)',
+      lastActive: 'Last active 12 Dec 2026',
+      type: 'mobile',
+    },
+  ]);
+  const [confirmTarget, setConfirmTarget] = useState(null); // null | 'all' | sessionObj
+
+  const handleConfirm = () => {
+    if (confirmTarget === 'all') {
+      setOtherSessions([]);
+      setConfirmTarget(null);
+      onSignOutAll();
+    } else if (confirmTarget) {
+      setOtherSessions((prev) => prev.filter((s) => s.id !== confirmTarget.id));
+      toast.success('Device signed out');
+      setConfirmTarget(null);
+    }
+  };
+
+  return (
+    <div className="bg-[#F4F8F6] min-h-full pb-24 lg:pb-8">
+      {/* Header */}
+      <header className="bg-[#06281F] text-white pt-4 pb-5 px-5 rounded-b-[28px] lg:rounded-3xl mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate('/profile')}
+            aria-label="Back to Profile"
+            className="w-12 h-12 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <h1 className="font-headline text-xl font-semibold text-white truncate">
+            Active Sessions
+          </h1>
+        </div>
+      </header>
+
+      <div className="px-5 sm:px-0 max-w-2xl space-y-4">
+        {/* Soft Mint Security Notice */}
+        <section className="bg-[#E6F7F2] rounded-2xl p-4 flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 text-[#006A62] shrink-0 mt-0.5" />
+          <p className="text-sm text-[#16362C]">
+            These are the devices signed in to your account. If you don&apos;t recognise one, sign
+            it out and change your login details.
+          </p>
+        </section>
+
+        {/* This Device */}
+        <section className="space-y-2">
+          <h2 className="font-headline font-semibold text-lg text-[#06281F]">This device</h2>
+          <div className="bg-white border border-[#DEE5E1] rounded-3xl p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-11 h-11 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-headline font-semibold text-base text-[#06281F] truncate">
+                  Current Browser / Device
+                </p>
+                <p className="text-xs text-[#52655F]">Hostelzzz web · Hyderabad, IN (approx.)</p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium shrink-0">
+              Active now
+            </span>
+          </div>
+        </section>
+
+        {/* Other Devices */}
+        <section className="space-y-2">
+          <h2 className="font-headline font-semibold text-lg text-[#06281F]">Other devices</h2>
+          {otherSessions.length === 0 ? (
+            <div className="bg-white border border-[#DEE5E1] rounded-3xl p-5 text-center">
+              <p className="text-sm text-[#52655F]">No other active sessions</p>
+            </div>
+          ) : (
+            <div className="bg-white border border-[#DEE5E1] rounded-3xl divide-y divide-[#DEE5E1] overflow-hidden">
+              {otherSessions.map((sess) => (
+                <div key={sess.id} className="p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="w-11 h-11 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0 mt-0.5">
+                      {sess.type === 'desktop' ? (
+                        <Monitor className="w-5 h-5" />
+                      ) : (
+                        <Smartphone className="w-5 h-5" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-headline font-semibold text-base text-[#06281F] truncate">
+                        {sess.device}
+                      </p>
+                      <p className="text-xs text-[#52655F]">{sess.sub}</p>
+                      <p className="text-xs text-[#52655F] tabular-nums mt-0.5">{sess.lastActive}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmTarget(sess)}
+                    className="min-h-10 px-3 rounded-2xl border border-[#DEE5E1] bg-white text-[#B42318] text-xs font-medium shrink-0 hover:bg-[#F4F8F6] cursor-pointer"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {otherSessions.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setConfirmTarget('all')}
+            className="w-full min-h-12 rounded-2xl bg-white border-[1.5px] border-[#B42318] text-[#B42318] text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#F4F8F6] cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign out of all other devices</span>
+          </button>
+        )}
+      </div>
+
+      {/* Confirmation Modal */}
+      {confirmTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-center justify-center p-5"
+          onClick={() => setConfirmTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-3xl border border-[#DEE5E1] p-5 flex flex-col gap-3.5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-headline text-lg font-semibold text-[#06281F]">
+              {confirmTarget === 'all'
+                ? `Sign out of ${otherSessions.length} other ${
+                    otherSessions.length === 1 ? 'device' : 'devices'
+                  }?`
+                : `Sign out ${confirmTarget.device}?`}
+            </h2>
+            <p className="text-sm text-[#52655F]">
+              {confirmTarget === 'all'
+                ? "You'll stay signed in on this phone."
+                : 'This device will be signed out of your Hostelzzz account immediately.'}
+            </p>
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmTarget(null)}
+                className="flex-1 min-h-12 rounded-2xl border border-[#DEE5E1] bg-white text-sm font-medium text-[#06281F] hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                className="flex-1 min-h-12 rounded-2xl border border-[#B42318] bg-white text-sm font-medium text-[#B42318] hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1536,9 +2576,9 @@ export function SavedStaysPage() {
                         type="button"
                         onClick={() => unsaveMut.mutate(p._id)}
                         aria-label={`Remove ${p.name} from Saved Stays`}
-                        className="absolute top-2.5 right-2.5 w-11 h-11 rounded-full bg-white border border-[#DEE5E1] flex items-center justify-center text-[#006A62] hover:bg-[#E6F7F2] transition cursor-pointer"
+                        className="absolute top-2.5 right-2.5 w-11 h-11 rounded-full bg-white border border-[#DEE5E1] flex items-center justify-center text-[#EF4444] hover:bg-rose-50 transition cursor-pointer"
                       >
-                        <Heart className="w-5 h-5 fill-[#006A62]" />
+                        <Heart className="w-5 h-5 fill-[#EF4444] text-[#EF4444]" />
                       </button>
                     </div>
 
@@ -1636,153 +2676,856 @@ export function SavedStaysPage() {
 }
 
 export function NotificationsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState('ALL');
+  const [localReadIds, setLocalReadIds] = useState(() => new Set());
+  const [allMarkedRead, setAllMarkedRead] = useState(false);
+  const [nowMs] = useState(() => Date.now());
+
   const q = useQuery({ queryKey: ['notifications'], queryFn: authService.listNotifications });
   const readMut = useMutation({
     mutationFn: (id) => authService.markNotificationRead(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
-  const list = q.data?.notifications || [];
-  const unreadCount = list.filter((n) => !n.isRead).length;
-  const filtered = filter === 'UNREAD' ? list.filter((n) => !n.isRead) : list;
+  const demoNotifications = [
+    {
+      _id: 'demo-ntf-1',
+      category: 'BOOKINGS',
+      group: 'TODAY',
+      title: 'Offer received from Urban Nest Living',
+      message: 'Your 2-sharing room request (HZ-REQ-260001) has been approved. Complete advance payment to lock your bed.',
+      timeLabel: '12m ago',
+      actionLabel: 'View offer',
+      actionTo: '/bookings',
+      isRead: false,
+    },
+    {
+      _id: 'demo-ntf-2',
+      category: 'MY_STAY',
+      group: 'TODAY',
+      title: 'Dinner RSVP closes at 5:30 PM',
+      message: 'Confirm Yes, No, or Maybe for tonight’s Paneer Butter Masala & Jeera Rice menu.',
+      timeLabel: '2h ago',
+      actionLabel: 'View menu',
+      actionTo: '/my-stay/food-menu',
+      isRead: false,
+    },
+    {
+      _id: 'demo-ntf-3',
+      category: 'CONNECT',
+      group: 'TODAY',
+      title: 'New poll in Hostel Community',
+      message: 'Rohan posted: "Sunday rooftop movie night — which movie should we screen?"',
+      timeLabel: '4h ago',
+      actionLabel: 'Open Connect',
+      actionTo: '/my-stay/community',
+      isRead: true,
+    },
+    {
+      _id: 'demo-ntf-4',
+      category: 'MY_STAY',
+      group: 'EARLIER',
+      title: 'Service request #SR-260014 in progress',
+      message: 'Technician assigned for your Room 204 ceiling fan maintenance request.',
+      timeLabel: 'Yesterday',
+      actionLabel: 'Track issue',
+      actionTo: '/my-stay/complaints',
+      isRead: true,
+    },
+    {
+      _id: 'demo-ntf-5',
+      category: 'BOOKINGS',
+      group: 'EARLIER',
+      title: 'January rent receipt ready',
+      message: 'Payment of ₹6,500 received via UPI. Your digital receipt is ready for download.',
+      timeLabel: '3 days ago',
+      actionLabel: 'View receipt',
+      actionTo: '/my-stay/payments',
+      isRead: true,
+    },
+  ];
 
-  return (
-    <div className="max-w-3xl mx-auto px-4 py-4 md:py-6 space-y-4">
-      {/* Stitch HZ-RES-047-V5 Deep Forest Header */}
-      <div className="bg-[#06281F] text-white rounded-2xl p-5 space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#02D8B4]">
-              NOTIFICATIONS
-            </p>
-            <h1 className="font-heading text-2xl font-semibold mt-0.5">
-              What matters. <span className="text-[#02D8B4]">When it matters.</span>
-            </h1>
-          </div>
-          {unreadCount > 0 && (
-            <button
-              type="button"
-              onClick={() => readMut.mutate('all')}
-              className="px-3 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] text-[11px] font-medium text-[#8CF4E7] cursor-pointer shrink-0"
-            >
-              Mark all read
-            </button>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <div className="p-2.5 rounded-xl bg-[#16362C] border border-[#2D4D42]">
-            <div className="font-heading text-lg font-semibold text-white tabular-nums">{unreadCount}</div>
-            <div className="text-[11px] text-[#ABCEC0]">Unread updates</div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[#16362C] border border-[#2D4D42]">
-            <div className="font-heading text-lg font-semibold text-[#02D8B4] tabular-nums">{list.length}</div>
-            <div className="text-[11px] text-[#ABCEC0]">Total alerts</div>
-          </div>
-        </div>
-      </div>
+  const apiList = q.data?.notifications || [];
+  const rawList = apiList.length > 0 ? apiList : demoNotifications;
 
-      <div className="flex gap-2">
-        {[
-          { key: 'ALL', label: 'All' },
-          { key: 'UNREAD', label: `Unread (${unreadCount})` },
-        ].map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setFilter(t.key)}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium border cursor-pointer ${
-              filter === t.key ? 'bg-[#06281F] text-white border-[#06281F]' : 'bg-white text-[#06281F] border-[#D2E7DF]'
+  const normalizedList = rawList.map((n) => {
+    const isRead = allMarkedRead || Boolean(n.isRead) || localReadIds.has(n._id);
+    const category =
+      n.category ||
+      (n.type === 'COMMUNITY'
+        ? 'CONNECT'
+        : n.type === 'STAY' || n.type === 'FOOD' || n.type === 'COMPLAINT'
+          ? 'MY_STAY'
+          : 'BOOKINGS');
+    const isToday =
+      n.group === 'TODAY' ||
+      (n.createdAt && nowMs - new Date(n.createdAt).getTime() < 24 * 60 * 60 * 1000);
+
+    return {
+      ...n,
+      isRead,
+      category,
+      group: isToday ? 'TODAY' : 'EARLIER',
+      timeLabel: n.timeLabel || formatDateIN(n.createdAt),
+    };
+  });
+
+  const unreadCount = normalizedList.filter((n) => !n.isRead).length;
+
+  const filtered = normalizedList.filter((n) => {
+    if (filter === 'UNREAD') return !n.isRead;
+    if (filter === 'BOOKINGS') return n.category === 'BOOKINGS';
+    if (filter === 'MY_STAY') return n.category === 'MY_STAY';
+    if (filter === 'CONNECT') return n.category === 'CONNECT';
+    return true;
+  });
+
+  const todayItems = filtered.filter((n) => n.group === 'TODAY');
+  const earlierItems = filtered.filter((n) => n.group === 'EARLIER');
+
+  const handleMarkRead = (item) => {
+    if (item.isRead) return;
+    setLocalReadIds((prev) => new Set(prev).add(item._id));
+    if (!String(item._id).startsWith('demo-')) {
+      readMut.mutate(item._id);
+    }
+  };
+
+  const handleMarkAllRead = () => {
+    setAllMarkedRead(true);
+    if (apiList.length > 0) {
+      readMut.mutate('all');
+    }
+    toast.success('All notifications marked as read');
+  };
+
+  const getCategoryIcon = (category) => {
+    if (category === 'MY_STAY') return Home;
+    if (category === 'CONNECT') return MessageSquare;
+    return CalendarCheck2;
+  };
+
+  const renderCard = (n) => {
+    const Icon = getCategoryIcon(n.category);
+    return (
+      <div
+        key={n._id}
+        onClick={() => handleMarkRead(n)}
+        className={`rounded-2xl border p-4 cursor-pointer transition ${
+          n.isRead
+            ? 'bg-white border-[#DEE5E1]'
+            : 'bg-[#E6F7F2] border-[#006A62]/30'
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+              n.isRead ? 'bg-[#F4F8F6] text-[#006A62]' : 'bg-white text-[#006A62]'
             }`}
           >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {q.isLoading ? (
-        <PageSkeleton rows={3} />
-      ) : filtered.length === 0 ? (
-        <EmptyState icon={Bell} title="All caught up!" description="You have no notifications here." />
-      ) : (
-        <div className="space-y-2.5">
-          {filtered.map((n) => (
-            <div
-              key={n._id}
-              onClick={() => !n.isRead && readMut.mutate(n._id)}
-              className={`bg-white rounded-2xl border p-4 cursor-pointer transition ${
-                n.isRead ? 'border-[#D2E7DF] opacity-80' : 'border-[#006A62] bg-[#F3FFF9]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-heading font-semibold text-sm text-[#06281F]">{n.title}</h3>
-                <span className="text-[11px] text-[#52655F] shrink-0">{formatDateIN(n.createdAt)}</span>
+            <Icon className="w-4 h-4" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {!n.isRead && (
+                  <span className="w-2 h-2 rounded-full bg-[#02D8B4] shrink-0" aria-label="Unread" />
+                )}
+                <h3 className="font-headline font-semibold text-sm text-[#06281F] truncate">
+                  {n.title}
+                </h3>
               </div>
-              <p className="text-xs text-[#52655F] mt-1">{n.message}</p>
+              <span className="text-[11px] text-[#52655F] shrink-0">{n.timeLabel}</span>
             </div>
-          ))}
+            <p className="text-xs text-[#52655F] leading-relaxed">{n.message}</p>
+            {n.actionTo && (
+              <div className="pt-1">
+                <Link
+                  to={n.actionTo}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#006A62] hover:underline"
+                >
+                  {n.actionLabel || 'View details'} <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="bg-[#F4F8F6] min-h-screen pb-24">
+      <div className="max-w-3xl mx-auto md:px-6 md:pt-6 space-y-4">
+        {/* Stitch NTF-01 Deep Forest Header */}
+        <header className="bg-[#06281F] text-white pt-4 pb-5 px-5 rounded-b-[28px] md:rounded-3xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Go back"
+                className="w-12 h-12 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="font-headline text-xl font-semibold text-white truncate">
+                  Notifications
+                </h1>
+                <p className="text-xs text-[#ABCEC0]">
+                  {unreadCount > 0 ? `${unreadCount} unread updates` : 'All caught up'}
+                </p>
+              </div>
+            </div>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={handleMarkAllRead}
+                className="px-3.5 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-[#02D8B4] hover:bg-[#003732] transition cursor-pointer shrink-0"
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className="px-4 md:px-0 space-y-4">
+          {/* Filter Chips */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {[
+              { key: 'ALL', label: 'All' },
+              { key: 'UNREAD', label: `Unread (${unreadCount})` },
+              { key: 'BOOKINGS', label: 'Bookings' },
+              { key: 'MY_STAY', label: 'My Stay' },
+              { key: 'CONNECT', label: 'Connect' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilter(tab.key)}
+                className={`px-4 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition cursor-pointer ${
+                  filter === tab.key
+                    ? 'bg-[#06281F] text-white border-[#06281F]'
+                    : 'bg-white text-[#06281F] border-[#D2E7DF] hover:bg-[#F3FFF9]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {q.isLoading ? (
+            <PageSkeleton rows={3} />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon={Bell}
+              title="No notifications here"
+              description={
+                filter === 'ALL'
+                  ? 'You are all caught up on your stays and updates.'
+                  : 'Try switching filters to see other notifications.'
+              }
+            />
+          ) : (
+            <div className="space-y-5">
+              {todayItems.length > 0 && (
+                <section className="space-y-2.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#52655F] px-1">
+                    Today
+                  </h2>
+                  <div className="space-y-2.5">{todayItems.map(renderCard)}</div>
+                </section>
+              )}
+
+              {earlierItems.length > 0 && (
+                <section className="space-y-2.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#52655F] px-1">
+                    Earlier
+                  </h2>
+                  <div className="space-y-2.5">{earlierItems.map(renderCard)}</div>
+                </section>
+              )}
+            </div>
+          )}
+
+          {/* Footer Notification Settings Link */}
+          <Link
+            to="/profile/settings"
+            className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex items-center justify-between gap-3 hover:bg-[#F3FFF9] transition"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                <SlidersHorizontal className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="text-sm font-medium text-[#06281F]">Notification settings</div>
+                <div className="text-xs text-[#52655F]">Manage My Stay, Connect, and offer alerts</div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#81958E]" />
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
 
 export function SupportPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  const SUPPORT_CATEGORIES = [
+    { key: 'BOOKING', label: 'Booking' },
+    { key: 'PAYMENT', label: 'Payments & Refunds' },
+    { key: 'ACCOUNT', label: 'Account & Login' },
+    { key: 'APP_ISSUE', label: 'App Issue' },
+    { key: 'OFFERS', label: 'Offers & Coupons' },
+    { key: 'OTHER', label: 'Other' },
+  ];
+
+  const [category, setCategory] = useState('');
+  const [categoryLabel, setCategoryLabel] = useState('');
+  const [categorySheetOpen, setCategorySheetOpen] = useState(false);
+  const [relatedBooking, setRelatedBooking] = useState('');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('BOOKING');
+  const [attachments, setAttachments] = useState([]);
+  const [errors, setErrors] = useState({});
+  const [filterStatus, setFilterStatus] = useState('ALL');
+  const [convTicket, setConvTicket] = useState(null);
+
   const q = useQuery({ queryKey: ['support-tickets'], queryFn: authService.listSupportTickets });
+
   const createMut = useMutation({
     mutationFn: (payload) => authService.createSupportTicket(payload),
-    onSuccess: () => {
-      toast.success('Support ticket submitted!');
+    onSuccess: (res) => {
+      const id = res?.ticket?.ticketNumber || 'new ticket';
+      toast.success(`Ticket ${id} created. We'll update you here and by notification.`);
+      setCategory('');
+      setCategoryLabel('');
+      setRelatedBooking('');
       setSubject('');
       setDescription('');
+      setAttachments([]);
+      setErrors({});
       queryClient.invalidateQueries({ queryKey: ['support-tickets'] });
     },
+    onError: () => toast.error('Could not submit ticket. Please try again.'),
   });
 
   const tickets = q.data?.tickets || [];
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-      <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Help &amp; Support</h1>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          createMut.mutate({ subject, description, category });
-        }}
-        className="hz-card p-5 space-y-3"
-      >
-        <h2 className="font-heading font-bold text-base">Submit a Support Ticket</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
-            <option value="BOOKING">Booking</option>
-            <option value="PAYMENT">Payment / Refund</option>
-            <option value="ACCOUNT">Account</option>
-            <option value="OTHER">Other</option>
-          </select>
-          <input required placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
-        </div>
-        <textarea required rows={3} placeholder="Describe your issue..." value={description} onChange={(e) => setDescription(e.target.value)} className="w-full p-3 rounded-xl border border-slate-200 text-sm" />
-        <button type="submit" className="px-5 py-2.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white text-xs font-medium cursor-pointer transition">
-          Submit Ticket
-        </button>
-      </form>
+  const filteredTickets = tickets.filter((t) => {
+    const s = String(t.status || '').toUpperCase();
+    if (filterStatus === 'OPEN') return s !== 'RESOLVED' && s !== 'CLOSED';
+    if (filterStatus === 'RESOLVED') return s === 'RESOLVED' || s === 'CLOSED';
+    return true;
+  });
 
-      <div className="space-y-3">
-        {tickets.map((t) => (
-          <div key={t._id} className="hz-card p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-[#008B80]">{t.ticketNumber} • {t.category}</div>
-              <div className="font-heading font-bold text-sm text-[#06281F]">{t.subject}</div>
-              <div className="text-xs text-[#52655F]">{t.description}</div>
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const nextErrors = {};
+    if (!category) nextErrors.category = 'Please choose a category';
+    if (subject.trim().length < 5) nextErrors.subject = 'Subject must be at least 5 characters';
+    if (description.trim().length < 20)
+      nextErrors.description = 'Description must be at least 20 characters';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    createMut.mutate({
+      subject: subject.trim(),
+      description: description.trim(),
+      category,
+      relatedBooking: relatedBooking || undefined,
+    });
+  };
+
+  return (
+    <div className="bg-[#F4F8F6] min-h-full pb-24">
+      <div className="max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 pt-0 md:pt-6 space-y-4">
+        {/* 1. Deep Forest Green Header */}
+        <header className="bg-[#06281F] text-white relative overflow-hidden pt-4 pb-5 px-5 rounded-b-[28px] md:rounded-3xl">
+          <svg
+            className="absolute -right-8 -top-4 w-44 h-44 text-[#2D4D42] opacity-25 pointer-events-none"
+            viewBox="0 0 180 180"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M24 160V78L90 26L156 78V160" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M60 160V104H120V160" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('/profile')}
+                aria-label="Back to Profile"
+                className="w-12 h-12 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+
+              <div className="flex flex-col min-w-0">
+                <h1 className="font-headline text-xl font-semibold text-white truncate">
+                  Help &amp; Support
+                </h1>
+                <p className="text-xs text-[#ABCEC0] truncate">We usually reply within 24 hours</p>
+              </div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#06281F] text-xs font-bold">{t.status}</span>
+
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className="relative w-12 h-12 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition md:hidden"
+            >
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-3 right-3 w-2 h-2 rounded-full bg-[#02D8B4]" />
+            </Link>
           </div>
-        ))}
+        </header>
+
+        <div className="px-5 md:px-0 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* LEFT COLUMN */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* A) Routing Info Card */}
+            <section className="bg-[#E6F7F2] border border-[#D2E7DF] rounded-2xl p-4 flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-white border border-[#D2E7DF] flex items-center justify-center text-[#006A62] shrink-0">
+                <Wrench className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                <p className="text-sm text-[#06281F]">
+                  Facing a problem inside your hostel (Wi-Fi, water, cleaning)?
+                </p>
+                <Link
+                  to="/my-stay/complaints"
+                  className="inline-flex items-center gap-1 font-semibold text-sm text-[#006A62] hover:underline w-fit"
+                >
+                  <span>Raise a complaint in My Stay</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </section>
+
+            {/* B) Contact Options Row */}
+            <section aria-label="Direct support contact options" className="grid grid-cols-3 gap-2.5">
+              <a
+                href="tel:+918001234567"
+                className="min-h-14 px-2 py-2.5 rounded-2xl bg-white border border-[#DEE5E1] flex flex-col items-center justify-center gap-1 text-center hover:bg-[#E6F7F2] transition"
+              >
+                <Phone className="w-5 h-5 text-[#006A62]" />
+                <span className="font-medium text-xs text-[#06281F]">Call support</span>
+              </a>
+              <a
+                href="mailto:support@hostelzzz.com"
+                className="min-h-14 px-2 py-2.5 rounded-2xl bg-white border border-[#DEE5E1] flex flex-col items-center justify-center gap-1 text-center hover:bg-[#E6F7F2] transition"
+              >
+                <Mail className="w-5 h-5 text-[#006A62]" />
+                <span className="font-medium text-xs text-[#06281F]">Email us</span>
+              </a>
+              <a
+                href="https://wa.me/918001234567"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-14 px-2 py-2.5 rounded-2xl bg-white border border-[#DEE5E1] flex flex-col items-center justify-center gap-1 text-center hover:bg-[#E6F7F2] transition"
+              >
+                <MessageSquare className="w-5 h-5 text-[#006A62]" />
+                <span className="font-medium text-xs text-[#06281F]">WhatsApp</span>
+              </a>
+            </section>
+
+            {/* C) Submit a Support Ticket */}
+            <section className="bg-white border border-[#DEE5E1] rounded-3xl p-5 shadow-sm flex flex-col gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#E6F7F2] flex items-center justify-center text-[#006A62] shrink-0">
+                  <Headphones className="w-5 h-5" />
+                </div>
+                <h2 className="font-headline text-lg font-semibold text-[#06281F]">
+                  Submit a Support Ticket
+                </h2>
+              </div>
+
+              <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+                {/* Category */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-[#06281F]">
+                    Category <span className="text-[#B42318]">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCategorySheetOpen(true)}
+                    className={`w-full min-h-12 px-3.5 rounded-2xl border bg-white flex items-center justify-between gap-2 text-left cursor-pointer ${
+                      errors.category ? 'border-[#B42318]' : 'border-[#DEE5E1]'
+                    }`}
+                  >
+                    <span
+                      className={`text-sm truncate ${
+                        categoryLabel ? 'text-[#06281F] font-medium' : 'text-[#52655F]'
+                      }`}
+                    >
+                      {categoryLabel || 'Select a category'}
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0" />
+                  </button>
+                  {errors.category && <p className="text-xs text-[#B42318]">{errors.category}</p>}
+                </div>
+
+                {/* Conditional Related Booking */}
+                {(category === 'BOOKING' || category === 'PAYMENT') && (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="related-booking" className="text-xs font-medium text-[#06281F]">
+                      Related booking <span className="font-normal text-[#52655F]">(optional)</span>
+                    </label>
+                    <select
+                      id="related-booking"
+                      value={relatedBooking}
+                      onChange={(e) => setRelatedBooking(e.target.value)}
+                      className="w-full min-h-12 px-3.5 rounded-2xl border border-[#DEE5E1] bg-white text-sm text-[#06281F] focus:border-[#006A62] focus:outline-none"
+                    >
+                      <option value="">None selected</option>
+                      <option value="BK-2026-408">Lakeview Hostel · Bed B-206</option>
+                      <option value="BK-2026-512">CoLive Heights · Bed C-302</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* Subject */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="sup-subject" className="text-xs font-medium text-[#06281F]">
+                      Subject <span className="text-[#B42318]">*</span>
+                    </label>
+                    <span className="text-xs text-[#52655F] tabular-nums">{subject.length}/80</span>
+                  </div>
+                  <input
+                    id="sup-subject"
+                    type="text"
+                    maxLength={80}
+                    value={subject}
+                    onChange={(e) => {
+                      setSubject(e.target.value);
+                      if (e.target.value.trim().length >= 5) {
+                        setErrors((prev) => ({ ...prev, subject: undefined }));
+                      }
+                    }}
+                    placeholder="e.g. Need GST invoice for my rent"
+                    className={`w-full min-h-12 px-3.5 rounded-2xl border bg-white text-sm text-[#06281F] placeholder:text-[#52655F] focus:border-[#006A62] focus:outline-none ${
+                      errors.subject ? 'border-[#B42318]' : 'border-[#DEE5E1]'
+                    }`}
+                  />
+                  {errors.subject && <p className="text-xs text-[#B42318]">{errors.subject}</p>}
+                </div>
+
+                {/* Description */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="sup-desc" className="text-xs font-medium text-[#06281F]">
+                      Description <span className="text-[#B42318]">*</span>
+                    </label>
+                    <span className="text-xs text-[#52655F] tabular-nums">
+                      {description.length}/1000
+                    </span>
+                  </div>
+                  <textarea
+                    id="sup-desc"
+                    rows={4}
+                    maxLength={1000}
+                    value={description}
+                    onChange={(e) => {
+                      setDescription(e.target.value);
+                      if (e.target.value.trim().length >= 20) {
+                        setErrors((prev) => ({ ...prev, description: undefined }));
+                      }
+                    }}
+                    placeholder="Explain the issue with dates, amounts or booking details."
+                    className={`w-full min-h-32 p-3.5 rounded-2xl border bg-white text-sm text-[#06281F] placeholder:text-[#52655F] focus:border-[#006A62] focus:outline-none resize-y ${
+                      errors.description ? 'border-[#B42318]' : 'border-[#DEE5E1]'
+                    }`}
+                  />
+                  <p className="text-xs text-[#52655F]">Never share OTPs, passwords or card details.</p>
+                  {errors.description && (
+                    <p className="text-xs text-[#B42318]">{errors.description}</p>
+                  )}
+                </div>
+
+                {/* Attachment */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-[#06281F]">
+                    Attachment{' '}
+                    <span className="font-normal text-[#52655F]">(optional, max 3 images)</span>
+                  </span>
+                  <label className="min-h-14 px-4 py-3 rounded-2xl border border-dashed border-[#DEE5E1] bg-[#F4F8F6] flex items-center justify-center gap-2 cursor-pointer hover:bg-[#E6F7F2] transition">
+                    <Camera className="w-4 h-4 text-[#006A62]" />
+                    <span className="font-medium text-sm text-[#06281F]">Add screenshot</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="sr-only"
+                      onChange={(e) => {
+                        const list = Array.from(e.target.files || [])
+                          .slice(0, 3)
+                          .map((f) => f.name);
+                        setAttachments(list);
+                      }}
+                    />
+                  </label>
+                  {attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {attachments.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center px-3 py-1 rounded-full bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={createMut.isPending}
+                  className="w-full min-h-12 px-5 py-3 rounded-2xl bg-[#006A62] text-white font-semibold text-sm flex items-center justify-center hover:bg-[#06281F] disabled:opacity-60 transition cursor-pointer"
+                >
+                  {createMut.isPending ? 'Submitting...' : 'Submit Ticket'}
+                </button>
+              </form>
+            </section>
+          </div>
+
+          {/* RIGHT COLUMN: Your Tickets + Legal Footer */}
+          <div className="lg:col-span-7 space-y-4">
+            <section className="flex flex-col gap-3">
+              <h2 className="font-headline text-xl font-semibold text-[#06281F]">Your Tickets</h2>
+
+              <div
+                role="tablist"
+                aria-label="Filter support tickets by status"
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar"
+              >
+                {[
+                  { key: 'ALL', label: 'All' },
+                  { key: 'OPEN', label: 'Open' },
+                  { key: 'RESOLVED', label: 'Resolved' },
+                ].map((chip) => {
+                  const active = filterStatus === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setFilterStatus(chip.key)}
+                      className={`min-h-11 px-4 rounded-2xl text-sm font-medium shrink-0 transition cursor-pointer ${
+                        active
+                          ? 'bg-[#006A62] text-white'
+                          : 'bg-white border border-[#DEE5E1] text-[#06281F] hover:bg-[#E6F7F2]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {filteredTickets.length === 0 ? (
+                <div className="bg-white border border-[#DEE5E1] rounded-3xl p-6 flex flex-col items-center text-center gap-2">
+                  <div className="w-12 h-12 rounded-full bg-[#E6F7F2] flex items-center justify-center text-[#006A62]">
+                    <Ticket className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-headline font-semibold text-base text-[#06281F]">
+                    No support tickets yet
+                  </h3>
+                  <p className="text-xs text-[#52655F]">
+                    Your tickets and replies from our team will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {filteredTickets.map((t) => {
+                    const isResolved =
+                      String(t.status || '').toUpperCase() === 'RESOLVED' ||
+                      String(t.status || '').toUpperCase() === 'CLOSED';
+                    return (
+                      <article
+                        key={t._id}
+                        className="bg-white border border-[#DEE5E1] rounded-3xl p-4 shadow-sm flex flex-col gap-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-xs text-[#006A62] tabular-nums">
+                            {t.ticketNumber} · {t.category}
+                          </span>
+                          {isResolved ? (
+                            <span className="h-7 px-2.5 rounded-full bg-[#F4F8F6] text-[#52655F] border border-[#DEE5E1] inline-flex items-center gap-1 shrink-0 text-[11px] font-medium">
+                              <Check className="w-3.5 h-3.5 text-[#006A62]" />
+                              <span>Resolved</span>
+                            </span>
+                          ) : (
+                            <span
+                              style={{ backgroundColor: '#FFF4DB', color: '#79510E' }}
+                              className="h-7 px-2.5 rounded-full inline-flex items-center shrink-0 text-[11px] font-medium"
+                            >
+                              Open
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="font-headline font-semibold text-base text-[#06281F] line-clamp-2">
+                          {t.subject}
+                        </h3>
+
+                        {t.description && (
+                          <p className="text-sm text-[#52655F] line-clamp-2">{t.description}</p>
+                        )}
+
+                        {t.reply && (
+                          <div className="bg-[#E6F7F2] rounded-2xl p-3 border border-[#D2E7DF]">
+                            <p className="text-xs text-[#06281F]">
+                              <span className="font-semibold">Hostelzzz Support:</span> {t.reply}
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="border-t border-[#DEE5E1] pt-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setConvTicket(t)}
+                            className="inline-flex items-center gap-1 font-semibold text-sm text-[#006A62] hover:underline cursor-pointer"
+                          >
+                            <span>View conversation</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* E) Footer Legal Links */}
+            <section
+              aria-label="Legal and company information"
+              className="bg-white border border-[#DEE5E1] rounded-3xl divide-y divide-[#DEE5E1] overflow-hidden shadow-sm"
+            >
+              {[
+                { label: 'Terms & Conditions', to: '/terms' },
+                { label: 'Privacy Policy', to: '/privacy' },
+                { label: 'About Hostelzzz', to: '/about' },
+              ].map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="w-full min-h-14 px-4 flex items-center justify-between gap-3 text-left hover:bg-[#F4F8F6] transition"
+                >
+                  <span className="font-medium text-sm text-[#06281F]">{item.label}</span>
+                  <ChevronRight className="w-5 h-5 text-[#52655F]" />
+                </Link>
+              ))}
+            </section>
+          </div>
+        </div>
       </div>
+
+      {/* Category Picker Bottom Sheet */}
+      {categorySheetOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center sm:p-4"
+          onClick={() => setCategorySheetOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-t-[28px] sm:rounded-3xl border-t sm:border border-[#DEE5E1] p-5 pb-8 sm:pb-5 flex flex-col gap-3 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-[#DEE5E1] mx-auto sm:hidden" aria-hidden="true" />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-headline text-lg font-semibold text-[#06281F]">
+                Select a category
+              </h2>
+              <button
+                type="button"
+                aria-label="Close category picker"
+                onClick={() => setCategorySheetOpen(false)}
+                className="w-10 h-10 rounded-full flex items-center justify-center text-[#52655F] hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex flex-col divide-y divide-[#DEE5E1]">
+              {SUPPORT_CATEGORIES.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => {
+                    setCategory(opt.key);
+                    setCategoryLabel(opt.label);
+                    setErrors((prev) => ({ ...prev, category: undefined }));
+                    setCategorySheetOpen(false);
+                  }}
+                  className="min-h-12 px-2 flex items-center justify-between text-left text-sm text-[#06281F] hover:bg-[#E6F7F2] rounded-xl cursor-pointer"
+                >
+                  <span>{opt.label}</span>
+                  {category === opt.key && <Check className="w-4 h-4 text-[#006A62]" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Ticket Conversation Bottom Sheet */}
+      {convTicket && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center sm:p-4"
+          onClick={() => setConvTicket(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-t-[28px] sm:rounded-3xl border-t sm:border border-[#DEE5E1] p-5 pb-8 sm:pb-5 flex flex-col gap-3.5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-[#DEE5E1] mx-auto sm:hidden" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-col gap-0.5">
+                <span className="font-semibold text-xs text-[#006A62] tabular-nums">
+                  {convTicket.ticketNumber}
+                </span>
+                <h2 className="font-headline text-lg font-semibold text-[#06281F]">
+                  {convTicket.subject}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close conversation"
+                onClick={() => setConvTicket(null)}
+                className="w-10 h-10 rounded-full flex items-center justify-center text-[#52655F] hover:bg-[#F4F8F6] shrink-0 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-[#F4F8F6] border border-[#DEE5E1] rounded-2xl p-3.5 text-sm text-[#06281F]">
+              {convTicket.reply
+                ? `Hostelzzz Support: ${convTicket.reply}`
+                : 'Your ticket is in our queue. Our support team usually replies within 24 hours.'}
+            </div>
+            <button
+              type="button"
+              onClick={() => setConvTicket(null)}
+              className="w-full min-h-12 rounded-2xl bg-[#006A62] text-white font-semibold text-sm hover:bg-[#06281F] transition cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

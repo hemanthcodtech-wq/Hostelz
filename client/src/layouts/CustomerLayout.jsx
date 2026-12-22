@@ -34,17 +34,28 @@ function resolveMobileHeaderConfig(pathname, t) {
     pathname === '/profile/edit' ||
     pathname === '/my-stay/community' ||
     pathname === '/my-stay/food-menu' ||
+    pathname === '/my-stay/complaints' ||
+    pathname === '/my-stay/announcements' ||
+    pathname === '/bookings' ||
+    pathname === '/saved-stays' ||
+    pathname === '/refer-earn' ||
+    pathname === '/notifications' ||
+    pathname === '/profile/addresses' ||
+    pathname === '/profile/payment-methods' ||
+    pathname === '/profile/settings' ||
+    pathname === '/profile/privacy' ||
+    pathname.startsWith('/offers') ||
+    pathname.startsWith('/support') ||
+    pathname.startsWith('/help') ||
+    pathname.startsWith('/terms') ||
+    pathname.startsWith('/privacy') ||
+    pathname.startsWith('/about') ||
     pathname.startsWith('/properties/') ||
-    pathname.startsWith('/booking/')
+    pathname.startsWith('/booking/') ||
+    pathname.startsWith('/explore') ||
+    pathname.startsWith('/search')
   ) {
     return { compact: true };
-  }
-  if (pathname.startsWith('/explore') || pathname.startsWith('/search')) {
-    return {
-      title: t('exploreTitle'),
-      subtitle: t('exploreSubtitle'),
-      illustration: <BuildingHeaderArt />,
-    };
   }
   if (pathname === '/bookings' || pathname.startsWith('/bookings/')) {
     return {
@@ -158,6 +169,18 @@ export default function CustomerLayout() {
   const user = useAuthStore((s) => s.user);
   const { city, setCity } = useAppStore();
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [hideMobileNavOverride, setHideMobileNavOverride] = useState(false);
+
+  const isTopLevelTab =
+    location.pathname === '/' ||
+    location.pathname === '/explore' ||
+    location.pathname === '/search' ||
+    location.pathname === '/saved-stays' ||
+    location.pathname === '/my-stay' ||
+    location.pathname === '/my-stay/community' ||
+    location.pathname === '/bookings' ||
+    location.pathname === '/profile';
+  const showMobileNav = isTopLevelTab && !hideMobileNavOverride;
 
   const notifQuery = useQuery({
     queryKey: ['notifications'],
@@ -278,9 +301,9 @@ export default function CustomerLayout() {
         unreadCount={unreadCount}
       />
 
-      {/* Main Content Container (padded on mobile so curved bottom nav never obscures content) */}
-      <main className="flex-1 pb-28 md:pb-8">
-        <Outlet context={{ openCityModal: () => setCityModalOpen(true), unreadCount }} />
+      {/* Main Content Container (padded on mobile only when bottom nav is visible) */}
+      <main className={showMobileNav ? 'flex-1 pb-28 md:pb-8' : 'flex-1 pb-0 md:pb-8'}>
+        <Outlet context={{ openCityModal: () => setCityModalOpen(true), unreadCount, setHideMobileNav: setHideMobileNavOverride }} />
       </main>
 
       {/* Desktop Branded Footer */}
@@ -316,7 +339,7 @@ export default function CustomerLayout() {
         ]}
       />
 
-      <MobileBottomNav />
+      {showMobileNav && <MobileBottomNav />}
       <CustomerDrawer unreadNotifications={unreadCount} />
       <CityPickerModal
         open={cityModalOpen}

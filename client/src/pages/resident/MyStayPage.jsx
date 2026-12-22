@@ -772,17 +772,21 @@ export default function MyStayPage() {
           </div>
         )}
 
-        {/* 10. BRAND FOOTER */}
-        <footer className="bg-[#06281F] text-white rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        {/* 10. BRAND FOOTER (Stitch HZ-RES-030-V5) */}
+        <footer className="py-6 flex flex-col items-center text-center gap-2">
+          <svg className="w-8 h-8 text-[#006A62]" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M5 14.5L16 5l11 9.5V26a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V14.5z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M16 22.5s-4.2-2.6-4.2-5.4a2.4 2.4 0 0 1 4.2-1.5 2.4 2.4 0 0 1 4.2 1.5c0 2.8-4.2 5.4-4.2 5.4z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           <div>
-            <p className="font-headline text-lg sm:text-xl font-semibold leading-snug">
+            <p className="font-headline text-lg sm:text-xl font-semibold text-[#06281F] leading-snug">
               More than a place to stay.
             </p>
-            <p className="font-headline text-lg sm:text-xl font-semibold text-[#02D8B4] leading-snug">
+            <p className="font-headline text-lg sm:text-xl font-semibold text-[#006A62] leading-snug">
               A place to belong.
             </p>
           </div>
-          <span className="text-xs text-[#ABCEC0]">Hostelzzz · Book · Stay · Manage</span>
+          <span className="text-xs text-[#52655F]">Hostelzzz · Your everyday living companion.</span>
         </footer>
       </div>
     </div>

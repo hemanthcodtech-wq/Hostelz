@@ -191,7 +191,7 @@ export default function SuperAdminLayout() {
   ];
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F3FFF9]">
+    <div className="min-h-dvh flex flex-col bg-[#F4F8F6]">
       {/* Mobile Customer-Matched Sticky Header + Animated Wave Sub-Header */}
       <BrandHeader
         badgeText="Super Admin Governance"
@@ -209,8 +209,8 @@ export default function SuperAdminLayout() {
         logoTo="/admin/dashboard"
         onTabletDrawerOpen={() => setMobileOpen(true)}
         leftSlot={(
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-[#A7F3D0]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#006A62]" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-semibold text-[#02D8B4]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#02D8B4]" />
             <span>Platform Control</span>
           </div>
         )}
@@ -226,9 +226,9 @@ export default function SuperAdminLayout() {
           <>
             <Link
               to="/"
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] hover:bg-[#003732] text-xs font-semibold text-white transition"
             >
-              <Home className="w-3.5 h-3.5 text-[#A3E635]" />
+              <Home className="w-3.5 h-3.5 text-[#02D8B4]" />
               Marketplace
             </Link>
             {hasOwnerAccess && (

@@ -20,7 +20,6 @@ import {
   ListChecks,
   MapPin,
   MessageSquare,
-  Navigation,
   Phone,
   Share2,
   ShieldCheck,
@@ -181,7 +180,7 @@ export default function PropertyDetailsPage() {
                 aria-label={property.isSaved ? `Remove ${property.name} from Saved stays` : `Save ${property.name}`}
                 className="w-11 h-11 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-white shrink-0 hover:bg-[#003732] transition cursor-pointer"
               >
-                <Heart className={`w-5 h-5 ${property.isSaved ? 'fill-[#02D8B4] text-[#02D8B4]' : 'text-white'}`} />
+                <Heart className={`w-5 h-5 ${property.isSaved ? 'fill-[#EF4444] text-[#EF4444]' : 'text-white'}`} />
               </button>
             </div>
           </div>
@@ -209,7 +208,11 @@ export default function PropertyDetailsPage() {
                 aria-label={`Get directions to ${property.name}`}
                 className="w-10 h-10 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-[#02D8B4] shrink-0 hover:bg-[#003732] transition"
               >
-                <Navigation className="w-4 h-4" />
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 2L22 12L12 22L2 12Z" />
+                  <path d="M9 14v-3a1 1 0 0 1 1-1h5" />
+                  <path d="M13 8l2 2-2 2" />
+                </svg>
               </a>
             </div>
 
@@ -245,7 +248,7 @@ export default function PropertyDetailsPage() {
                   modules={[SwiperNav, Pagination]}
                   navigation
                   pagination={{ clickable: true }}
-                  className="h-full w-full"
+                  className="hz-property-swiper h-full w-full"
                 >
                   {images.map((img, idx) => (
                     <SwiperSlide key={idx}>
