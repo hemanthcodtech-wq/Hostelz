@@ -2463,37 +2463,184 @@ export function SavedStaysPage() {
           })}
         </div>
 
-        {/* Comparison Drawer / Panel */}
-        {compareOpen && compareItems.length >= 2 && (
-          <div className="bg-[#F3FFF9] rounded-2xl border border-[#D2E7DF] p-4 overflow-x-auto space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-heading font-semibold text-sm text-[#06281F]">Compare shortlisted stays</h2>
-              <button type="button" onClick={() => setCompareOpen(false)} className="text-xs font-medium text-[#006A62] cursor-pointer">
-                Close
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 min-w-[460px] text-xs">
-              {compareItems.map((p) => (
-                <div key={p._id} className="p-3.5 rounded-xl bg-white border border-[#DEE5E1] space-y-1.5">
-                  <div className="font-heading font-semibold text-sm text-[#06281F] truncate">{p.name}</div>
-                  <div className="text-[#52655F] truncate">{p.locality}, {p.city}</div>
-                  <div className="font-semibold text-[#006A62] tabular-nums">
+        {/* Detailed Side-by-Side Comparison Matrix */}
+        {compareOpen && compareItems.length >= 2 && (() => {
+          const minRent = Math.min(...compareItems.map((c) => c.startingRentPaise || Infinity));
+          const comparisonRows = [
+            {
+              label: 'Monthly rent',
+              render: (p) => (
+                <div className="space-y-0.5">
+                  <div className="font-heading text-sm font-semibold text-[#06281F] tabular-nums">
                     ₹{Math.round((p.startingRentPaise || 0) / 100).toLocaleString('en-IN')}/mo
                   </div>
-                  <div className="text-[#52655F]">
-                    Deposit: ₹{Math.round((p.securityDepositPaise || 0) / 100).toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-[#52655F]">
-                    Food: {p.hasFood ? 'Included' : 'Optional'} • Wi-Fi: {p.hasWifi ? 'Yes' : 'No'}
-                  </div>
-                  <Link to={`/properties/${p.slug || p._id}`} className="inline-flex items-center gap-1 pt-1 text-[#006A62] font-medium hover:underline">
-                    View stay <ArrowRight className="w-3 h-3" />
-                  </Link>
+                  {p.startingRentPaise === minRent && (
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-semibold">
+                      Lowest rent
+                    </span>
+                  )}
                 </div>
-              ))}
+              ),
+            },
+            {
+              label: 'Security deposit',
+              render: (p) => (
+                <span className="font-medium text-[#06281F] tabular-nums">
+                  ₹{Math.round((p.securityDepositPaise || p.startingRentPaise || 0) / 100).toLocaleString('en-IN')}
+                </span>
+              ),
+            },
+            {
+              label: 'Stay type',
+              render: (p) => (
+                <span className="text-[#06281F] font-medium">
+                  {catLabel(p.propertyType)} · {genderLabel(p.genderEligibility)}
+                </span>
+              ),
+            },
+            {
+              label: 'Room sharing',
+              render: (p) => (
+                <span className="text-[#52655F]">
+                  {p.sharingTypes?.length ? p.sharingTypes.join(', ') : '1, 2 & 3 sharing'}
+                </span>
+              ),
+            },
+            {
+              label: 'Meals & food',
+              render: (p) => (
+                <span className={`inline-flex items-center gap-1 font-medium ${p.hasFood ? 'text-[#006A62]' : 'text-[#52655F]'}`}>
+                  <CheckCircle2 className={`w-3.5 h-3.5 ${p.hasFood ? 'text-[#006A62]' : 'text-[#81958E]'}`} />
+                  {p.hasFood ? 'Included (3 meals/day)' : 'Optional / Self'}
+                </span>
+              ),
+            },
+            {
+              label: 'Wi-Fi & power',
+              render: (p) => (
+                <span className="text-[#06281F]">
+                  {p.hasWifi !== false ? 'High-speed Wi-Fi + Backup' : 'Standard'}
+                </span>
+              ),
+            },
+            {
+              label: 'AC & rooms',
+              render: (p) => (
+                <span className="text-[#52655F]">
+                  {p.hasAc ? 'AC & Non-AC rooms' : 'Ventilated Non-AC'}
+                </span>
+              ),
+            },
+            {
+              label: 'Laundry & cleaning',
+              render: () => <span className="text-[#52655F]">Housekeeping + Laundry</span>,
+            },
+            {
+              label: 'Safety & CCTV',
+              render: (p) => (
+                <span className="text-[#006A62] font-medium">
+                  {p.isVerified ? 'Verified · 24/7 CCTV' : '24/7 CCTV & Warden'}
+                </span>
+              ),
+            },
+          ];
+
+          return (
+            <div className="bg-white rounded-2xl border border-[#DEE5E1] overflow-hidden">
+              <div className="bg-[#06281F] text-white px-4 py-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#02D8B4] block">
+                    SIDE-BY-SIDE COMPARISON
+                  </span>
+                  <h2 className="font-heading font-semibold text-base text-white">
+                    Comparing {compareItems.length} shortlisted stays
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(false)}
+                  className="px-3 py-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-[#02D8B4] hover:bg-[#003732] transition cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="overflow-x-auto no-scrollbar">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#DEE5E1] bg-[#F3FFF9]">
+                      <th className="sticky left-0 z-10 bg-[#F3FFF9] px-3.5 py-3 w-32 sm:w-44 align-bottom font-semibold text-[#52655F] border-r border-[#DEE5E1]">
+                        Property details
+                      </th>
+                      {compareItems.map((p) => {
+                        const thumb = p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url || '/images/room-lakeview.jpg';
+                        return (
+                          <th key={p._id} className="p-3.5 min-w-[185px] sm:min-w-[220px] align-top border-r border-[#DEE5E1] last:border-r-0">
+                            <div className="space-y-2 font-normal">
+                              <div className="relative h-24 rounded-xl overflow-hidden bg-[#E6F7F2] border border-[#D2E7DF]">
+                                <img src={thumb} alt={p.name} className="w-full h-full object-cover" />
+                                {p.isVerified && (
+                                  <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#06281F]/90 text-white text-[10px] font-medium">
+                                    <CheckCircle2 className="w-3 h-3 text-[#02D8B4]" />
+                                    Verified
+                                  </span>
+                                )}
+                              </div>
+                              <div>
+                                <div className="font-heading font-semibold text-sm text-[#06281F] truncate">{p.name}</div>
+                                <div className="text-[11px] text-[#52655F] truncate flex items-center gap-1 mt-0.5">
+                                  <MapPin className="w-3 h-3 text-[#006A62] shrink-0" />
+                                  {p.locality}, {p.city}
+                                </div>
+                              </div>
+                            </div>
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DEE5E1]">
+                    {comparisonRows.map((row) => (
+                      <tr key={row.label} className="hover:bg-[#F3FFF9]/60 transition-colors">
+                        <td className="sticky left-0 z-10 bg-[#F3FFF9] px-3.5 py-3 font-semibold text-[#52655F] border-r border-[#DEE5E1]">
+                          {row.label}
+                        </td>
+                        {compareItems.map((p) => (
+                          <td key={p._id} className="px-3.5 py-3 border-r border-[#DEE5E1] last:border-r-0 align-middle">
+                            {row.render(p)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                    <tr className="bg-[#F4F8F6]">
+                      <td className="sticky left-0 z-10 bg-[#F3FFF9] px-3.5 py-3 font-semibold text-[#52655F] border-r border-[#DEE5E1]">
+                        Next step
+                      </td>
+                      {compareItems.map((p) => (
+                        <td key={p._id} className="p-3.5 border-r border-[#DEE5E1] last:border-r-0">
+                          <div className="flex flex-col gap-1.5">
+                            <Link
+                              to={`/properties/${p.slug || p._id}`}
+                              className="w-full py-2 px-3 rounded-xl bg-[#06281F] text-white text-xs font-medium inline-flex items-center justify-center gap-1 hover:bg-[#0D1F1A] transition"
+                            >
+                              View stay <ArrowRight className="w-3.5 h-3.5" />
+                            </Link>
+                            <Link
+                              to={`/booking/${p._id}/select-bed`}
+                              className="w-full py-1.5 px-3 rounded-xl bg-white border border-[#D2E7DF] text-[#006A62] text-[11px] font-medium inline-flex items-center justify-center hover:bg-[#E6F7F2] transition"
+                            >
+                              Select bed
+                            </Link>
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* 4. Your Favourites Section Header */}
         <section className="space-y-4">

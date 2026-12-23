@@ -253,15 +253,15 @@ export default function AdminDashboardPage() {
             <Link
               key={c.label}
               to={c.to}
-              className="hz-card p-4 flex items-start justify-between hover:shadow-md hover:-translate-y-0.5 transition group"
+              className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex items-start justify-between hover:border-[#006A62]/50 hover:shadow-sm transition group"
             >
               <div>
-                <div className="text-xs font-semibold text-[#64748B] flex items-center gap-1">
+                <div className="text-xs font-medium text-[#52655F] flex items-center gap-1">
                   {c.label}
-                  <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#008B80] transition-opacity" />
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#006A62] transition-opacity" />
                 </div>
-                <div className="font-heading text-2xl font-extrabold text-[#101820] mt-1">{c.value}</div>
-                <div className="text-[11px] text-[#64748B] mt-1">{c.sub}</div>
+                <div className="font-heading text-2xl font-semibold text-[#06281F] mt-1 tabular-nums">{c.value}</div>
+                <div className="text-[11px] text-[#52655F] mt-1">{c.sub}</div>
               </div>
               <div className={`w-11 h-11 rounded-2xl ${c.bg} ${c.color} flex items-center justify-center shrink-0`}>
                 <Icon className="w-5 h-5" />
@@ -272,12 +272,14 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Synchronized Bed Status Strip across Marketplace & Owner Portal */}
-      <div className="hz-card p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <BedDouble className="w-5 h-5 text-[#008B80]" />
+      <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-full bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+            <BedDouble className="w-4 h-4" />
+          </span>
           <div>
-            <div className="font-heading font-bold text-sm text-[#101820]">Live Bed Inventory States</div>
-            <div className="text-[11px] text-[#64748B]">Synchronized between Customer Marketplace & Owner Portal</div>
+            <div className="font-heading font-semibold text-sm text-[#06281F]">Live Bed Inventory States</div>
+            <div className="text-[11px] text-[#52655F]">Synchronized between Customer Marketplace &amp; Owner Portal</div>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -285,7 +287,7 @@ export default function AdminDashboardPage() {
             <Link
               key={bp.label}
               to="/admin/inventory"
-              className={`px-3 py-1.5 rounded-full text-xs font-bold ${bp.cls} hover:opacity-90 transition`}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold ${bp.cls} hover:opacity-90 transition tabular-nums`}
             >
               {bp.label}: {bp.val}
             </Link>
@@ -295,22 +297,22 @@ export default function AdminDashboardPage() {
 
       {/* Charts Grid: Revenue Streams + Users/Clients Cohorts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 hz-card p-5 space-y-3">
+        <div className="lg:col-span-7 bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-heading font-bold text-base text-[#101820]">Platform Revenue Streams (INR)</h2>
-              <p className="text-[11px] text-[#64748B]">Partner subscription collections vs 1st-month commissions</p>
+              <h2 className="font-heading font-semibold text-base text-[#06281F]">Platform Revenue Streams (INR)</h2>
+              <p className="text-[11px] text-[#52655F]">Partner subscription collections vs 1st-month commissions</p>
             </div>
-            <Link to="/admin/finance" className="text-[11px] font-bold text-[#008B80] hover:underline">
+            <Link to="/admin/finance" className="text-[11px] font-semibold text-[#006A62] hover:underline">
               Finance Dashboard →
             </Link>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={series}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DEE5E1" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#52655F' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#52655F' }} />
                 <Tooltip />
                 <Legend />
                 <Bar dataKey="subscriptionRupees" name="Plan Subscriptions (₹)" fill="#06281F" radius={[8, 8, 0, 0]} />
@@ -320,22 +322,22 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 hz-card p-5 space-y-3">
+        <div className="lg:col-span-5 bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-heading font-bold text-base text-[#101820]">Ecosystem Account Breakdown</h2>
-              <p className="text-[11px] text-[#64748B]">Registered users, residents, clients & internal staff</p>
+              <h2 className="font-heading font-semibold text-base text-[#06281F]">Ecosystem Account Breakdown</h2>
+              <p className="text-[11px] text-[#52655F]">Registered users, residents, clients &amp; internal staff</p>
             </div>
-            <Link to="/admin/reports" className="text-[11px] font-bold text-[#008B80] hover:underline">
+            <Link to="/admin/reports" className="text-[11px] font-semibold text-[#006A62] hover:underline">
               Full Report →
             </Link>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={cohorts} layout="vertical" margin={{ left: 12, right: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={105} tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DEE5E1" />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#52655F' }} />
+                <YAxis type="category" dataKey="name" width={105} tick={{ fontSize: 11, fill: '#52655F' }} />
                 <Tooltip />
                 <Bar dataKey="count" name="Accounts" radius={[0, 8, 8, 0]}>
                   {cohorts.map((entry, idx) => (
@@ -351,25 +353,25 @@ export default function AdminDashboardPage() {
       {/* Live Clients, Users & Audit Feed Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Partner Clients (Owner Organizations) */}
-        <div className="hz-card p-5 space-y-3.5">
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading font-bold text-sm text-[#101820] flex items-center gap-1.5">
-              <Building2 className="w-4 h-4 text-[#008B80]" /> Partner Clients
+            <h2 className="font-heading font-semibold text-sm text-[#06281F] flex items-center gap-1.5">
+              <Building2 className="w-4 h-4 text-[#006A62]" /> Partner Clients
             </h2>
-            <Link to="/admin/owners" className="text-xs font-bold text-[#008B80] hover:underline">
+            <Link to="/admin/owners" className="text-xs font-semibold text-[#006A62] hover:underline">
               View All →
             </Link>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#DEE5E1]">
             {recentClients.map((org) => (
               <div key={org._id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
-                  <div className="font-bold text-[#101820] truncate">{org.name}</div>
-                  <div className="text-[11px] text-[#64748B] truncate">
+                  <div className="font-semibold text-[#06281F] truncate">{org.name}</div>
+                  <div className="text-[11px] text-[#52655F] truncate">
                     {org.ownerUser?.fullName || 'Owner'} • {org.city || 'India'}
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-semibold shrink-0">
                   {org.planName || org.verificationStatus}
                 </span>
               </div>
@@ -378,23 +380,23 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Registered Users */}
-        <div className="hz-card p-5 space-y-3.5">
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading font-bold text-sm text-[#101820] flex items-center gap-1.5">
+            <h2 className="font-heading font-semibold text-sm text-[#06281F] flex items-center gap-1.5">
               <UserCheck className="w-4 h-4 text-[#006A62]" /> Registered Users
             </h2>
-            <Link to="/admin/customers" className="text-xs font-bold text-[#008B80] hover:underline">
+            <Link to="/admin/customers" className="text-xs font-semibold text-[#006A62] hover:underline">
               View All →
             </Link>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#DEE5E1]">
             {recentUsers.map((u) => (
               <div key={u._id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
-                  <div className="font-bold text-[#101820] truncate">{u.fullName}</div>
-                  <div className="text-[11px] text-[#64748B] truncate">{u.email}</div>
+                  <div className="font-semibold text-[#06281F] truncate">{u.fullName}</div>
+                  <div className="text-[11px] text-[#52655F] truncate">{u.email}</div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-bold shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-semibold shrink-0">
                   {u.preferredCity || 'India'}
                 </span>
               </div>
@@ -403,25 +405,25 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Recent Governance Activities */}
-        <div className="hz-card p-5 space-y-3.5">
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading font-bold text-sm text-[#101820] flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-sky-600" /> Recent Platform Activity
+            <h2 className="font-heading font-semibold text-sm text-[#06281F] flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-[#006A62]" /> Recent Platform Activity
             </h2>
-            <Link to="/admin/audit-logs" className="text-xs font-bold text-[#008B80] hover:underline">
+            <Link to="/admin/audit-logs" className="text-xs font-semibold text-[#006A62] hover:underline">
               Audit Logs →
             </Link>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#DEE5E1]">
             {recentActivities.map((act) => (
               <div key={act._id} className="py-2.5 text-xs">
-                <div className="font-bold text-[#06281F] truncate">{act.action}</div>
-                <div className="text-[11px] text-[#64748B] truncate">{act.description}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">{formatDateIN(act.createdAt)}</div>
+                <div className="font-semibold text-[#06281F] truncate">{act.action}</div>
+                <div className="text-[11px] text-[#52655F] truncate">{act.description}</div>
+                <div className="text-[10px] text-[#81958E] mt-0.5">{formatDateIN(act.createdAt)}</div>
               </div>
             ))}
             {recentActivities.length === 0 && (
-              <div className="py-6 text-center text-xs text-[#64748B]">All platform activity synchronized.</div>
+              <div className="py-6 text-center text-xs text-[#52655F]">All platform activity synchronized.</div>
             )}
           </div>
         </div>

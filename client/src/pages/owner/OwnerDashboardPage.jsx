@@ -425,15 +425,15 @@ export default function OwnerDashboardPage() {
             <Link
               key={k.label}
               to={k.to}
-              className="hz-card p-4 flex items-start justify-between hover:shadow-md hover:-translate-y-0.5 transition group"
+              className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex items-start justify-between hover:border-[#006A62]/50 hover:shadow-sm transition group"
             >
               <div>
-                <div className="text-xs font-semibold text-[#64748B] flex items-center gap-1">
+                <div className="text-xs font-medium text-[#52655F] flex items-center gap-1">
                   {k.label}
-                  <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#008B80] transition-opacity" />
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#006A62] transition-opacity" />
                 </div>
-                <div className="font-heading text-2xl font-extrabold text-[#101820] mt-1">{k.value}</div>
-                <div className="text-[11px] text-[#64748B] mt-1">{k.sub}</div>
+                <div className="font-heading text-2xl font-semibold text-[#06281F] mt-1 tabular-nums">{k.value}</div>
+                <div className="text-[11px] text-[#52655F] mt-1">{k.sub}</div>
               </div>
               <div className={`w-11 h-11 rounded-2xl ${k.bg} ${k.color} flex items-center justify-center shrink-0`}>
                 <Icon className="w-5 h-5" />
@@ -445,13 +445,13 @@ export default function OwnerDashboardPage() {
 
       {/* Analytics Row: Cashflow Trend + Property Occupancy + Inventory Mix */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 hz-card p-5 space-y-3">
+        <div className="lg:col-span-5 bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-heading font-bold text-base text-[#101820]">Cashflow Trend (INR)</h2>
-              <p className="text-[11px] text-[#64748B]">Monthly rent collected vs operating expenses</p>
+              <h2 className="font-heading font-semibold text-base text-[#06281F]">Cashflow Trend (INR)</h2>
+              <p className="text-[11px] text-[#52655F]">Monthly rent collected vs operating expenses</p>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#008B80] text-[10px] font-bold">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-semibold">
               4 Months
             </span>
           </div>
@@ -468,9 +468,9 @@ export default function OwnerDashboardPage() {
                     <stop offset="95%" stopColor="#06281F" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DEE5E1" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#52655F' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#52655F' }} />
                 <Tooltip />
                 <Legend />
                 <Area type="monotone" dataKey="incomeRupees" name="Rent Collected (₹)" stroke="#006A62" strokeWidth={2.5} fill="url(#ownerIncomeGrad)" />
@@ -480,41 +480,41 @@ export default function OwnerDashboardPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-4 hz-card p-5 space-y-3">
+        <div className="lg:col-span-4 bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-heading font-bold text-base text-[#101820]">Property Occupancy (%)</h2>
-              <p className="text-[11px] text-[#64748B]">Published properties performance</p>
+              <h2 className="font-heading font-semibold text-base text-[#06281F]">Property Occupancy (%)</h2>
+              <p className="text-[11px] text-[#52655F]">Published properties performance</p>
             </div>
-            <Link to="/owner/properties" className="text-[11px] font-bold text-[#008B80] hover:underline">
+            <Link to="/owner/properties" className="text-[11px] font-semibold text-[#006A62] hover:underline">
               Properties →
             </Link>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={charts.propertyPerformance || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DEE5E1" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#52655F' }} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#52655F' }} />
                 <Tooltip />
-                <Bar dataKey="occupancyPercent" name="Occupancy %" fill="#008B80" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="occupancyPercent" name="Occupancy %" fill="#006A62" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="lg:col-span-3 hz-card p-5 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-3 bg-white border border-[#DEE5E1] rounded-2xl p-5 flex flex-col justify-between space-y-4">
           <div>
-            <h2 className="font-heading font-bold text-base text-[#101820]">Bed Status Breakdown</h2>
-            <p className="text-[11px] text-[#64748B]">Real-time inventory distribution</p>
+            <h2 className="font-heading font-semibold text-base text-[#06281F]">Bed Status Breakdown</h2>
+            <p className="text-[11px] text-[#52655F]">Real-time inventory distribution</p>
             <div className="space-y-3 mt-4">
               {bedBars.map((b) => (
                 <div key={b.label} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#101820]">{b.label}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${b.badge}`}>{b.count}</span>
+                    <span className="font-medium text-[#06281F]">{b.label}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${b.badge}`}>{b.count}</span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-2 rounded-full bg-[#F4F8F6] overflow-hidden">
                     <div
                       className={`h-full rounded-full ${b.bar}`}
                       style={{ width: `${Math.round((b.count / totalBeds) * 100)}%` }}
@@ -525,9 +525,9 @@ export default function OwnerDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#E6F7F2] border border-[#02D8B4]/40 p-3.5 text-xs">
-            <div className="font-bold text-[#06281F]">Vacancy Opportunity Note</div>
-            <p className="text-[11px] text-[#64748B] mt-1 leading-relaxed">
+          <div className="rounded-2xl bg-[#E6F7F2] border border-[#D2E7DF] p-3.5 text-xs">
+            <div className="font-semibold text-[#06281F]">Vacancy Opportunity Note</div>
+            <p className="text-[11px] text-[#52655F] mt-1 leading-relaxed">
               {s.vacancyRevenueOpportunity?.label}. Excludes {s.blockedBeds ?? 0} blocked/maintenance beds (estimate only).
             </p>
           </div>
@@ -537,80 +537,80 @@ export default function OwnerDashboardPage() {
       {/* Live Resident & Collection Record Previews */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Recent Bookings */}
-        <div className="hz-card p-5 space-y-3.5">
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-heading font-bold text-base text-[#101820]">Recent Bookings & Move-Ins</h2>
-              <p className="text-[11px] text-[#64748B]">Latest marketplace & direct booking activity</p>
+              <h2 className="font-heading font-semibold text-base text-[#06281F]">Recent Bookings &amp; Move-Ins</h2>
+              <p className="text-[11px] text-[#52655F]">Latest marketplace &amp; direct booking activity</p>
             </div>
-            <Link to="/owner/bookings" className="text-xs font-bold text-[#008B80] hover:underline">
+            <Link to="/owner/bookings" className="text-xs font-semibold text-[#006A62] hover:underline">
               View All →
             </Link>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#DEE5E1]">
             {recentBookings.map((b) => (
               <div key={b._id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-[#E6F7F2] text-[#008B80] font-bold flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-[#E6F7F2] text-[#006A62] font-semibold flex items-center justify-center shrink-0">
                     {(b.residentDetails?.fullName || 'RS').slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold text-[#101820] truncate">
+                    <div className="font-semibold text-[#06281F] truncate">
                       {b.residentDetails?.fullName || 'Resident'} • {b.bookingNumber}
                     </div>
-                    <div className="text-[11px] text-[#64748B] truncate">
+                    <div className="text-[11px] text-[#52655F] truncate">
                       {b.property?.name} (Bed {b.bed?.bedNumber || '—'}) • Move-in {formatDateIN(b.moveInDate)}
                     </div>
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-bold text-[#006A62]">{formatINR(b.pricing?.monthlyRentPaise)}</div>
-                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold">
+                  <div className="font-semibold text-[#006A62] tabular-nums">{formatINR(b.pricing?.monthlyRentPaise)}</div>
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-semibold">
                     {b.status}
                   </span>
                 </div>
               </div>
             ))}
             {recentBookings.length === 0 && (
-              <div className="py-6 text-center text-xs text-[#64748B]">No bookings recorded yet.</div>
+              <div className="py-6 text-center text-xs text-[#52655F]">No bookings recorded yet.</div>
             )}
           </div>
         </div>
 
         {/* Recent Rent Invoices */}
-        <div className="hz-card p-5 space-y-3.5">
+        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-heading font-bold text-base text-[#101820] flex items-center gap-1.5">
-                <Receipt className="w-4 h-4 text-[#008B80]" />
-                Rent Billing & Collections
+              <h2 className="font-heading font-semibold text-base text-[#06281F] flex items-center gap-1.5">
+                <Receipt className="w-4 h-4 text-[#006A62]" />
+                Rent Billing &amp; Collections
               </h2>
-              <p className="text-[11px] text-[#64748B]">Current cycle invoices & outstanding resident balances</p>
+              <p className="text-[11px] text-[#52655F]">Current cycle invoices &amp; outstanding resident balances</p>
             </div>
-            <Link to="/owner/rent" className="text-xs font-bold text-[#008B80] hover:underline">
+            <Link to="/owner/rent" className="text-xs font-semibold text-[#006A62] hover:underline">
               Collect Rent →
             </Link>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#DEE5E1]">
             {recentInvoices.map((inv) => (
               <div key={inv._id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                 <div className="min-w-0">
-                  <div className="font-bold text-[#06281F] truncate">
+                  <div className="font-semibold text-[#06281F] truncate">
                     {inv.resident?.fullName || 'Resident'} • {inv.invoiceNumber}
                   </div>
-                  <div className="text-[11px] text-[#64748B] truncate">
+                  <div className="text-[11px] text-[#52655F] truncate">
                     {inv.property?.name || 'Property'} • Billing {inv.billingMonth}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-bold text-[#101820]">{formatINR(inv.totalAmountPaise)}</div>
+                  <div className="font-semibold text-[#06281F] tabular-nums">{formatINR(inv.totalAmountPaise)}</div>
                   <span
-                    className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                       inv.status === 'PAID'
-                        ? 'bg-[#DCFCE7] text-[#15803D]'
-                        : 'bg-amber-50 text-amber-700'
+                        ? 'bg-[#E6F7F2] text-[#006A62]'
+                        : 'bg-amber-50 text-[#B45309]'
                     }`}
                   >
                     {inv.status}
@@ -620,7 +620,7 @@ export default function OwnerDashboardPage() {
               </div>
             ))}
             {recentInvoices.length === 0 && (
-              <div className="py-6 text-center text-xs text-[#64748B]">No invoices generated for this cycle yet.</div>
+              <div className="py-6 text-center text-xs text-[#52655F]">No invoices generated for this cycle yet.</div>
             )}
           </div>
         </div>

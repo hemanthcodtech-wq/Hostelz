@@ -551,14 +551,6 @@ export default function MyStayPage() {
                                 {active.wifiCredentials.networkName}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyWifi(active.wifiCredentials.networkName)}
-                              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#D2E7DF] text-[#006A62] font-medium inline-flex items-center gap-1 hover:bg-[#E6F7F2] transition cursor-pointer shrink-0"
-                            >
-                              {copiedWifi ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                              {copiedWifi ? 'Copied' : 'Copy'}
-                            </button>
                           </div>
 
                           <div className="pt-2 border-t border-[#D2E7DF] flex items-center justify-between gap-2">
@@ -568,14 +560,24 @@ export default function MyStayPage() {
                                 {showWifiPwd ? active.wifiCredentials.password : '••••••••••'}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setShowWifiPwd((v) => !v)}
-                              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#D2E7DF] text-[#006A62] font-medium inline-flex items-center gap-1 hover:bg-[#E6F7F2] transition cursor-pointer shrink-0"
-                            >
-                              {showWifiPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                              {showWifiPwd ? 'Hide' : 'Reveal'}
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleCopyWifi(active.wifiCredentials.password)}
+                                className="px-2.5 py-1.5 rounded-lg bg-white border border-[#D2E7DF] text-[#006A62] font-medium inline-flex items-center gap-1 hover:bg-[#E6F7F2] transition cursor-pointer shrink-0"
+                              >
+                                {copiedWifi ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                                {copiedWifi ? 'Copied' : 'Copy'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowWifiPwd((v) => !v)}
+                                className="px-2.5 py-1.5 rounded-lg bg-white border border-[#D2E7DF] text-[#006A62] font-medium inline-flex items-center gap-1 hover:bg-[#E6F7F2] transition cursor-pointer shrink-0"
+                              >
+                                {showWifiPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                {showWifiPwd ? 'Hide' : 'Reveal'}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ) : (
