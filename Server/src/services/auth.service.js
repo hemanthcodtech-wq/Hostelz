@@ -20,7 +20,6 @@ import {
 } from '../utils/ApiError.js';
 import {
   generateRandomCode,
-  generateReference,
   hashToken,
   signAccessToken,
   signRefreshToken,
@@ -28,9 +27,13 @@ import {
 } from '../utils/security.js';
 import { slugify } from '../utils/format.js';
 import { buildOtpAuthUri, generateBase32Secret, verifyTotpCode } from '../utils/totp.js';
-import { sendMail } from '../config/mail.js';
+import { buildOtpEmail, sendMail } from '../config/mail.js';
 import logger from '../utils/logger.js';
 import { recordAudit } from './audit.service.js';
+
+function createReferralCode(prefix = 'HZU') {
+  return `${prefix}${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+}
 
 function sanitizeUser(userDoc) {
   if (!userDoc) return null;
@@ -97,7 +100,7 @@ export async function registerCustomer(payload, req) {
   }
 
   const passwordHash = await User.hashPassword(payload.password);
-  const referralCode = generateReference('HZU').slice(0, 10);
+  const referralCode = createReferralCode('HZU');
 
   let referredBy = null;
   if (payload.referralCode) {
@@ -161,7 +164,7 @@ export async function registerOwner(payload, req) {
           passwordHash,
           roles: [ROLES.OWNER, ROLES.CUSTOMER],
           preferredCity: payload.city || 'Hyderabad',
-          referralCode: generateReference('HZO').slice(0, 10),
+          referralCode: createReferralCode('HZO'),
           lastLoginAt: new Date(),
         },
       ],
@@ -424,17 +427,39 @@ export async function logoutSession(rawRefreshToken, userId, allDevices = false)
   return { revokedAll: false };
 }
 
+function deriveNameFromEmail(emailAddress) {
+  const localPart = String(emailAddress || '').split('@')[0] || '';
+  const words = localPart
+    .split(/[._+-]+/)
+    .map((part) => part.replace(/[^a-zA-Z0-9]/g, ''))
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase());
+  const candidate = words.join(' ').trim().slice(0, 100);
+  return candidate.length >= 2 ? candidate : 'Hostelzzz Member';
+}
+
 export async function requestOtp({ identifier, channel, purpose }) {
   const cleanIdentifier = channel === 'EMAIL' ? identifier.toLowerCase().trim() : identifier.trim();
+
+  if (channel === 'EMAIL' && !env.integrations.smtp && env.NODE_ENV === 'production') {
+    throw serviceUnavailable('Email SMTP service is not configured on the server', 'SMTP_NOT_CONFIGURED');
+  }
 
   if (channel === 'PHONE' && !env.integrations.otp) {
     throw serviceUnavailable('OTP SMS provider is not configured on the server', 'OTP_PROVIDER_DISABLED');
   }
 
+  // Invalidate prior unverified OTP records for the same identifier + purpose
+  await OtpVerification.deleteMany({
+    identifier: cleanIdentifier,
+    purpose,
+    verifiedAt: null,
+  });
+
   const code = generateRandomCode(6);
   const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
 
-  await OtpVerification.create({
+  const record = await OtpVerification.create({
     identifier: cleanIdentifier,
     channel,
     purpose,
@@ -443,30 +468,59 @@ export async function requestOtp({ identifier, channel, purpose }) {
   });
 
   if (channel === 'EMAIL') {
-    await sendMail({
-      to: cleanIdentifier,
-      subject: 'Your Hostelzzz Verification Code',
-      text: `Your Hostelzzz OTP code is ${code}. It expires in ${env.OTP_EXPIRY_MINUTES} minutes.`,
-      html: `<p>Your Hostelzzz OTP code is <strong>${code}</strong>. It expires in ${env.OTP_EXPIRY_MINUTES} minutes.</p>`,
+    const emailContent = buildOtpEmail({
+      code,
+      expiryMinutes: env.OTP_EXPIRY_MINUTES,
+      appName: env.APP_NAME,
     });
-  } else {
-    logger.info('OTP dispatched via configured provider', {
-      provider: env.OTP_PROVIDER,
-      identifier: cleanIdentifier,
-      purpose,
-      devCode: env.NODE_ENV !== 'production' ? code : undefined,
-    });
+    let mailResult;
+    try {
+      mailResult = await sendMail({
+        to: cleanIdentifier,
+        ...emailContent,
+      });
+    } catch {
+      await OtpVerification.deleteOne({ _id: record._id });
+      throw serviceUnavailable(
+        'Unable to send verification email via SMTP. Please check your SMTP settings.',
+        'SMTP_DELIVERY_FAILED'
+      );
+    }
+
+    if (!mailResult.delivered) {
+      logger.info('Email OTP generated (SMTP not configured; dev console fallback)', {
+        email: cleanIdentifier,
+        purpose,
+        otp: code,
+      });
+    }
+
+    return {
+      sent: true,
+      channel: 'EMAIL',
+      expiresInMinutes: env.OTP_EXPIRY_MINUTES,
+      deliveryMode: mailResult.delivered ? 'smtp' : 'console',
+      ...(mailResult.messageId ? { messageId: mailResult.messageId } : {}),
+      ...(!mailResult.delivered && env.NODE_ENV === 'development' ? { devOtp: code } : {}),
+    };
   }
+
+  logger.info('OTP dispatched via configured provider', {
+    provider: env.OTP_PROVIDER,
+    identifier: cleanIdentifier,
+    purpose,
+    devCode: env.NODE_ENV !== 'production' ? code : undefined,
+  });
 
   return {
     sent: true,
     channel,
     expiresInMinutes: env.OTP_EXPIRY_MINUTES,
-    deliveryMode: channel === 'EMAIL' ? (env.integrations.smtp ? 'smtp' : 'console') : env.OTP_PROVIDER,
+    deliveryMode: env.OTP_PROVIDER,
   };
 }
 
-export async function verifyOtpCode({ identifier, purpose, code }, req) {
+export async function verifyOtpCode({ identifier, purpose, code, preferredLanguage }, req) {
   const cleanIdentifier = identifier.includes('@') ? identifier.toLowerCase().trim() : identifier.trim();
   const record = await OtpVerification.findOne({
     identifier: cleanIdentifier,
@@ -493,23 +547,77 @@ export async function verifyOtpCode({ identifier, purpose, code }, req) {
   record.verifiedAt = new Date();
   await record.save();
 
-  const query = cleanIdentifier.includes('@') ? { email: cleanIdentifier } : { phone: cleanIdentifier };
+  const isEmail = cleanIdentifier.includes('@');
+  const query = isEmail ? { email: cleanIdentifier } : { phone: cleanIdentifier };
   const user = await User.findOne(query);
   if (user) {
-    if (cleanIdentifier.includes('@')) user.isEmailVerified = true;
+    if (user.status !== 'ACTIVE') {
+      throw forbidden(`Account is ${user.status.toLowerCase()}`, 'ACCOUNT_INACTIVE');
+    }
+    if (isEmail) user.isEmailVerified = true;
     else user.isPhoneVerified = true;
+    user.lastLoginAt = new Date();
     await user.save();
 
-    if (purpose === 'LOGIN') {
+    if (purpose === 'LOGIN' || purpose === 'REGISTER') {
       const { accessToken, refreshToken } = await createSessionTokens(user, req);
       const memberships = await OrganizationMembership.find({ user: user._id, status: 'ACTIVE' })
         .populate('organization', 'name slug verificationStatus status')
         .lean();
-      return { verified: true, user: sanitizeUser(user), memberships, accessToken, refreshToken };
+      await recordAudit({
+        req,
+        actorId: user._id,
+        actorRoles: user.roles,
+        action: 'AUTH_OTP_LOGIN',
+        resourceType: 'User',
+        resourceId: user._id,
+      });
+      return {
+        verified: true,
+        isNewUser: false,
+        user: sanitizeUser(user),
+        memberships,
+        accessToken,
+        refreshToken,
+      };
     }
+
+    return { verified: true, isNewUser: false };
   }
 
-  return { verified: true };
+  if (isEmail && (purpose === 'LOGIN' || purpose === 'REGISTER')) {
+    const newUser = await User.create({
+      fullName: deriveNameFromEmail(cleanIdentifier),
+      email: cleanIdentifier,
+      isEmailVerified: true,
+      roles: [ROLES.CUSTOMER],
+      preferredCity: 'Hyderabad',
+      preferredLanguage: preferredLanguage || 'en',
+      referralCode: createReferralCode('HZU'),
+      lastLoginAt: new Date(),
+    });
+
+    const { accessToken, refreshToken } = await createSessionTokens(newUser, req);
+    await recordAudit({
+      req,
+      actorId: newUser._id,
+      actorRoles: newUser.roles,
+      action: 'AUTH_OTP_REGISTER',
+      resourceType: 'User',
+      resourceId: newUser._id,
+    });
+
+    return {
+      verified: true,
+      isNewUser: true,
+      user: sanitizeUser(newUser),
+      memberships: [],
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  return { verified: true, isNewUser: false };
 }
 
 export async function forgotPassword(identifier) {

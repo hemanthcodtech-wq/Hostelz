@@ -141,7 +141,10 @@ export const meCtrl = asyncHandler(async (req, res) => {
 
 export const requestOtpCtrl = asyncHandler(async (req, res) => {
   const result = await requestOtp(req.body);
-  return sendResponse(res, { message: 'OTP sent successfully', data: result });
+  return sendResponse(res, {
+    message: result.deliveryMode === 'smtp' ? 'Verification code sent to your email' : 'OTP sent successfully',
+    data: result,
+  });
 });
 
 export const verifyOtpCtrl = asyncHandler(async (req, res) => {
@@ -153,6 +156,7 @@ export const verifyOtpCtrl = asyncHandler(async (req, res) => {
     message: 'OTP verified successfully',
     data: {
       verified: true,
+      isNewUser: Boolean(result.isNewUser),
       user: result.user,
       memberships: result.memberships,
       accessToken: result.accessToken,

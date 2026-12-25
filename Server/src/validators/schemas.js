@@ -38,16 +38,27 @@ export const loginSchema = z.object({
   portal: z.enum(['CUSTOMER', 'OWNER', 'ADMIN']).optional(),
 });
 
-export const otpRequestSchema = z.object({
-  identifier: z.string().min(4),
-  channel: z.enum(['EMAIL', 'PHONE']).default('EMAIL'),
-  purpose: z.enum(['LOGIN', 'REGISTER', 'VERIFY_EMAIL', 'VERIFY_PHONE', 'PASSWORD_RESET']).default('LOGIN'),
-});
+export const otpRequestSchema = z
+  .object({
+    identifier: z.string().trim().min(4),
+    channel: z.enum(['EMAIL', 'PHONE']).default('EMAIL'),
+    purpose: z.enum(['LOGIN', 'REGISTER', 'VERIFY_EMAIL', 'VERIFY_PHONE', 'PASSWORD_RESET']).default('LOGIN'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.channel === 'EMAIL' && !z.string().email().safeParse(data.identifier).success) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['identifier'],
+        message: 'Please enter a valid email address',
+      });
+    }
+  });
 
 export const otpVerifySchema = z.object({
-  identifier: z.string().min(4),
+  identifier: z.string().trim().min(4),
   purpose: z.enum(['LOGIN', 'REGISTER', 'VERIFY_EMAIL', 'VERIFY_PHONE', 'PASSWORD_RESET']).default('LOGIN'),
-  code: z.string().length(6),
+  code: z.string().trim().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
+  preferredLanguage: z.enum(['en', 'hi', 'te']).optional(),
 });
 
 export const createPropertySchema = z.object({

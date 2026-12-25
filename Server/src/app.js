@@ -73,7 +73,9 @@ export function createApp() {
   });
 
   // Serve controlled public local uploads only when in dev mode (non-S3)
-  app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+  if (!env.integrations.s3 && env.NODE_ENV !== 'production') {
+    app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+  }
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
   app.use(`/api/${env.API_VERSION}`, apiLimiter, apiRoutes);

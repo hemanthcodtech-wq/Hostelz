@@ -73,4 +73,29 @@ describe('Environment & Money & Security Utilities', () => {
     expect(typeof verifyRazorpaySignature).toBe('function');
     expect(typeof verifyRazorpayWebhookSignature).toBe('function');
   });
+
+  it('enables AWS S3 & SES SMTP integrations and resolves MAIL_FROM fallback cleanly', () => {
+    const parsed = validateEnv({
+      NODE_ENV: 'production',
+      USE_IN_MEMORY_DB: 'false',
+      MONGO_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/hostelzzz?retryWrites=true&w=majority',
+      JWT_ACCESS_SECRET: 'a'.repeat(40),
+      JWT_REFRESH_SECRET: 'b'.repeat(40),
+      AWS_REGION: 'ap-south-1',
+      AWS_S3_BUCKET: 'hostelzzz-media-prod',
+      SMTP_HOST: '  email-smtp.ap-south-1.amazonaws.com  ',
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+      SMTP_USER: '  ses-smtp-user@example.com  ',
+      SMTP_PASS: '  ses-smtp-pass  ',
+      MAIL_FROM: '   ',
+    });
+
+    expect(parsed.integrations.s3).toBe(true);
+    expect(parsed.integrations.smtp).toBe(true);
+    expect(parsed.SMTP_HOST).toBe('email-smtp.ap-south-1.amazonaws.com');
+    expect(parsed.SMTP_USER).toBe('ses-smtp-user@example.com');
+    expect(parsed.SMTP_PASS).toBe('ses-smtp-pass');
+    expect(parsed.MAIL_FROM).toBe('ses-smtp-user@example.com');
+  });
 });

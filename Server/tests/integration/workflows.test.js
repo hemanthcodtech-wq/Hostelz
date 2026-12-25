@@ -11,7 +11,9 @@ process.env.JWT_REFRESH_SECRET = 'test_hostelzzz_refresh_secret_key_for_vitest_s
 
 import app from '../../src/app.js';
 import { runDevelopmentSeed } from '../../src/seeds/seedData.js';
+import { bootstrapProductionData } from '../../src/seeds/bootstrapProduction.js';
 import Property from '../../src/models/Property.js';
+import User from '../../src/models/User.js';
 import Bed from '../../src/models/Bed.js';
 import BookingHold from '../../src/models/BookingHold.js';
 import FoodMenu from '../../src/models/FoodMenu.js';
@@ -116,6 +118,96 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     });
     expect(expiredRes.status).toBe(400);
     expect(expiredRes.body.code).toBe('OTP_EXPIRED');
+  });
+
+  it('supports email OTP signup, profile completion, and existing-user login', async () => {
+    const invalidEmailRes = await request(app).post('/api/v1/auth/otp/request').send({
+      identifier: 'not-an-email',
+      channel: 'EMAIL',
+      purpose: 'LOGIN',
+    });
+    expect(invalidEmailRes.status).toBe(422);
+
+    const newEmail = 'new.email.otp@example.com';
+    const reqOtpRes = await request(app).post('/api/v1/auth/otp/request').send({
+      identifier: newEmail,
+      channel: 'EMAIL',
+      purpose: 'LOGIN',
+    });
+    expect(reqOtpRes.status).toBe(200);
+    expect(reqOtpRes.body.data.sent).toBe(true);
+    expect(reqOtpRes.body.data.channel).toBe('EMAIL');
+    expect(reqOtpRes.body.data.devOtp).toBeUndefined();
+
+    const otpDoc = await OtpVerification.findOne({
+      identifier: newEmail,
+      purpose: 'LOGIN',
+      verifiedAt: null,
+    }).sort({ createdAt: -1 });
+    expect(otpDoc).toBeTruthy();
+
+    // Set a known OTP hash to test verification end-to-end without SMTP in test env
+    otpDoc.otpHash = hashToken(`${newEmail}:654321`);
+    await otpDoc.save();
+
+    const verifyNewRes = await request(app).post('/api/v1/auth/otp/verify').send({
+      identifier: newEmail,
+      purpose: 'LOGIN',
+      code: '654321',
+      preferredLanguage: 'te',
+    });
+    expect(verifyNewRes.status).toBe(200);
+    expect(verifyNewRes.body.data.verified).toBe(true);
+    expect(verifyNewRes.body.data.isNewUser).toBe(true);
+    expect(verifyNewRes.body.data.user.email).toBe(newEmail);
+    expect(verifyNewRes.body.data.user.isEmailVerified).toBe(true);
+    expect(verifyNewRes.body.data.user.preferredLanguage).toBe('te');
+    expect(verifyNewRes.body.data.accessToken).toBeTruthy();
+    const cookies = verifyNewRes.headers['set-cookie'] || [];
+    expect(cookies.some((c) => c.startsWith('hz_refresh_token='))).toBe(true);
+
+    const newToken = verifyNewRes.body.data.accessToken;
+    const profileRes = await request(app)
+      .patch('/api/v1/users/profile')
+      .set('Authorization', `Bearer ${newToken}`)
+      .send({
+        fullName: 'Ananya Reddy',
+        phone: '+919876501234',
+        occupation: 'Student',
+        preferredCity: 'Visakhapatnam',
+      });
+    expect(profileRes.status).toBe(200);
+    expect(profileRes.body.data.user.fullName).toBe('Ananya Reddy');
+    expect(profileRes.body.data.user.phone).toBe('+919876501234');
+    expect(profileRes.body.data.user.occupation).toBe('Student');
+    expect(profileRes.body.data.user.preferredCity).toBe('Visakhapatnam');
+
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${newToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.user.fullName).toBe('Ananya Reddy');
+    expect(meRes.body.data.user.phone).toBe('+919876501234');
+
+    // Existing customer login via email OTP should return isNewUser: false
+    const existingEmail = 'customer@hostelzzz.in';
+    await OtpVerification.create({
+      identifier: existingEmail,
+      channel: 'EMAIL',
+      purpose: 'LOGIN',
+      otpHash: hashToken(`${existingEmail}:112233`),
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    });
+
+    const verifyExistingRes = await request(app).post('/api/v1/auth/otp/verify').send({
+      identifier: existingEmail,
+      purpose: 'LOGIN',
+      code: '112233',
+    });
+    expect(verifyExistingRes.status).toBe(200);
+    expect(verifyExistingRes.body.data.isNewUser).toBe(false);
+    expect(verifyExistingRes.body.data.user.email).toBe(existingEmail);
+    expect(verifyExistingRes.body.data.accessToken).toBeTruthy();
   });
 
   it('enforces role permissions and multi-tenant isolation across organizations', async () => {
@@ -374,5 +466,52 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     expect(approveVerif.status).toBe(200);
     expect(approveVerif.body.data.property.isVerified).toBe(true);
     expect(approveVerif.body.data.property.isPublished).toBe(true);
+  });
+
+  it('bootstraps production baseline data and initial Super Admin idempotently without demo listings', async () => {
+    const demoCountBefore = await Property.countDocuments({ isDemoListing: true });
+
+    // Existing Super Admin is preserved when already present
+    const skipResult = await bootstrapProductionData({
+      superAdminEmail: 'prod.skip@example.com',
+      superAdminPassword: 'StrongProdPassword@2026',
+    });
+    expect(skipResult.createdAdmin).toBe(false);
+    expect(await Property.countDocuments({ isDemoListing: true })).toBe(demoCountBefore);
+
+    // Temporarily remove SUPER_ADMIN role from existing admin to verify initial creation path
+    const existingAdmin = await User.findOne({ email: 'superadmin@hostelzzz.in' });
+    const originalRoles = [...existingAdmin.roles];
+    const prodEmail = 'prod.admin@example.com';
+
+    try {
+      existingAdmin.roles = ['CUSTOMER'];
+      await existingAdmin.save();
+
+      const createResult = await bootstrapProductionData({
+        superAdminEmail: prodEmail,
+        superAdminPassword: 'StrongProdPassword@2026',
+      });
+      expect(createResult.createdAdmin).toBe(true);
+      expect(createResult.adminEmail).toBe(prodEmail);
+
+      const createdAdmin = await User.findOne({ email: prodEmail }).lean();
+      expect(createdAdmin).toBeTruthy();
+      expect(createdAdmin.roles).toEqual(['SUPER_ADMIN']);
+      expect(createdAdmin.isEmailVerified).toBe(true);
+      expect(await Property.countDocuments({ isDemoListing: true })).toBe(demoCountBefore);
+
+      // Re-running is strictly idempotent
+      const secondRun = await bootstrapProductionData({
+        superAdminEmail: prodEmail,
+        superAdminPassword: 'StrongProdPassword@2026',
+      });
+      expect(secondRun.createdAdmin).toBe(false);
+      expect(secondRun.adminEmail).toBe(prodEmail);
+    } finally {
+      await User.deleteOne({ email: prodEmail });
+      existingAdmin.roles = originalRoles;
+      await existingAdmin.save();
+    }
   });
 });

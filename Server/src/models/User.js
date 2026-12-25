@@ -38,6 +38,7 @@ const userSchema = new mongoose.Schema(
     isPhoneVerified: { type: Boolean, default: false },
     isIdentityVerified: { type: Boolean, default: false },
     gender: { type: String, enum: ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'], default: 'PREFER_NOT_TO_SAY' },
+    occupation: { type: String, trim: true, maxlength: 80, default: '' },
     preferredCity: { type: String, default: 'Hyderabad', trim: true },
     preferredLanguage: { type: String, enum: ['en', 'hi', 'te'], default: 'en' },
     savedAddresses: [addressSchema],

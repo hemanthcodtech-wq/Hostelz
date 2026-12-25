@@ -49,15 +49,15 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().optional().default(''),
   AWS_S3_PUBLIC_BASE_URL: z.string().optional().default(''),
 
-  SMTP_HOST: z.string().optional().default(''),
+  SMTP_HOST: z.string().optional().default('').transform((v) => v.trim()),
   SMTP_PORT: z.coerce.number().int().optional().default(587),
   SMTP_SECURE: z
     .string()
     .optional()
     .transform((v) => v === 'true'),
-  SMTP_USER: z.string().optional().default(''),
-  SMTP_PASS: z.string().optional().default(''),
-  MAIL_FROM: z.string().optional().default('noreply@hostelzzz.in'),
+  SMTP_USER: z.string().optional().default('').transform((v) => v.trim()),
+  SMTP_PASS: z.string().optional().default('').transform((v) => v.trim()),
+  MAIL_FROM: z.string().optional().default('').transform((v) => v.trim()),
 
   OTP_PROVIDER: z.string().optional().default(''),
   OTP_API_KEY: z.string().optional().default(''),
@@ -115,8 +115,11 @@ export function validateEnv(overrides = {}) {
     // Invalid FRONTEND_URL already blocked by Zod schema
   }
 
+  const resolvedMailFrom = cfg.MAIL_FROM || cfg.SMTP_USER || 'noreply@hostelzzz.in';
+
   return {
     ...cfg,
+    MAIL_FROM: resolvedMailFrom,
     corsOrigins,
     integrations: {
       googleOAuth: Boolean(cfg.GOOGLE_CLIENT_ID && cfg.GOOGLE_CLIENT_SECRET),

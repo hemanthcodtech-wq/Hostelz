@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import env from './env.js';
 
@@ -61,4 +61,23 @@ export async function deleteS3Object(key) {
   if (!client || !key) return false;
   await client.send(new DeleteObjectCommand({ Bucket: env.AWS_S3_BUCKET, Key: key }));
   return true;
+}
+
+export async function checkS3BucketAccess() {
+  if (!env.integrations.s3) {
+    return {
+      ok: false,
+      configured: false,
+      reason: 'AWS_S3_BUCKET is not set',
+    };
+  }
+  const client = getS3Client();
+  await client.send(new HeadBucketCommand({ Bucket: env.AWS_S3_BUCKET }));
+  return {
+    ok: true,
+    configured: true,
+    bucket: env.AWS_S3_BUCKET,
+    region: env.AWS_REGION,
+    authMode: env.AWS_ACCESS_KEY_ID ? 'static-credentials' : 'iam-role-or-default-chain',
+  };
 }

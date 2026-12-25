@@ -4,13 +4,29 @@ import SupportTicket from '../models/SupportTicket.js';
 import OwnerLead from '../models/OwnerLead.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { generateReference } from '../utils/security.js';
-import { notFound } from '../utils/ApiError.js';
+import { conflict, notFound } from '../utils/ApiError.js';
 
 export const updateProfileCtrl = asyncHandler(async (req, res) => {
-  const allowed = ['fullName', 'gender', 'preferredCity', 'preferredLanguage', 'avatarUrl', 'notificationPreferences'];
+  const allowed = ['occupation', 'gender', 'preferredCity', 'preferredLanguage', 'avatarUrl', 'notificationPreferences'];
   const update = {};
   for (const k of allowed) {
     if (req.body[k] !== undefined) update[k] = req.body[k];
+  }
+  if (typeof req.body.fullName === 'string') {
+    const cleanName = req.body.fullName.trim();
+    if (cleanName.length >= 2) {
+      update.fullName = cleanName;
+    }
+  }
+  if (typeof req.body.phone === 'string') {
+    const cleanPhone = req.body.phone.trim();
+    if (cleanPhone) {
+      const existing = await User.findOne({ phone: cleanPhone, _id: { $ne: req.user._id } }).select('_id');
+      if (existing) {
+        throw conflict('This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
+      }
+      update.phone = cleanPhone;
+    }
   }
   const user = await User.findByIdAndUpdate(req.user._id, { $set: update }, { new: true }).lean();
   return sendResponse(res, { message: 'Profile updated', data: { user } });
