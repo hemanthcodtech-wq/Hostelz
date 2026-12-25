@@ -21,7 +21,7 @@ const schema = z.object({
 
 export default function LoginPage({ portal = 'CUSTOMER' }) {
   if (portal === 'CUSTOMER') {
-    return <StitchCustomerAuthFlow initialStep="phone" embedded />;
+    return <StitchCustomerAuthFlow initialStep="email" embedded />;
   }
 
   return <PortalPasswordLogin portal={portal} />;

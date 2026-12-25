@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -12,18 +12,22 @@ import {
   Compass,
   Globe,
   Info,
+  Loader2,
   Mail,
   MapPin,
   Navigation,
+  Phone,
   Search,
-  Smartphone,
   Sparkles,
   User,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import HostelzzzLogo from '../common/HostelzzzLogo';
+import { appEnv } from '../../config/env';
+import { authService } from '../../services/auth.service';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { getErrorMessage } from '../../utils/format';
 
 const LANGUAGES = [
   { code: 'en', badge: 'A', label: 'English', sub: 'English (Default)' },
@@ -41,37 +45,53 @@ const POPULAR_CITIES = [
 ];
 
 const OCCUPATIONS = ['Student', 'Working professional', 'Other'];
+const OWNER_PORTAL_ROLES = [
+  'OWNER',
+  'PROPERTY_MANAGER',
+  'WARDEN',
+  'ACCOUNTANT',
+  'KITCHEN_STAFF',
+  'HOUSEKEEPING_STAFF',
+  'MAINTENANCE_STAFF',
+];
+const MAX_AVATAR_BYTES = 1.5 * 1024 * 1024;
 
-function maskIndianPhone(digits) {
-  const clean = (digits || '9876543210').replace(/\D/g, '').slice(-10).padStart(10, '9');
-  return `+91 ${clean.slice(0, 2)}••• ••${clean.slice(-3)}`;
+function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 }
 
 /**
  * Complete Stitch HZ-RES-002-V2 -> HZ-RES-007 Customer Registration & Login Flow
- * Works 100% offline with demo data (no backend required).
+ * Powered by Email OTP + SMTP delivery via backend API.
  */
 export default function StitchCustomerAuthFlow({
-  initialStep = 'welcome', // 'welcome' | 'language' | 'phone' | 'otp' | 'profile' | 'location'
+  initialStep = 'welcome', // 'welcome' | 'language' | 'email' | 'otp' | 'profile' | 'location'
   onComplete,
   onExploreGuest,
   embedded = false, // true when rendered inside /login or /register
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { i18n } = useTranslation();
   const { city, setCity, completeOnboarding } = useAppStore();
   const setAuth = useAuthStore((s) => s.setAuth);
 
-  const [step, setStep] = useState(initialStep);
+  const normalizedInitialStep = initialStep === 'phone' ? 'email' : initialStep;
+
+  const [step, setStep] = useState(normalizedInitialStep);
   const [selectedLang, setSelectedLang] = useState(i18n.language || 'en');
-  const [phone, setPhone] = useState('9876543210');
-  const [otpDigits, setOtpDigits] = useState(['1', '2', '3', '4', '5', '6']);
-  const [resendSeconds, setResendSeconds] = useState(29);
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
+  const [resendSeconds, setResendSeconds] = useState(30);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [deliveryInfo, setDeliveryInfo] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
   const [occupation, setOccupation] = useState('Student');
-  const [selectedCity, setSelectedCity] = useState(city || 'Visakhapatnam');
+  const [selectedCity, setSelectedCity] = useState(city || 'Hyderabad');
   const [citySearch, setCitySearch] = useState('');
 
   const otpRefs = useRef([]);
@@ -99,20 +119,76 @@ export default function StitchCustomerAuthFlow({
     }
   };
 
-  const handleSendOtp = (e) => {
+  const requestEmailOtp = async (cleanEmail, { isResend = false } = {}) => {
+    setIsSendingOtp(true);
+    try {
+      const res = await authService.requestOtp({
+        identifier: cleanEmail,
+        channel: 'EMAIL',
+        purpose: 'LOGIN',
+      });
+      setDeliveryInfo({
+        deliveryMode: res?.deliveryMode || (appEnv.standaloneDemo ? 'console' : 'smtp'),
+        devOtp: res?.devOtp || (appEnv.standaloneDemo ? res?.otpPreview : undefined),
+        expiresInMinutes: res?.expiresInMinutes || Math.ceil((res?.expiresInSeconds || 300) / 60),
+      });
+      setOtpDigits(['', '', '', '', '', '']);
+      setResendSeconds(30);
+      if (!isResend) {
+        setStep('otp');
+      }
+      setTimeout(() => otpRefs.current[0]?.focus(), 50);
+
+      if (res?.deliveryMode === 'smtp') {
+        toast.success(`Verification code sent to ${cleanEmail}`);
+      } else if (res?.devOtp) {
+        toast.info(`SMTP not configured yet — Dev OTP: ${res.devOtp}`, { duration: 10000 });
+      } else if (appEnv.standaloneDemo && res?.otpPreview) {
+        toast.info(`Standalone demo OTP: ${res.otpPreview}`, { duration: 10000 });
+      } else {
+        toast.success(`Verification code sent to ${cleanEmail}`);
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to send verification code.'));
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  const handleSendOtp = async (e) => {
     e.preventDefault();
-    const clean = phone.replace(/\D/g, '');
-    if (clean.length !== 10) {
-      toast.error('Please enter a valid 10-digit mobile number.');
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      toast.error('Please enter a valid email address.');
       return;
     }
-    setResendSeconds(29);
-    toast.success(`Demo OTP 123456 sent to +91 ${clean}`);
-    setStep('otp');
+    setEmail(cleanEmail);
+    await requestEmailOtp(cleanEmail);
+  };
+
+  const handleResendOtp = async () => {
+    if (isSendingOtp || resendSeconds > 0) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      setStep('email');
+      return;
+    }
+    await requestEmailOtp(cleanEmail, { isResend: true });
   };
 
   const handleOtpChange = (idx, val) => {
-    const clean = val.replace(/\D/g, '').slice(-1);
+    const digitsOnly = val.replace(/\D/g, '');
+    if (digitsOnly.length > 1) {
+      const next = [...otpDigits];
+      for (let i = 0; i < digitsOnly.length && idx + i < 6; i += 1) {
+        next[idx + i] = digitsOnly[i];
+      }
+      setOtpDigits(next);
+      const focusIdx = Math.min(idx + digitsOnly.length - 1, 5);
+      otpRefs.current[focusIdx]?.focus();
+      return;
+    }
+    const clean = digitsOnly.slice(-1);
     const next = [...otpDigits];
     next[idx] = clean;
     setOtpDigits(next);
@@ -121,26 +197,88 @@ export default function StitchCustomerAuthFlow({
     }
   };
 
+  const handleOtpPaste = (e) => {
+    const pasted = e.clipboardData?.getData('text')?.replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    e.preventDefault();
+    const next = ['', '', '', '', '', ''];
+    for (let i = 0; i < pasted.length; i += 1) {
+      next[i] = pasted[i];
+    }
+    setOtpDigits(next);
+    otpRefs.current[Math.min(pasted.length - 1, 5)]?.focus();
+  };
+
   const handleOtpKeyDown = (idx, e) => {
     if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
       otpRefs.current[idx - 1]?.focus();
     }
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const code = otpDigits.join('');
     if (code.length !== 6) {
       toast.error('Enter the 6-digit verification code.');
       return;
     }
-    toast.success('Mobile number verified!');
-    setStep('profile');
+    const cleanEmail = email.trim().toLowerCase();
+    setIsVerifyingOtp(true);
+    try {
+      const data = await authService.verifyOtp({
+        identifier: cleanEmail,
+        purpose: 'LOGIN',
+        code,
+        preferredLanguage: selectedLang,
+      });
+
+      setAuth({
+        user: data.user,
+        memberships: data.memberships || [],
+        accessToken: data.accessToken,
+      });
+
+      if (data.isNewUser) {
+        setSelectedCity(data.user?.preferredCity || city || 'Hyderabad');
+        toast.success('Email verified! Tell us a bit about you.');
+        setStep('profile');
+        return;
+      }
+
+      if (data.user?.preferredCity) {
+        setCity(data.user.preferredCity);
+      }
+      completeOnboarding();
+      toast.success(`Welcome back, ${data.user?.fullName || 'there'}!`);
+
+      const roles = data.user?.roles || [];
+      const from = location.state?.from?.pathname;
+      if (roles.includes('SUPER_ADMIN') || roles.some((r) => r.startsWith('PLATFORM_'))) {
+        navigate('/admin/dashboard', { replace: true });
+      } else if (roles.some((r) => OWNER_PORTAL_ROLES.includes(r))) {
+        navigate('/owner/dashboard', { replace: true });
+      } else if (from) {
+        navigate(from, { replace: true });
+      } else if (onComplete) {
+        onComplete();
+      } else {
+        navigate('/', { replace: true });
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Invalid or expired verification code.'));
+    } finally {
+      setIsVerifyingOtp(false);
+    }
   };
 
   const handleAvatarUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_AVATAR_BYTES) {
+      toast.error('Please select an image smaller than 1.5 MB.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') setAvatarPreview(reader.result);
@@ -148,34 +286,54 @@ export default function StitchCustomerAuthFlow({
     reader.readAsDataURL(file);
   };
 
-  const handleProfileContinue = (e) => {
+  const handleProfileContinue = async (e) => {
     e.preventDefault();
-    const trimmed = fullName.trim() || 'Alex Sharma';
-    const cleanPhone = phone.replace(/\D/g, '').slice(-10) || '9876543210';
-    const demoUser = {
-      _id: `demo-user-${cleanPhone}`,
-      fullName: trimmed,
-      phone: `+91${cleanPhone}`,
-      email: email.trim() || `${trimmed.toLowerCase().replace(/\s+/g, '.')}@hostelzzz.demo`,
+    const trimmedName = fullName.trim();
+    if (trimmedName.length < 2) {
+      toast.error('Please enter your full name (at least 2 characters).');
+      return;
+    }
+
+    const cleanPhone = phone.replace(/\D/g, '').slice(0, 10);
+    if (cleanPhone.length > 0 && cleanPhone.length !== 10) {
+      toast.error('Please enter a valid 10-digit mobile number or leave it blank.');
+      return;
+    }
+
+    const payload = {
+      fullName: trimmedName,
       occupation,
-      avatarUrl: avatarPreview || '',
+      preferredLanguage: selectedLang,
       preferredCity: selectedCity,
-      roles: ['CUSTOMER'],
-      isPhoneVerified: true,
+      ...(cleanPhone.length === 10 ? { phone: `+91${cleanPhone}` } : {}),
+      ...(avatarPreview ? { avatarUrl: avatarPreview } : {}),
     };
-    setAuth({
-      user: demoUser,
-      memberships: [],
-      accessToken: `demo-token-${Date.now()}`,
-    });
-    toast.success(`Welcome, ${trimmed}!`);
-    setStep('location');
+
+    setIsSavingProfile(true);
+    try {
+      const data = await authService.updateProfile(payload);
+      const currentAuth = useAuthStore.getState();
+      setAuth({
+        user: data?.user || { ...currentAuth.user, ...payload },
+        memberships: currentAuth.memberships || [],
+        accessToken: currentAuth.accessToken,
+      });
+      toast.success(`Welcome, ${trimmedName}!`);
+      setStep('location');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not save your profile details.'));
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const handleFinishLocation = (chosenCity) => {
-    const finalCity = chosenCity || selectedCity || 'Visakhapatnam';
+    const finalCity = chosenCity || selectedCity || 'Hyderabad';
     setCity(finalCity);
     completeOnboarding();
+    if (useAuthStore.getState().accessToken) {
+      authService.updateProfile({ preferredCity: finalCity }).catch(() => {});
+    }
     if (onComplete) {
       onComplete();
     } else {
@@ -260,7 +418,7 @@ export default function StitchCustomerAuthFlow({
               Already have an account?{' '}
               <button
                 type="button"
-                onClick={() => setStep('phone')}
+                onClick={() => setStep('email')}
                 className="font-semibold text-[#006A62] hover:underline cursor-pointer"
               >
                 Log in
@@ -361,7 +519,7 @@ export default function StitchCustomerAuthFlow({
 
           <button
             type="button"
-            onClick={() => setStep('phone')}
+            onClick={() => setStep('email')}
             className="mt-6 w-full py-3.5 rounded-full bg-[#06281F] hover:bg-[#16362C] text-white font-medium text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <span>Continue</span>
@@ -372,9 +530,9 @@ export default function StitchCustomerAuthFlow({
     );
   }
 
-  // HZ-RES-004: Login / Sign Up with Mobile Number
-  if (step === 'phone') {
-    const cleanLen = phone.replace(/\D/g, '').length;
+  // HZ-RES-004: Login / Sign Up with Email Address (Email OTP via SMTP)
+  if (step === 'email') {
+    const emailReady = isValidEmail(email);
     return (
       <div className={containerClass}>
         <div className="px-5 pt-5 pb-6 text-white max-w-lg w-full mx-auto">
@@ -410,58 +568,69 @@ export default function StitchCustomerAuthFlow({
                 Your next stay starts here.
               </h1>
               <p className="text-xs text-[#52655F] mt-1.5">
-                Log in or create an account with your mobile number.
+                Log in or create an account with your email address.
               </p>
             </div>
 
             <div className="pt-2">
-              <label className="block text-xs font-medium text-[#06281F] mb-1.5">Mobile number</label>
-              <div className="flex items-center rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus-within:border-[#006A62] focus-within:bg-white overflow-hidden transition">
-                <span className="px-3.5 py-3 text-sm font-medium text-[#06281F] border-r border-[#D2E7DF] bg-white/70 shrink-0">
-                  🇮🇳 +91
-                </span>
+              <label htmlFor="hz-email-input" className="block text-xs font-medium text-[#06281F] mb-1.5">
+                Email address
+              </label>
+              <div className="relative flex items-center rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus-within:border-[#006A62] focus-within:bg-white overflow-hidden transition">
+                <Mail className="w-4 h-4 text-[#006A62] ml-3.5 shrink-0 pointer-events-none" />
                 <input
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  placeholder="Enter mobile number"
-                  className="flex-1 px-3.5 py-3 text-sm text-[#06281F] bg-transparent focus:outline-none"
+                  id="hz-email-input"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email address"
+                  className="flex-1 px-3 py-3 text-sm text-[#06281F] bg-transparent focus:outline-none"
                 />
               </div>
               <p className="mt-2 text-[11px] text-[#52655F] flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-[#008B80]" />
-                We&apos;ll send you a one-time verification code.
+                <Info className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
+                We&apos;ll send a 6-digit verification code to your email.
               </p>
             </div>
 
-            {/* Demo Mode Banner */}
-            <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between gap-2 text-[11px] text-[#06281F]">
-              <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
-                Demo mode: any 10-digit number works offline
-              </span>
-              <button
-                type="button"
-                onClick={() => setPhone('9876543210')}
-                className="font-semibold text-[#006A62] hover:underline shrink-0 cursor-pointer"
-              >
-                Use demo
-              </button>
-            </div>
+            {appEnv.standaloneDemo && (
+              <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between gap-2 text-[11px] text-[#06281F]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
+                  Standalone demo mode enabled
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEmail('customer@hostelzzz.in')}
+                  className="font-semibold text-[#006A62] hover:underline shrink-0 cursor-pointer"
+                >
+                  Use demo email
+                </button>
+              </div>
+            )}
 
             <button
               type="submit"
-              disabled={cleanLen !== 10}
-              className={`w-full py-3.5 rounded-full font-medium text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer ${
-                cleanLen === 10
-                  ? 'bg-[#006A62] hover:bg-[#005049] text-white'
+              disabled={!emailReady || isSendingOtp}
+              className={`w-full py-3.5 rounded-full font-medium text-sm inline-flex items-center justify-center gap-2 transition ${
+                emailReady && !isSendingOtp
+                  ? 'bg-[#006A62] hover:bg-[#005049] text-white cursor-pointer'
                   : 'bg-[#D2E7DF] text-[#52655F] cursor-not-allowed'
               }`}
             >
-              <span>Get OTP</span>
-              <ArrowRight className="w-4 h-4" />
+              {isSendingOtp ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Sending OTP...</span>
+                </>
+              ) : (
+                <>
+                  <span>Get OTP</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </form>
 
@@ -484,15 +653,16 @@ export default function StitchCustomerAuthFlow({
     );
   }
 
-  // HZ-RES-005: OTP Verification
+  // HZ-RES-005: Email OTP Verification
   if (step === 'otp') {
+    const cleanEmail = email.trim().toLowerCase();
     const codeLen = otpDigits.join('').length;
     return (
       <div className={containerClass}>
         <div className="px-5 pt-5 pb-5 text-white max-w-lg w-full mx-auto flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setStep('phone')}
+            onClick={() => setStep('email')}
             aria-label="Back"
             className="p-2 -ml-2 rounded-full hover:bg-white/10 cursor-pointer"
           >
@@ -505,7 +675,7 @@ export default function StitchCustomerAuthFlow({
         <div className="flex-1 bg-white rounded-t-3xl px-6 pt-7 pb-8 flex flex-col justify-between max-w-lg w-full mx-auto">
           <form onSubmit={handleVerifyOtp} className="space-y-5">
             <div className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
-              <Smartphone className="w-5 h-5" />
+              <Mail className="w-5 h-5" />
             </div>
 
             <div>
@@ -513,21 +683,21 @@ export default function StitchCustomerAuthFlow({
                 ONE QUICK STEP
               </p>
               <h1 className="font-heading text-2xl font-semibold text-[#06281F] mt-1">
-                Verify your mobile number.
+                Verify your email address.
               </h1>
               <p className="text-xs text-[#52655F] mt-1.5">
-                Enter the 6-digit verification code sent to your mobile number.
+                Enter the 6-digit verification code sent to your email.
               </p>
             </div>
 
-            <div className="flex items-center justify-between text-xs pt-1">
-              <span className="font-semibold text-[#06281F]">{maskIndianPhone(phone)}</span>
+            <div className="flex items-center justify-between gap-2 text-xs pt-1">
+              <span className="font-semibold text-[#06281F] truncate">{cleanEmail}</span>
               <button
                 type="button"
-                onClick={() => setStep('phone')}
-                className="font-medium text-[#006A62] hover:underline cursor-pointer"
+                onClick={() => setStep('email')}
+                className="font-medium text-[#006A62] hover:underline shrink-0 cursor-pointer"
               >
-                Edit number
+                Edit email
               </button>
             </div>
 
@@ -540,9 +710,11 @@ export default function StitchCustomerAuthFlow({
                   }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                  maxLength={6}
                   value={d}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
+                  onPaste={handleOtpPaste}
                   onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                   className="h-12 text-center rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] font-heading font-semibold text-lg text-[#06281F] focus:outline-none focus:border-[#006A62]"
                 />
@@ -558,42 +730,63 @@ export default function StitchCustomerAuthFlow({
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setResendSeconds(29);
-                    setOtpDigits(['1', '2', '3', '4', '5', '6']);
-                    toast.success('Demo OTP 123456 resent');
-                  }}
-                  className="font-semibold text-[#006A62] hover:underline cursor-pointer"
+                  disabled={isSendingOtp}
+                  onClick={handleResendOtp}
+                  className="font-semibold text-[#006A62] hover:underline cursor-pointer disabled:opacity-50"
                 >
-                  Resend code
+                  {isSendingOtp ? 'Sending...' : 'Resend code'}
                 </button>
               )}
             </div>
 
             <button
               type="submit"
-              disabled={codeLen !== 6}
-              className={`w-full py-3.5 rounded-full font-medium text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer ${
-                codeLen === 6
-                  ? 'bg-[#006A62] hover:bg-[#005049] text-white'
+              disabled={codeLen !== 6 || isVerifyingOtp}
+              className={`w-full py-3.5 rounded-full font-medium text-sm inline-flex items-center justify-center gap-2 transition ${
+                codeLen === 6 && !isVerifyingOtp
+                  ? 'bg-[#006A62] hover:bg-[#005049] text-white cursor-pointer'
                   : 'bg-[#D2E7DF] text-[#52655F] cursor-not-allowed'
               }`}
             >
-              <span>Verify &amp; continue</span>
-              <ArrowRight className="w-4 h-4" />
+              {isVerifyingOtp ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying...</span>
+                </>
+              ) : (
+                <>
+                  <span>Verify &amp; continue</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-[11px] text-[#52655F]">
-            Your verification code is for your use only. (Demo OTP: 123456)
-          </p>
+          {deliveryInfo?.deliveryMode === 'console' && deliveryInfo?.devOtp ? (
+            <div className="mt-6 p-3 rounded-xl bg-[#FFF8E6] border border-[#F2D58B] text-[11px] text-[#5B4300] space-y-1">
+              <p className="font-semibold">
+                SMTP is not configured in <code className="font-mono">Server/.env</code> yet (dev mode).
+              </p>
+              <p>
+                Use this one-time dev code to continue:{' '}
+                <strong className="font-mono text-sm tracking-widest text-[#06281F]">
+                  {deliveryInfo.devOtp}
+                </strong>
+              </p>
+            </div>
+          ) : (
+            <p className="mt-6 text-center text-[11px] text-[#52655F]">
+              Check your inbox and spam folder. Code expires in {deliveryInfo?.expiresInMinutes || 5} minutes.
+            </p>
+          )}
         </div>
       </div>
     );
   }
 
-  // HZ-RES-006: Profile Setup
+  // HZ-RES-006: Profile Setup (New users after email verification)
   if (step === 'profile') {
+    const cleanEmail = email.trim().toLowerCase();
     return (
       <div className={containerClass}>
         <div className="px-5 pt-5 pb-5 text-white max-w-lg w-full mx-auto flex items-center justify-between">
@@ -613,7 +806,7 @@ export default function StitchCustomerAuthFlow({
           <form onSubmit={handleProfileContinue} className="space-y-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-[11px] font-medium">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Mobile number verified
+              Email address verified
             </span>
 
             <div>
@@ -642,7 +835,7 @@ export default function StitchCustomerAuthFlow({
               </div>
               <div>
                 <div className="text-xs font-semibold text-[#06281F]">Add a profile photo</div>
-                <div className="text-[11px] text-[#52655F]">Optional</div>
+                <div className="text-[11px] text-[#52655F]">Optional (max 1.5 MB)</div>
               </div>
               <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
             </label>
@@ -665,10 +858,10 @@ export default function StitchCustomerAuthFlow({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#06281F] mb-1">Mobile number</label>
-              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-sm text-[#06281F]">
-                <span>{maskIndianPhone(phone)}</span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#006A62]">
+              <label className="block text-xs font-medium text-[#06281F] mb-1">Email address</label>
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-sm text-[#06281F]">
+                <span className="truncate">{cleanEmail}</span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#006A62] shrink-0">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Verified
                 </span>
               </div>
@@ -676,20 +869,25 @@ export default function StitchCustomerAuthFlow({
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-[#06281F]">Email address</label>
+                <label className="text-xs font-medium text-[#06281F]">Mobile number</label>
                 <span className="text-[11px] text-[#52655F]">Optional</span>
               </div>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#52655F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <div className="flex items-center rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus-within:border-[#006A62] focus-within:bg-white overflow-hidden transition">
+                <span className="px-3 py-2.5 text-sm font-medium text-[#06281F] border-r border-[#D2E7DF] bg-white/70 shrink-0 inline-flex items-center gap-1">
+                  <Phone className="w-3.5 h-3.5 text-[#006A62]" />
+                  +91
+                </span>
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="Enter 10-digit mobile number"
+                  className="flex-1 px-3 py-2.5 text-sm text-[#06281F] bg-transparent focus:outline-none"
                 />
               </div>
-              <p className="text-[11px] text-[#52655F] mt-1">For booking updates and payment receipts.</p>
+              <p className="text-[11px] text-[#52655F] mt-1">For booking updates and move-in coordination.</p>
             </div>
 
             <div>
@@ -720,10 +918,20 @@ export default function StitchCustomerAuthFlow({
 
             <button
               type="submit"
-              className="mt-2 w-full py-3.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white font-medium text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
+              disabled={isSavingProfile}
+              className="mt-2 w-full py-3.5 rounded-full bg-[#006A62] hover:bg-[#005049] disabled:opacity-60 text-white font-medium text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              <span>Continue</span>
-              <ArrowRight className="w-4 h-4" />
+              {isSavingProfile ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <span>Continue</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </form>
 

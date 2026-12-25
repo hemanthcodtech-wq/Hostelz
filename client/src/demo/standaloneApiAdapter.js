@@ -385,7 +385,7 @@ export async function standaloneDemoAdapter(config) {
   }
 
   if (method === 'POST' && path === '/auth/otp/verify') {
-    if (body.otp !== '123456') return fail(config, 400, 'Use demo OTP 123456 to verify', 'INVALID_OTP');
+    if ((body.code || body.otp) !== '123456') return fail(config, 400, 'Use demo OTP 123456 to verify', 'INVALID_OTP');
     const found = db.users.find((u) => u.email.toLowerCase() === (body.identifier || '').toLowerCase()) || db.users[0];
     localStorage.setItem(SESSION_KEY, found._id);
     return ok(config, { verified: true, user: sanitizeUser(found), memberships: getUserMemberships(db, found._id), accessToken: `${DEMO_TOKEN_PREFIX}${found._id}` });

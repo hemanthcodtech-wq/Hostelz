@@ -33,3 +33,6 @@ Thumbs.db
 coverage/
 test-results/
 playwright-report/
+
+# Keys / Certificates
+hostelzzz-key.pem
