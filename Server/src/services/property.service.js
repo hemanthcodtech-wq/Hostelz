@@ -143,17 +143,40 @@ export async function searchMarketplaceProperties(query, userId = null) {
     ];
   }
 
-  if (query.lat && query.lng) {
-    const maxKm = Number(query.maxDistanceKm || 15);
-    filter.location = {
-      $near: {
-        $geometry: {
-          type: 'Point',
-          coordinates: [Number(query.lng), Number(query.lat)],
+  const hasBox = ['swLng', 'swLat', 'neLng', 'neLat'].every(
+    (k) => query[k] !== undefined && String(query[k]).trim() !== ''
+  );
+  if (hasBox) {
+    const swLng = Number(query.swLng);
+    const swLat = Number(query.swLat);
+    const neLng = Number(query.neLng);
+    const neLat = Number(query.neLat);
+    if (
+      Number.isFinite(swLng) &&
+      Number.isFinite(swLat) &&
+      Number.isFinite(neLng) &&
+      Number.isFinite(neLat)
+    ) {
+      filter.location = {
+        $geoWithin: {
+          $box: [
+            [swLng, swLat],
+            [neLng, neLat],
+          ],
         },
-        $maxDistance: maxKm * 1000,
-      },
-    };
+      };
+    }
+  } else if (query.lat && query.lng) {
+    const lat = Number(query.lat);
+    const lng = Number(query.lng);
+    const maxKm = Number(query.maxDistanceKm || 15);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Number.isFinite(maxKm) && maxKm > 0) {
+      filter.location = {
+        $geoWithin: {
+          $centerSphere: [[lng, lat], maxKm / 6378.1],
+        },
+      };
+    }
   }
 
   let sortObj = { isFeatured: -1, isVerified: -1, ratingAvg: -1 };

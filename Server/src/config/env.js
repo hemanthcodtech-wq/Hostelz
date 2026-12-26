@@ -63,7 +63,8 @@ const envSchema = z.object({
   OTP_API_KEY: z.string().optional().default(''),
   OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(5),
 
-  MAPS_API_KEY: z.string().optional().default(''),
+  MAPS_API_KEY: z.string().optional().default('').transform((v) => v.trim()),
+  MAPBOX_PUBLIC_TOKEN: z.string().optional().default('').transform((v) => v.trim()),
   BOOKING_HOLD_MINUTES: z.coerce.number().int().positive().default(15),
   DEFAULT_CURRENCY: z.string().default('INR'),
   DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
@@ -128,7 +129,7 @@ export function validateEnv(overrides = {}) {
       s3: Boolean(cfg.AWS_S3_BUCKET),
       smtp: Boolean(cfg.SMTP_HOST && cfg.SMTP_USER && cfg.SMTP_PASS),
       otp: Boolean(cfg.OTP_PROVIDER),
-      maps: Boolean(cfg.MAPS_API_KEY),
+      maps: Boolean(cfg.MAPS_API_KEY || cfg.MAPBOX_PUBLIC_TOKEN),
     },
   };
 }

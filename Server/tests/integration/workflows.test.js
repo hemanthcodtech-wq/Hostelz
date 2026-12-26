@@ -514,4 +514,30 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
       await existingAdmin.save();
     }
   });
+
+  it('serves Mapbox config safely and supports bounding-box & radius property searches', async () => {
+    const cfgRes = await request(app).get('/api/v1/maps/config');
+    expect(cfgRes.status).toBe(200);
+    expect(cfgRes.body.data.provider).toBe('mapbox');
+    expect(Array.isArray(cfgRes.body.data.defaultCenter)).toBe(true);
+    expect(cfgRes.body.data.publicToken.startsWith('sk.')).toBe(false);
+
+    const badSearchRes = await request(app).get('/api/v1/maps/search?q=a');
+    expect(badSearchRes.status).toBe(400);
+    expect(badSearchRes.body.code).toBe('INVALID_MAP_QUERY');
+
+    const boxRes = await request(app).get(
+      '/api/v1/properties?swLng=78.30&swLat=17.40&neLng=78.45&neLat=17.50'
+    );
+    expect(boxRes.status).toBe(200);
+    expect(boxRes.body.data.properties.length).toBeGreaterThan(0);
+    expect(typeof boxRes.body.meta.total).toBe('number');
+
+    const radiusRes = await request(app).get(
+      '/api/v1/properties?lat=17.4486&lng=78.3827&maxDistanceKm=10'
+    );
+    expect(radiusRes.status).toBe(200);
+    expect(radiusRes.body.data.properties.length).toBeGreaterThan(0);
+    expect(typeof radiusRes.body.meta.total).toBe('number');
+  });
 });

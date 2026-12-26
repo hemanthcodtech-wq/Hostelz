@@ -3,6 +3,7 @@ import env from '../config/env.js';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
 import { checkS3BucketAccess } from '../config/s3.js';
 import { verifyMailConnection } from '../config/mail.js';
+import { checkMapboxAccess } from '../config/maps.js';
 
 const results = [];
 
@@ -97,6 +98,18 @@ async function runPreflight() {
     }
   } catch (err) {
     record('FAIL', 'SMTP / AWS SES', `SMTP verify failed for ${env.SMTP_HOST}:${env.SMTP_PORT}: ${err.message}`);
+  }
+
+  // 5. Mapbox Maps API
+  try {
+    const mapResult = await checkMapboxAccess();
+    if (mapResult.ok) {
+      record('PASS', 'Mapbox Maps', `Connected (verified geocoding: ${mapResult.samplePlace})`);
+    } else {
+      record('WARN', 'Mapbox Maps', `${mapResult.reason} (optional; interactive maps disabled)`);
+    }
+  } catch (err) {
+    record('FAIL', 'Mapbox Maps', `Mapbox verification failed: ${err.message}`);
   }
 
   console.log('------------------------------------------------------------');

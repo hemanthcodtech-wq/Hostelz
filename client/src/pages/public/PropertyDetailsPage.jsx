@@ -40,6 +40,7 @@ import { propertyService } from '../../services/property.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ErrorState, PageSkeleton } from '../../components/common/StateFeedback';
 import { formatINR } from '../../utils/format';
+import PropertyLocationMap from '../../components/maps/PropertyLocationMap';
 
 export default function PropertyDetailsPage() {
   const { slug } = useParams();
@@ -202,7 +203,11 @@ export default function PropertyDetailsPage() {
                 <p className="text-xs sm:text-sm text-[#ABCEC0]">{property.addressLine}</p>
               </div>
               <a
-                href={`https://maps.google.com/?q=${encodeURIComponent(property.addressLine || property.name)}`}
+                href={
+                  Array.isArray(property.location?.coordinates) && property.location.coordinates.length === 2
+                    ? `https://www.google.com/maps/dir/?api=1&destination=${property.location.coordinates[1]},${property.location.coordinates[0]}`
+                    : `https://maps.google.com/?q=${encodeURIComponent(property.addressLine || property.name)}`
+                }
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Get directions to ${property.name}`}
@@ -496,6 +501,14 @@ export default function PropertyDetailsPage() {
                   );
                 })}
               </div>
+            </section>
+
+            {/* Location & Neighborhood (Mapbox) */}
+            <section id="location-section" aria-labelledby="location-heading" className="space-y-3">
+              <h2 id="location-heading" className="font-headline text-xl font-semibold text-[#06281F]">
+                Location &amp; Neighborhood
+              </h2>
+              <PropertyLocationMap property={property} />
             </section>
 
             {/* 9. Property Policies Accordions */}

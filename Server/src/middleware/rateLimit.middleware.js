@@ -44,3 +44,17 @@ export const otpLimiter = rateLimit({
     errors: [],
   },
 });
+
+export const mapsLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  message: {
+    success: false,
+    message: 'Too many map requests, please try again shortly.',
+    code: 'MAPS_RATE_LIMITED',
+    errors: [],
+  },
+});

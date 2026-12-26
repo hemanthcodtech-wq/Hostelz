@@ -8,6 +8,7 @@ import residentRoutes from './resident.routes.js';
 import ownerRoutes from './owner.routes.js';
 import adminRoutes from './admin.routes.js';
 import userRoutes from './user.routes.js';
+import mapsRoutes from './maps.routes.js';
 import { sendResponse } from '../utils/http.js';
 
 const router = Router();
@@ -27,6 +28,7 @@ router.get('/health', (req, res) => {
 });
 
 router.use('/auth', authRoutes);
+router.use('/maps', mapsRoutes);
 router.use('/bookings', bookingRoutes);
 router.use('/', marketplaceRoutes);
 router.use('/', paymentRoutes);

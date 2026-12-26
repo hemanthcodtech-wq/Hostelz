@@ -28,7 +28,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import PropertyCard from '../../components/cards/PropertyCard';
 import { EmptyState, ErrorState, PropertyCardSkeleton } from '../../components/common/StateFeedback';
-import { formatINR } from '../../utils/format';
+import ExploreMapboxView from '../../components/maps/ExploreMapboxView';
 
 const EXPLORE_TILES = [
   { key: 'ALL', label: 'All stays', icon: LayoutGrid },
@@ -226,12 +226,14 @@ export default function ExplorePage() {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState('LIST'); // 'LIST' | 'MAP'
   const [selectedPinId, setSelectedPinId] = useState(null);
-  const [showSearchAreaBtn, setShowSearchAreaBtn] = useState(false);
-  const [showUserDot, setShowUserDot] = useState(false);
+  const [userCoords, setUserCoords] = useState(null);
+
+  const hasGeoBounds = ['swLng', 'swLat', 'neLng', 'neLat'].every((k) => Boolean(searchParams.get(k)));
+  const hasRadius = Boolean(searchParams.get('lat') && searchParams.get('lng'));
 
   const filters = useMemo(
     () => ({
-      city: searchParams.get('city') || defaultCity,
+      city: searchParams.get('city') || (hasGeoBounds || hasRadius ? '' : defaultCity),
       q: searchParams.get('q') || '',
       propertyType: searchParams.get('propertyType') || '',
       genderEligibility: searchParams.get('genderEligibility') || '',
@@ -251,9 +253,42 @@ export default function ExplorePage() {
       page: searchParams.get('page') || '1',
       lat: searchParams.get('lat') || '',
       lng: searchParams.get('lng') || '',
+      swLng: searchParams.get('swLng') || '',
+      swLat: searchParams.get('swLat') || '',
+      neLng: searchParams.get('neLng') || '',
+      neLat: searchParams.get('neLat') || '',
     }),
-    [searchParams, defaultCity]
+    [searchParams, defaultCity, hasGeoBounds, hasRadius]
   );
+
+  const handleSearchArea = ({ swLng, swLat, neLng, neLat }) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('city');
+    next.delete('q');
+    next.delete('lat');
+    next.delete('lng');
+    next.set('swLng', String(swLng));
+    next.set('swLat', String(swLat));
+    next.set('neLng', String(neLng));
+    next.set('neLat', String(neLat));
+    next.set('page', '1');
+    setSearchParams(next);
+  };
+
+  const handleLocateMe = ({ lat, lng }) => {
+    setUserCoords({ lat, lng });
+    const next = new URLSearchParams(searchParams);
+    next.delete('city');
+    next.delete('q');
+    next.delete('swLng');
+    next.delete('swLat');
+    next.delete('neLng');
+    next.delete('neLat');
+    next.set('lat', String(lat));
+    next.set('lng', String(lng));
+    next.set('page', '1');
+    setSearchParams(next);
+  };
 
   const updateFilter = (key, value) => {
     const next = new URLSearchParams(searchParams);
@@ -534,197 +569,14 @@ export default function ExplorePage() {
             )}
 
             {viewMode === 'MAP' && (
-              <div className="relative h-[540px] w-full rounded-3xl border border-[#DEE5E1] overflow-hidden bg-[#F8FAF9] shadow-sm">
-                {/* Interactive Muted West Hyderabad SVG Map */}
-                <div
-                  onClick={() => {
-                    setSelectedPinId(null);
-                    setShowSearchAreaBtn(true);
-                  }}
-                  className="absolute inset-0 select-none cursor-grab active:cursor-grabbing"
-                >
-                  <svg viewBox="0 0 390 600" preserveAspectRatio="xMidYMid slice" className="w-full h-full" aria-hidden="true">
-                    <rect width="390" height="600" fill="#F8FAF9" />
-                    <path d="M22,55 C45,42 88,48 96,74 C104,98 76,118 42,112 C18,108 10,72 22,55 Z" fill="#E6F7F2" />
-                    <path d="M292,165 C318,154 358,168 366,198 C374,232 350,262 316,258 C286,254 274,220 278,194 C280,178 282,170 292,165 Z" fill="#E6F7F2" />
-                    <path d="M30,275 C60,262 96,274 92,306 C88,334 46,338 26,318 C14,306 16,282 30,275 Z" fill="#E6F7F2" />
-                    <path d="M168,340 C192,332 220,345 215,372 C210,395 178,396 160,382 C148,372 154,346 168,340 Z" fill="#E6F7F2" />
-                    <g fill="none" stroke="#DEE5E1" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M-10,120 Q120,105 220,145 T400,130" strokeWidth="8" />
-                      <path d="M-10,240 Q140,225 260,260 T405,245" strokeWidth="8" />
-                      <path d="M115,-10 Q135,140 120,280 T145,610" strokeWidth="8" />
-                      <path d="M250,-10 Q235,130 265,270 T240,610" strokeWidth="8" />
-                    </g>
-                    <g fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M-10,120 Q120,105 220,145 T400,130" strokeWidth="6" />
-                      <path d="M-10,240 Q140,225 260,260 T405,245" strokeWidth="6" />
-                      <path d="M115,-10 Q135,140 120,280 T145,610" strokeWidth="6" />
-                      <path d="M250,-10 Q235,130 265,270 T240,610" strokeWidth="6" />
-                    </g>
-                    <g fill="none" stroke="#DEE5E1" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M-15,35 C85,95 165,165 185,295 C200,390 175,495 215,610" strokeWidth="12" />
-                      <path d="M-15,205 C115,175 235,115 405,80" strokeWidth="10" />
-                    </g>
-                    <g fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M-15,35 C85,95 165,165 185,295 C200,390 175,495 215,610" strokeWidth="9" />
-                      <path d="M-15,205 C115,175 235,115 405,80" strokeWidth="7.5" />
-                    </g>
-                    <g fill="#52655F" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="11" letterSpacing="0.04em">
-                      <text x="58" y="138">KONDAPUR</text>
-                      <text x="166" y="222">HITEC CITY</text>
-                      <text x="275" y="164">MADHAPUR</text>
-                      <text x="52" y="314">GACHIBOWLI</text>
-                    </g>
-                  </svg>
-
-                  {showUserDot && (
-                    <div className="absolute left-[46%] top-[41%] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10">
-                      <span className="w-9 h-9 rounded-full bg-[#E6F7F2]/80 flex items-center justify-center animate-pulse">
-                        <span className="w-3.5 h-3.5 rounded-full bg-[#006A62] border-2 border-white shadow-sm" />
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Price Pins */}
-                  {properties.slice(0, 6).map((p, idx) => {
-                    const coords = [
-                      { left: '24%', top: '22%' },
-                      { left: '52%', top: '36%' },
-                      { left: '76%', top: '25%' },
-                      { left: '31%', top: '48%' },
-                      { left: '66%', top: '46%' },
-                      { left: '42%', top: '24%' },
-                    ][idx % 6];
-                    const activeId = selectedPinId || properties[0]?._id;
-                    const isSelected = p._id === activeId;
-                    const kPrice = `₹${((p.startingRentPaise || 750000) / 100000).toFixed(1).replace(/\.0$/, '')}K`;
-                    return (
-                      <button
-                        key={p._id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedPinId(p._id);
-                        }}
-                        style={{ left: coords.left, top: coords.top }}
-                        className={`absolute -translate-x-1/2 -translate-y-full flex flex-col items-center transition-transform cursor-pointer ${
-                          isSelected ? 'scale-110 z-20' : 'z-10 hover:scale-105'
-                        }`}
-                      >
-                        <span
-                          className={`h-8 px-3 rounded-xl border shadow-md inline-flex items-center gap-1 font-semibold text-xs tabular-nums ${
-                            isSelected
-                              ? 'bg-[#06281F] text-[#02D8B4] border-[#06281F]'
-                              : 'bg-white text-[#06281F] border-[#DEE5E1]'
-                          }`}
-                        >
-                          <span>{kPrice}</span>
-                        </span>
-                        <span
-                          className={`w-2.5 h-2.5 rotate-45 -mt-1.5 ${
-                            isSelected
-                              ? 'bg-[#06281F]'
-                              : 'bg-white border-r border-b border-[#DEE5E1]'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Top-Left Count Chip */}
-                <div className="absolute top-4 left-4 z-20 pointer-events-none">
-                  <div className="bg-white border border-[#DEE5E1] rounded-full px-3.5 py-2 shadow-sm">
-                    <span className="font-semibold text-xs text-[#06281F] tabular-nums">
-                      {properties.length} {properties.length === 1 ? 'stay' : 'stays'} in this area
-                    </span>
-                  </div>
-                </div>
-
-                {/* Search This Area Pill */}
-                {showSearchAreaBtn && (
-                  <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowSearchAreaBtn(false);
-                        toast.info('Updated stays for this map area');
-                      }}
-                      className="h-10 px-4 rounded-full bg-white border border-[#DEE5E1] shadow-md inline-flex items-center gap-1.5 text-xs font-medium text-[#006A62] hover:bg-[#E6F7F2] cursor-pointer"
-                    >
-                      <span>Search this area</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Near Me Button */}
-                <div className="absolute top-4 right-4 z-20">
-                  <button
-                    type="button"
-                    aria-label="Center map near me"
-                    onClick={() => {
-                      setShowUserDot(true);
-                      toast.success('Centered near your location');
-                    }}
-                    className="w-11 h-11 rounded-full bg-white border border-[#DEE5E1] shadow-md flex items-center justify-center text-[#006A62] hover:bg-[#E6F7F2] cursor-pointer"
-                  >
-                    <MapPin className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Bottom Horizontal Carousel */}
-                {properties.length > 0 && (
-                  <div className="absolute bottom-4 left-0 right-0 z-20 flex items-stretch gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory px-4 pb-1">
-                    {properties.map((p) => {
-                      const activeId = selectedPinId || properties[0]?._id;
-                      const isSelected = p._id === activeId;
-                      const img = p.images?.[0]?.url || '/images/room-lakeview.jpg';
-                      return (
-                        <article
-                          key={p._id}
-                          className={`w-[300px] shrink-0 snap-center bg-white rounded-3xl p-3 shadow-md flex gap-3 relative ${
-                            isSelected ? 'border-2 border-[#06281F]' : 'border border-[#DEE5E1]'
-                          }`}
-                        >
-                          <Link
-                            to={`/properties/${p.slug || p._id}`}
-                            className="w-24 h-24 rounded-2xl overflow-hidden bg-[#E6F7F2] shrink-0 block"
-                          >
-                            <img src={img} alt={p.name} className="w-full h-full object-cover" />
-                          </Link>
-                          <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-medium">
-                                {p.propertyType || 'Hostel'}
-                              </span>
-                              {p.isVerified && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-medium">
-                                  Verified
-                                </span>
-                              )}
-                            </div>
-                            <Link to={`/properties/${p.slug || p._id}`} className="block mt-1">
-                              <h3 className="font-headline font-semibold text-sm text-[#06281F] truncate">
-                                {p.name}
-                              </h3>
-                            </Link>
-                            <p className="inline-flex items-center gap-1 text-xs text-[#52655F] truncate">
-                              <MapPin className="w-3.5 h-3.5 shrink-0 text-[#006A62]" />
-                              <span className="truncate">{p.locality}</span>
-                            </p>
-                            <p className="flex items-baseline gap-1">
-                              <span className="font-bold text-sm text-[#06281F] tabular-nums">
-                                {formatINR(p.startingRentPaise)}
-                              </span>
-                              <span className="text-[11px] text-[#52655F]">/month</span>
-                            </p>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <ExploreMapboxView
+                properties={properties}
+                selectedPinId={selectedPinId}
+                onSelectPin={setSelectedPinId}
+                onSearchArea={handleSearchArea}
+                onLocateMe={handleLocateMe}
+                userCoords={userCoords}
+              />
             )}
 
             {searchQuery.isLoading ? (

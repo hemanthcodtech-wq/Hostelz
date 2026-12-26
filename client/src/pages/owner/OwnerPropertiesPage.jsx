@@ -7,6 +7,7 @@ import { ownerService } from '../../services/owner.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatINR, getErrorMessage } from '../../utils/format';
+import LocationPickerMap from '../../components/maps/LocationPickerMap';
 
 export function OwnerBrandsPage() {
   const queryClient = useQueryClient();
@@ -105,6 +106,8 @@ export function OwnerPropertiesPage() {
     city: 'Hyderabad',
     locality: '',
     addressLine: '',
+    pincode: '',
+    coordinates: null,
     startingRentRupees: 8500,
     hasFood: true,
     hasWifi: true,
@@ -181,11 +184,15 @@ export function OwnerPropertiesPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            createMut.mutate({
+            const payload = {
               ...form,
               startingRentPaise: Number(form.startingRentRupees) * 100,
               images: [{ url: '/images/room-lakeview.jpg', isPrimary: true }],
-            });
+            };
+            if (!Array.isArray(payload.coordinates) || payload.coordinates.length !== 2) {
+              delete payload.coordinates;
+            }
+            createMut.mutate(payload);
           }}
           className="hz-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
         >
@@ -205,9 +212,28 @@ export function OwnerPropertiesPage() {
           <input required placeholder="Locality (e.g. Madhapur)" value={form.locality} onChange={(e) => setForm({ ...form, locality: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input required type="number" placeholder="Starting Rent (INR)" value={form.startingRentRupees} onChange={(e) => setForm({ ...form, startingRentRupees: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           <input required placeholder="Full Street Address" value={form.addressLine} onChange={(e) => setForm({ ...form, addressLine: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <button type="submit" className="px-4 py-2 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
-            Create Property
-          </button>
+          <input placeholder="Pincode" value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <div className="sm:col-span-3 pt-1">
+            <LocationPickerMap
+              coordinates={form.coordinates}
+              onCoordinatesChange={(coords) => setForm((prev) => ({ ...prev, coordinates: coords }))}
+              onPlaceSelected={(place) =>
+                setForm((prev) => ({
+                  ...prev,
+                  addressLine: place.addressLine || prev.addressLine,
+                  locality: place.locality || prev.locality,
+                  city: place.city || prev.city,
+                  pincode: place.pincode || prev.pincode,
+                  coordinates: place.coordinates || prev.coordinates,
+                }))
+              }
+            />
+          </div>
+          <div className="sm:col-span-3 flex justify-end">
+            <button type="submit" className="px-5 py-2.5 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
+              Create Property
+            </button>
+          </div>
         </form>
       )}
 
@@ -243,6 +269,11 @@ export function OwnerPropertiesPage() {
                     _id: p._id,
                     name: p.name,
                     tagline: p.tagline || '',
+                    city: p.city || '',
+                    locality: p.locality || '',
+                    addressLine: p.addressLine || '',
+                    pincode: p.pincode || '',
+                    coordinates: Array.isArray(p.location?.coordinates) ? p.location.coordinates : null,
                     startingRentRupees: Math.round((p.startingRentPaise || 850000) / 100),
                     securityDepositRupees: Math.round((p.securityDepositPaise || 850000) / 100),
                     noticePeriodDays: p.noticePeriodDays ?? 30,
@@ -281,22 +312,27 @@ export function OwnerPropertiesPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              updatePropMut.mutate({
-                id: editTarget._id,
-                payload: {
-                  tagline: editTarget.tagline,
-                  startingRentPaise: Number(editTarget.startingRentRupees) * 100,
-                  securityDepositPaise: Number(editTarget.securityDepositRupees) * 100,
-                  noticePeriodDays: Number(editTarget.noticePeriodDays),
-                  genderEligibility: editTarget.genderEligibility,
-                  hasFood: editTarget.hasFood,
-                  hasWifi: editTarget.hasWifi,
-                  hasAc: editTarget.hasAc,
-                  hasLaundry: editTarget.hasLaundry,
-                },
-              });
+              const payload = {
+                tagline: editTarget.tagline,
+                city: editTarget.city,
+                locality: editTarget.locality,
+                addressLine: editTarget.addressLine,
+                pincode: editTarget.pincode,
+                startingRentPaise: Number(editTarget.startingRentRupees) * 100,
+                securityDepositPaise: Number(editTarget.securityDepositRupees) * 100,
+                noticePeriodDays: Number(editTarget.noticePeriodDays),
+                genderEligibility: editTarget.genderEligibility,
+                hasFood: editTarget.hasFood,
+                hasWifi: editTarget.hasWifi,
+                hasAc: editTarget.hasAc,
+                hasLaundry: editTarget.hasLaundry,
+              };
+              if (Array.isArray(editTarget.coordinates) && editTarget.coordinates.length === 2) {
+                payload.coordinates = editTarget.coordinates;
+              }
+              updatePropMut.mutate({ id: editTarget._id, payload });
             }}
-            className="bg-white rounded-[24px] p-5 w-full max-w-md space-y-3 shadow-2xl text-xs"
+            className="bg-white rounded-[24px] p-5 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 shadow-2xl text-xs"
           >
             <h3 className="font-heading font-bold text-lg text-[#101820]">Configure {editTarget.name}</h3>
             <input placeholder="Tagline" value={editTarget.tagline} onChange={(e) => setEditTarget({ ...editTarget, tagline: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
@@ -314,6 +350,30 @@ export function OwnerPropertiesPage() {
                 <input type="number" value={editTarget.noticePeriodDays} onChange={(e) => setEditTarget({ ...editTarget, noticePeriodDays: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" />
               </label>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input placeholder="City" value={editTarget.city} onChange={(e) => setEditTarget({ ...editTarget, city: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200" />
+              <input placeholder="Locality" value={editTarget.locality} onChange={(e) => setEditTarget({ ...editTarget, locality: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200" />
+              <input placeholder="Street Address" value={editTarget.addressLine} onChange={(e) => setEditTarget({ ...editTarget, addressLine: e.target.value })} className="col-span-2 px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <LocationPickerMap
+              coordinates={editTarget.coordinates}
+              height={200}
+              onCoordinatesChange={(coords) => setEditTarget((prev) => (prev ? { ...prev, coordinates: coords } : prev))}
+              onPlaceSelected={(place) =>
+                setEditTarget((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        addressLine: place.addressLine || prev.addressLine,
+                        locality: place.locality || prev.locality,
+                        city: place.city || prev.city,
+                        pincode: place.pincode || prev.pincode,
+                        coordinates: place.coordinates || prev.coordinates,
+                      }
+                    : prev
+                )
+              }
+            />
             <div className="flex flex-wrap gap-3 pt-1">
               {[
                 { key: 'hasFood', label: 'Food Included' },

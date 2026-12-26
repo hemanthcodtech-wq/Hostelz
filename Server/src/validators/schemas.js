@@ -73,6 +73,7 @@ export const createPropertySchema = z.object({
   addressLine: z.string().min(4),
   pincode: z.string().optional(),
   landmark: z.string().optional(),
+  coordinates: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]).optional(),
   hasFood: z.boolean().optional(),
   hasWifi: z.boolean().optional(),
   hasAc: z.boolean().optional(),

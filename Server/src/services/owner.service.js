@@ -45,6 +45,52 @@ import { syncMealProductionCounts } from './resident.service.js';
 import { appendLedgerEntry } from './ledger.service.js';
 import { notifyUser } from './notification.service.js';
 import { emitToInventory, emitToUser } from '../config/socket.js';
+import env from '../config/env.js';
+import { DEFAULT_MAP_CENTER, geocodeForward, isMapsConfigured } from '../config/maps.js';
+import logger from '../utils/logger.js';
+
+function isValidCoordinates(coords) {
+  return (
+    Array.isArray(coords) &&
+    coords.length === 2 &&
+    Number.isFinite(Number(coords[0])) &&
+    Number.isFinite(Number(coords[1])) &&
+    Number(coords[0]) >= -180 &&
+    Number(coords[0]) <= 180 &&
+    Number(coords[1]) >= -90 &&
+    Number(coords[1]) <= 90
+  );
+}
+
+async function resolvePropertyCoordinates({
+  coordinates,
+  addressLine,
+  locality,
+  city,
+  pincode,
+  fallback = DEFAULT_MAP_CENTER,
+}) {
+  if (isValidCoordinates(coordinates)) {
+    return [Number(coordinates[0]), Number(coordinates[1])];
+  }
+  if (isMapsConfigured() && env.NODE_ENV !== 'test') {
+    const query = [addressLine, locality, city, pincode].filter(Boolean).join(', ');
+    if (query.trim().length >= 2) {
+      try {
+        const results = await geocodeForward({ query, country: 'IN', limit: 1 });
+        if (results[0] && isValidCoordinates(results[0].coordinates)) {
+          return results[0].coordinates;
+        }
+      } catch (err) {
+        logger.warn('Auto-geocoding property coordinates failed; using fallback', {
+          query,
+          error: err.message,
+        });
+      }
+    }
+  }
+  return fallback;
+}
 
 function buildPropertyScopeFilter(tenant, extra = {}) {
   const filter = { organization: tenant.organizationId, ...extra };
@@ -252,6 +298,13 @@ export async function listOwnerProperties(tenant) {
 export async function createOwnerProperty(organizationId, payload) {
   const slugBase = slugify(payload.name);
   const slug = `${slugBase}-${crypto.randomBytes(2).toString('hex')}`;
+  const resolvedCoords = await resolvePropertyCoordinates({
+    coordinates: payload.coordinates,
+    addressLine: payload.addressLine,
+    locality: payload.locality,
+    city: payload.city,
+    pincode: payload.pincode,
+  });
   const property = await Property.create({
     organization: organizationId,
     brand: payload.brandId || null,
@@ -266,9 +319,7 @@ export async function createOwnerProperty(organizationId, payload) {
     addressLine: payload.addressLine,
     pincode: payload.pincode || '',
     landmark: payload.landmark || '',
-    location: payload.coordinates
-      ? { type: 'Point', coordinates: payload.coordinates }
-      : { type: 'Point', coordinates: [78.4867, 17.385] },
+    location: { type: 'Point', coordinates: resolvedCoords },
     images: payload.images || [],
     hasFood: Boolean(payload.hasFood),
     hasWifi: payload.hasWifi ?? true,
@@ -337,6 +388,27 @@ export async function updateOwnerProperty(organizationId, propertyId, updates) {
     if (updates[field] !== undefined) {
       property[field] = updates[field];
     }
+  }
+  const addressChanged = ['addressLine', 'locality', 'city', 'pincode'].some(
+    (field) => updates[field] !== undefined
+  );
+  if (isValidCoordinates(updates.coordinates)) {
+    property.location = {
+      type: 'Point',
+      coordinates: [Number(updates.coordinates[0]), Number(updates.coordinates[1])],
+    };
+  } else if (addressChanged) {
+    const resolvedCoords = await resolvePropertyCoordinates({
+      addressLine: property.addressLine,
+      locality: property.locality,
+      city: property.city,
+      pincode: property.pincode,
+      fallback: property.location?.coordinates || DEFAULT_MAP_CENTER,
+    });
+    property.location = {
+      type: 'Point',
+      coordinates: resolvedCoords,
+    };
   }
   if (updates.isPublished !== undefined) {
     if (updates.isPublished && !property.isVerified) {
