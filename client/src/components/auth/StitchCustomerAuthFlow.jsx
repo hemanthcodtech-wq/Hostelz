@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import HostelzzzLogo from '../common/HostelzzzLogo';
 import { appEnv } from '../../config/env';
 import { authService } from '../../services/auth.service';
+import { mapsService } from '../../services/maps.service';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
@@ -93,6 +94,7 @@ export default function StitchCustomerAuthFlow({
   const [occupation, setOccupation] = useState('Student');
   const [selectedCity, setSelectedCity] = useState(city || 'Hyderabad');
   const [citySearch, setCitySearch] = useState('');
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false);
 
   const otpRefs = useRef([]);
 
@@ -339,6 +341,43 @@ export default function StitchCustomerAuthFlow({
     } else {
       navigate('/', { replace: true });
     }
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (!('geolocation' in navigator)) {
+      toast.error('Location detection is not supported by your browser.');
+      return;
+    }
+    setIsDetectingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        let place = null;
+        try {
+          place = await mapsService.reverseGeocode(lat, lng);
+        } catch {
+          // Keep GPS coordinates even if reverse geocoding is unavailable
+        }
+        const detectedCity = place?.city || place?.locality || selectedCity || 'Hyderabad';
+        setSelectedCity(detectedCity);
+        setCity(detectedCity);
+        completeOnboarding();
+        if (useAuthStore.getState().accessToken) {
+          authService.updateProfile({ preferredCity: detectedCity }).catch(() => {});
+        }
+        const label = place?.locality && place?.city ? `${place.locality}, ${place.city}` : detectedCity;
+        toast.success(`Location detected: ${label}`);
+        setIsDetectingLocation(false);
+        if (onComplete) onComplete();
+        navigate(`/explore?lat=${lat}&lng=${lng}`, { replace: true });
+      },
+      () => {
+        setIsDetectingLocation(false);
+        toast.error('Could not detect your location. Please allow browser location access or pick a city below.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const containerClass = embedded
@@ -995,15 +1034,22 @@ export default function StitchCustomerAuthFlow({
 
           <button
             type="button"
-            onClick={() => handleFinishLocation(selectedCity)}
-            className="w-full mt-3 px-4 py-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-[#06281F] flex items-center justify-between hover:bg-[#D2E7DF]/60 transition cursor-pointer"
+            disabled={isDetectingLocation}
+            onClick={handleUseCurrentLocation}
+            className="w-full mt-3 px-4 py-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-[#06281F] flex items-center justify-between hover:bg-[#D2E7DF]/60 transition cursor-pointer disabled:opacity-60"
           >
             <div className="flex items-center gap-3 text-left">
               <div className="w-8 h-8 rounded-full bg-white text-[#006A62] flex items-center justify-center shrink-0">
-                <Navigation className="w-4 h-4" />
+                {isDetectingLocation ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Navigation className="w-4 h-4" />
+                )}
               </div>
               <div>
-                <div className="text-xs font-semibold text-[#06281F]">Use my current location</div>
+                <div className="text-xs font-semibold text-[#06281F]">
+                  {isDetectingLocation ? 'Detecting your location...' : 'Use my current location'}
+                </div>
                 <div className="text-[11px] text-[#52655F]">Discover stays near you</div>
               </div>
             </div>

@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useAuthStore } from '../store/useAuthStore';
 import { useAppStore } from '../store/useAppStore';
 import { authService } from '../services/auth.service';
+import { mapsService } from '../services/maps.service';
 import BrandHeader from '../components/common/BrandHeader';
 import PortalTopHeader from '../components/common/PortalTopHeader';
 import PortalWaveFooter from '../components/common/PortalWaveFooter';
@@ -201,16 +203,38 @@ export default function CustomerLayout() {
   };
 
   const handleUseGeo = () => {
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          navigate(`/explore?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
-        },
-        () => {
-          navigate('/explore');
-        }
-      );
+    if (!('geolocation' in navigator)) {
+      toast.error('Geolocation is not supported by your browser.');
+      return;
     }
+    const toastId = toast.loading('Detecting your current location...');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        let place = null;
+        try {
+          place = await mapsService.reverseGeocode(lat, lng);
+        } catch {
+          // Keep GPS coordinates even if reverse geocoding is unavailable
+        }
+        const detectedCity = place?.city || place?.locality || '';
+        if (detectedCity) setCity(detectedCity);
+        const label =
+          place?.locality && place?.city
+            ? `${place.locality}, ${place.city}`
+            : detectedCity || 'your location';
+        toast.success(`Showing stays near ${label}`, { id: toastId });
+        navigate(`/explore?lat=${lat}&lng=${lng}`);
+      },
+      () => {
+        toast.error(
+          'Location access denied or unavailable. Please allow location permission in your browser.',
+          { id: toastId }
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const headerCfg = resolveMobileHeaderConfig(location.pathname, t);

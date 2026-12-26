@@ -231,6 +231,21 @@ export default function ExplorePage() {
   const hasGeoBounds = ['swLng', 'swLat', 'neLng', 'neLat'].every((k) => Boolean(searchParams.get(k)));
   const hasRadius = Boolean(searchParams.get('lat') && searchParams.get('lng'));
 
+  const effectiveUserCoords = useMemo(() => {
+    if (userCoords) return userCoords;
+    const rawLat = Number(searchParams.get('lat'));
+    const rawLng = Number(searchParams.get('lng'));
+    if (
+      searchParams.get('lat') &&
+      searchParams.get('lng') &&
+      Number.isFinite(rawLat) &&
+      Number.isFinite(rawLng)
+    ) {
+      return { lat: rawLat, lng: rawLng };
+    }
+    return null;
+  }, [userCoords, searchParams]);
+
   const filters = useMemo(
     () => ({
       city: searchParams.get('city') || (hasGeoBounds || hasRadius ? '' : defaultCity),
@@ -380,7 +395,9 @@ export default function ExplorePage() {
             >
               <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
               <span className="text-[#ABCEC0]">Exploring in</span>
-              <span className="font-heading font-semibold text-white">{filters.city || 'All Cities'}</span>
+              <span className="font-heading font-semibold text-white">
+                {filters.city || (hasRadius ? defaultCity || 'Near You' : hasGeoBounds ? 'Map Area' : 'All Cities')}
+              </span>
               <ChevronDown className="w-3.5 h-3.5 text-[#ABCEC0]" />
             </button>
           </div>
@@ -546,7 +563,11 @@ export default function ExplorePage() {
                   DISCOVER YOUR NEXT HOME
                 </span>
                 <h2 className="font-heading text-xl font-semibold text-[#06281F]">
-                  Stays in {filters.q || filters.city || 'India'}
+                  {hasRadius
+                    ? `Stays near ${defaultCity || 'your location'}`
+                    : hasGeoBounds
+                      ? 'Stays in this map area'
+                      : `Stays in ${filters.q || filters.city || 'India'}`}
                 </h2>
                 <p className="text-xs text-[#52655F] tabular-nums">
                   {meta.total === 1 ? '1 stay found' : `${meta.total} stays found`}
@@ -575,7 +596,7 @@ export default function ExplorePage() {
                 onSelectPin={setSelectedPinId}
                 onSearchArea={handleSearchArea}
                 onLocateMe={handleLocateMe}
-                userCoords={userCoords}
+                userCoords={effectiveUserCoords}
               />
             )}
 
