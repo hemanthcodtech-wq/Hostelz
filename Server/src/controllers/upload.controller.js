@@ -1,6 +1,7 @@
 import {
   getProtectedAssetDownloadUrl,
   requestPresignedS3Upload,
+  resolvePublicMediaRedirect,
   storeUploadedFile,
 } from '../services/upload.service.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
@@ -31,4 +32,13 @@ export const uploadFileCtrl = asyncHandler(async (req, res) => {
 export const getSignedDownloadCtrl = asyncHandler(async (req, res) => {
   const data = await getProtectedAssetDownloadUrl(req.params.assetId, req.user);
   return sendResponse(res, { data });
+});
+
+export const servePublicMediaCtrl = asyncHandler(async (req, res) => {
+  const targetUrl = await resolvePublicMediaRedirect({
+    folder: req.params.folder,
+    fileName: req.params.fileName,
+  });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.redirect(302, targetUrl);
 });

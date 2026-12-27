@@ -39,7 +39,7 @@ import { toast } from 'sonner';
 import { propertyService } from '../../services/property.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ErrorState, PageSkeleton } from '../../components/common/StateFeedback';
-import { formatINR } from '../../utils/format';
+import { formatINR, resolveMediaUrl } from '../../utils/format';
 import PropertyLocationMap from '../../components/maps/PropertyLocationMap';
 
 export default function PropertyDetailsPage() {
@@ -91,7 +91,9 @@ export default function PropertyDetailsPage() {
   const beds = inventory?.beds || [];
   const rooms = inventory?.rooms || [];
   const availableBeds = beds.filter((b) => b.status === 'AVAILABLE');
-  const images = property.images?.length ? property.images : [{ url: '/images/room-lakeview.jpg', caption: property.name }];
+  const images = property.images?.length
+    ? property.images.map((img) => ({ ...img, url: resolveMediaUrl(img.url) }))
+    : [{ url: '/images/room-lakeview.jpg', caption: property.name }];
   const lowestRoom = rooms.length
     ? rooms.slice().sort((a, b) => (a.baseRentPaise || 0) - (b.baseRentPaise || 0))[0]
     : null;

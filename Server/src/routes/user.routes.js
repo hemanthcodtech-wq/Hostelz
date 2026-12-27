@@ -13,6 +13,7 @@ import {
 import {
   getSignedDownloadCtrl,
   requestPresignedUploadCtrl,
+  servePublicMediaCtrl,
   uploadFileCtrl,
 } from '../controllers/upload.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
@@ -35,6 +36,7 @@ router.post('/support/tickets/:id/reply', requireAuth, replySupportTicketCtrl);
 
 router.post('/uploads/presign', requireAuth, requestPresignedUploadCtrl);
 router.post('/uploads/file', requireAuth, uploadSingleFile, validateUploadedFileSignature, uploadFileCtrl);
+router.get('/uploads/public/:folder/:fileName', servePublicMediaCtrl);
 router.get('/uploads/:assetId/url', requireAuth, getSignedDownloadCtrl);
 
 export default router;

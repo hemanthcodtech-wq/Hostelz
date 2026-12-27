@@ -6,8 +6,9 @@ import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatINR, getErrorMessage } from '../../utils/format';
+import { formatINR, getErrorMessage, resolveMediaUrl } from '../../utils/format';
 import LocationPickerMap from '../../components/maps/LocationPickerMap';
+import PropertyPhotoUploader from '../../components/common/PropertyPhotoUploader';
 
 export function OwnerBrandsPage() {
   const queryClient = useQueryClient();
@@ -108,6 +109,7 @@ export function OwnerPropertiesPage() {
     addressLine: '',
     pincode: '',
     coordinates: null,
+    images: [],
     startingRentRupees: 8500,
     hasFood: true,
     hasWifi: true,
@@ -124,6 +126,21 @@ export function OwnerPropertiesPage() {
     onSuccess: () => {
       toast.success('Property created! Add rooms/beds and request verification to publish.');
       setShowForm(false);
+      setForm({
+        name: '',
+        propertyType: 'PG',
+        genderEligibility: 'UNISEX',
+        city: 'Hyderabad',
+        locality: '',
+        addressLine: '',
+        pincode: '',
+        coordinates: null,
+        images: [],
+        startingRentRupees: 8500,
+        hasFood: true,
+        hasWifi: true,
+        hasAc: true,
+      });
       queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -187,7 +204,10 @@ export function OwnerPropertiesPage() {
             const payload = {
               ...form,
               startingRentPaise: Number(form.startingRentRupees) * 100,
-              images: [{ url: '/images/room-lakeview.jpg', isPrimary: true }],
+              images:
+                form.images.length > 0
+                  ? form.images
+                  : [{ url: '/images/room-lakeview.jpg', isPrimary: true }],
             };
             if (!Array.isArray(payload.coordinates) || payload.coordinates.length !== 2) {
               delete payload.coordinates;
@@ -229,6 +249,12 @@ export function OwnerPropertiesPage() {
               }
             />
           </div>
+          <div className="sm:col-span-3 pt-1">
+            <PropertyPhotoUploader
+              images={form.images}
+              onChange={(imgs) => setForm((prev) => ({ ...prev, images: imgs }))}
+            />
+          </div>
           <div className="sm:col-span-3 flex justify-end">
             <button type="submit" className="px-5 py-2.5 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
               Create Property
@@ -240,13 +266,18 @@ export function OwnerPropertiesPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {properties.map((p) => (
           <div key={p._id} className="hz-card p-4 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
+            <div className="flex items-start justify-between gap-3">
+              <img
+                src={resolveMediaUrl(p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url)}
+                alt={p.name}
+                className="w-16 h-14 rounded-xl object-cover bg-[#E6F7F2] border border-slate-200 shrink-0"
+              />
+              <div className="flex-1 min-w-0">
                 <span className="text-[11px] font-bold text-[#008B80]">{p.propertyType} • {p.city}</span>
-                <h3 className="font-heading font-bold text-base text-[#101820]">{p.name}</h3>
-                <p className="text-xs text-[#64748B]">{p.locality}</p>
+                <h3 className="font-heading font-bold text-base text-[#101820] truncate">{p.name}</h3>
+                <p className="text-xs text-[#64748B] truncate">{p.locality}</p>
               </div>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${p.isVerified ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-amber-100 text-amber-800'}`}>
+              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${p.isVerified ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-amber-100 text-amber-800'}`}>
                 {p.verificationStatus}
               </span>
             </div>
@@ -274,6 +305,7 @@ export function OwnerPropertiesPage() {
                     addressLine: p.addressLine || '',
                     pincode: p.pincode || '',
                     coordinates: Array.isArray(p.location?.coordinates) ? p.location.coordinates : null,
+                    images: Array.isArray(p.images) ? p.images : [],
                     startingRentRupees: Math.round((p.startingRentPaise || 850000) / 100),
                     securityDepositRupees: Math.round((p.securityDepositPaise || 850000) / 100),
                     noticePeriodDays: p.noticePeriodDays ?? 30,
@@ -318,6 +350,7 @@ export function OwnerPropertiesPage() {
                 locality: editTarget.locality,
                 addressLine: editTarget.addressLine,
                 pincode: editTarget.pincode,
+                images: Array.isArray(editTarget.images) ? editTarget.images : [],
                 startingRentPaise: Number(editTarget.startingRentRupees) * 100,
                 securityDepositPaise: Number(editTarget.securityDepositRupees) * 100,
                 noticePeriodDays: Number(editTarget.noticePeriodDays),
@@ -373,6 +406,11 @@ export function OwnerPropertiesPage() {
                     : prev
                 )
               }
+            />
+            <PropertyPhotoUploader
+              images={editTarget.images || []}
+              propertyId={editTarget._id}
+              onChange={(imgs) => setEditTarget((prev) => (prev ? { ...prev, images: imgs } : prev))}
             />
             <div className="flex flex-wrap gap-3 pt-1">
               {[

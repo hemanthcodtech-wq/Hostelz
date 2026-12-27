@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Navigation } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatINR } from '../../utils/format';
+import { formatINR, resolveMediaUrl } from '../../utils/format';
 import { useMapboxToken } from './useMapboxToken';
 
 function getValidCoords(property) {
@@ -331,7 +331,7 @@ export default function ExploreMapboxView({
         <div className="absolute bottom-4 left-0 right-0 z-20 flex items-stretch gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory px-4 pb-1">
           {properties.map((p) => {
             const isSelected = p._id === activeId;
-            const img = p.images?.[0]?.url || '/images/room-lakeview.jpg';
+            const img = resolveMediaUrl(p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url);
             return (
               <article
                 key={p._id}

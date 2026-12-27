@@ -17,6 +17,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const LOCAL_UPLOAD_DIR = path.resolve(__dirname, '../../uploads');
 
+export const PUBLIC_MEDIA_FOLDERS = new Set(['properties', 'rooms', 'banners']);
+
+export function resolvePublicAssetUrl({ folder, objectKey, storageDriver }) {
+  if (!PUBLIC_MEDIA_FOLDERS.has(folder) || !objectKey) return '';
+  if (storageDriver === 'S3') {
+    if (env.AWS_S3_PUBLIC_BASE_URL) {
+      return `${env.AWS_S3_PUBLIC_BASE_URL.replace(/\/$/, '')}/${objectKey}`;
+    }
+    return `/api/${env.API_VERSION}/uploads/public/${folder}/${path.basename(objectKey)}`;
+  }
+  return `/uploads/${objectKey}`;
+}
+
 export async function requestPresignedS3Upload({ folder, fileName, mimeType, userId, organizationId = null, propertyId = null }) {
   if (!S3_PREFIXES[folder]) {
     throw badRequest('Invalid media folder');
@@ -29,7 +42,11 @@ export async function requestPresignedS3Upload({ folder, fileName, mimeType, use
   }
   const safeExt = path.extname(fileName).replace(/[^a-zA-Z0-9.]/g, '') || '.bin';
   const objectKey = `${S3_PREFIXES[folder]}${crypto.randomUUID()}${safeExt}`;
+  const isPublic = PUBLIC_MEDIA_FOLDERS.has(folder);
   const presigned = await createPresignedUploadUrl({ key: objectKey, contentType: mimeType });
+  const publicUrl = isPublic
+    ? presigned.publicUrl || resolvePublicAssetUrl({ folder, objectKey, storageDriver: 'S3' })
+    : '';
 
   const asset = await MediaAsset.create({
     organization: organizationId,
@@ -41,8 +58,8 @@ export async function requestPresignedS3Upload({ folder, fileName, mimeType, use
     mimeType,
     sizeBytes: 1,
     storageDriver: 'S3',
-    isPublic: ['properties', 'rooms', 'banners'].includes(folder),
-    publicUrl: presigned.publicUrl || '',
+    isPublic,
+    publicUrl,
   });
 
   return {
@@ -50,7 +67,7 @@ export async function requestPresignedS3Upload({ folder, fileName, mimeType, use
     asset,
     uploadUrl: presigned.uploadUrl,
     objectKey,
-    publicUrl: presigned.publicUrl,
+    publicUrl: publicUrl || null,
   };
 }
 
@@ -60,7 +77,7 @@ export async function storeUploadedFile({ file, folder, userId, organizationId =
   }
   const safeExt = path.extname(file.originalname).replace(/[^a-zA-Z0-9.]/g, '') || '.bin';
   const objectKey = `${S3_PREFIXES[folder]}${crypto.randomUUID()}${safeExt}`;
-  const isPublic = ['properties', 'rooms', 'banners'].includes(folder);
+  const isPublic = PUBLIC_MEDIA_FOLDERS.has(folder);
 
   if (env.integrations.s3) {
     const client = getS3Client();
@@ -72,10 +89,7 @@ export async function storeUploadedFile({ file, folder, userId, organizationId =
         ContentType: file.mimetype,
       })
     );
-    const publicUrl =
-      isPublic && env.AWS_S3_PUBLIC_BASE_URL
-        ? `${env.AWS_S3_PUBLIC_BASE_URL.replace(/\/$/, '')}/${objectKey}`
-        : '';
+    const publicUrl = resolvePublicAssetUrl({ folder, objectKey, storageDriver: 'S3' });
 
     return MediaAsset.create({
       organization: organizationId,
@@ -108,8 +122,30 @@ export async function storeUploadedFile({ file, folder, userId, organizationId =
     sizeBytes: file.size,
     storageDriver: 'LOCAL_DEV',
     isPublic,
-    publicUrl: isPublic ? `/uploads/${objectKey}` : '',
+    publicUrl: resolvePublicAssetUrl({ folder, objectKey, storageDriver: 'LOCAL_DEV' }),
   });
+}
+
+export async function resolvePublicMediaRedirect({ folder, fileName }) {
+  if (
+    !PUBLIC_MEDIA_FOLDERS.has(folder) ||
+    typeof fileName !== 'string' ||
+    !/^[a-zA-Z0-9._-]+$/.test(fileName) ||
+    fileName.includes('..')
+  ) {
+    throw notFound('Media asset not found');
+  }
+
+  const objectKey = `${S3_PREFIXES[folder]}${fileName}`;
+  const asset = await MediaAsset.findOne({ objectKey, folder, isPublic: true }).lean();
+  if (!asset) {
+    throw notFound('Media asset not found');
+  }
+
+  if (asset.storageDriver === 'S3') {
+    return createPresignedDownloadUrl({ key: asset.objectKey, expiresIn: 3600 });
+  }
+  return `/uploads/${asset.objectKey}`;
 }
 
 export async function getProtectedAssetDownloadUrl(assetId, requester) {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, CheckCircle2, Heart, MapPin, BedDouble } from 'lucide-react';
-import { formatINR } from '../../utils/format';
+import { formatINR, resolveMediaUrl } from '../../utils/format';
 
 export default function PropertyCard({
   property,
@@ -8,10 +8,9 @@ export default function PropertyCard({
   compact = false,
   showBedsBadge = false,
 }) {
-  const primaryImage =
-    property.images?.find((i) => i.isPrimary)?.url ||
-    property.images?.[0]?.url ||
-    '/images/room-lakeview.jpg';
+  const primaryImage = resolveMediaUrl(
+    property.images?.find((i) => i.isPrimary)?.url || property.images?.[0]?.url
+  );
 
   const handleHeart = (e) => {
     e.preventDefault();
