@@ -65,21 +65,25 @@ export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null
       .lean(),
     Property.find(cityFilter)
       .select('-contactPhonePrivate -wifiDetails')
+      .populate('amenities', 'code name icon category')
       .sort({ isFeatured: -1, ratingAvg: -1, availableBedsCount: -1 })
       .limit(10)
       .lean(),
     Property.find({ ...baseFilter, isFeatured: true })
       .select('-contactPhonePrivate -wifiDetails')
+      .populate('amenities', 'code name icon category')
       .sort({ ratingAvg: -1 })
       .limit(8)
       .lean(),
     Property.find(cityFilter)
       .select('-contactPhonePrivate -wifiDetails')
+      .populate('amenities', 'code name icon category')
       .sort({ startingRentPaise: 1 })
       .limit(8)
       .lean(),
     Property.find(cityFilter)
       .select('-contactPhonePrivate -wifiDetails')
+      .populate('amenities', 'code name icon category')
       .sort({ availableBedsCount: -1, isVerified: -1 })
       .limit(8)
       .lean(),
@@ -95,6 +99,7 @@ export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null
       status: 'ACTIVE',
     })
       .select('-contactPhonePrivate -wifiDetails')
+      .populate('amenities', 'code name icon category')
       .limit(6)
       .lean();
   }

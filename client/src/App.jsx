@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Component, useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
@@ -12,6 +12,55 @@ import { useAppStore } from './store/useAppStore';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import SplashOnboarding from './components/common/SplashOnboarding';
 import ScrollToTop from './components/common/ScrollToTop';
+
+class AppErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('Unhandled UI error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-dvh bg-[#F3FFF9] flex items-center justify-center p-6">
+          <div className="bg-white border border-[#D2E7DF] rounded-2xl p-6 max-w-md w-full text-center space-y-4">
+            <h1 className="font-heading text-xl font-semibold text-[#06281F]">
+              Something went wrong loading this view
+            </h1>
+            <p className="text-sm text-[#52655F]">
+              Please reload the page or return to the Hostelzzz home page.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-5 py-2.5 rounded-full bg-[#06281F] text-white text-sm font-medium cursor-pointer"
+              >
+                Reload
+              </button>
+              <a
+                href="/"
+                onClick={() => this.setState({ hasError: false })}
+                className="px-5 py-2.5 rounded-full border border-[#D2E7DF] text-[#06281F] text-sm font-medium"
+              >
+                Go Home
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function AppShell() {
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -61,7 +110,9 @@ function AppShell() {
   return (
     <>
       {showOnboardingOverlay && <SplashOnboarding onComplete={completeOnboarding} />}
-      <AppRoutes />
+      <AppErrorBoundary>
+        <AppRoutes />
+      </AppErrorBoundary>
     </>
   );
 }

@@ -2,12 +2,65 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, CheckCircle2, Heart, MapPin, BedDouble } from 'lucide-react';
 import { formatINR, resolveMediaUrl } from '../../utils/format';
 
+const AMENITY_CODE_LABELS = {
+  WIFI: 'Wi-Fi',
+  FOOD: 'Food',
+  AC: 'AC',
+  CCTV: '24/7 CCTV',
+  LAUNDRY: 'Laundry',
+  PARKING: 'Parking',
+  HOUSEKEEPING: 'Housekeeping',
+  BIOMETRIC: 'Biometric',
+};
+
+function getAmenityPills(property) {
+  const labels = [];
+  const seen = new Set();
+  const pushLabel = (raw) => {
+    const text = String(raw || '').trim();
+    if (!text || /^[a-f\d]{24}$/i.test(text)) return;
+    const key = text.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    labels.push(text);
+  };
+
+  if (Array.isArray(property?.amenities)) {
+    for (const item of property.amenities) {
+      if (item && typeof item === 'object') {
+        pushLabel(item.name || AMENITY_CODE_LABELS[item.code] || item.code);
+      } else if (typeof item === 'string') {
+        pushLabel(AMENITY_CODE_LABELS[item] || item);
+      }
+    }
+  }
+
+  if (labels.length === 0 && Array.isArray(property?.amenityCodes)) {
+    for (const code of property.amenityCodes) {
+      pushLabel(AMENITY_CODE_LABELS[code] || code);
+    }
+  }
+
+  if (labels.length === 0) {
+    if (property?.hasWifi) pushLabel('Wi-Fi');
+    if (property?.hasFood) pushLabel('Food');
+    if (property?.hasAc) pushLabel('AC');
+    if (property?.hasLaundry) pushLabel('Laundry');
+    if (property?.hasCctv) pushLabel('24/7 CCTV');
+    if (property?.hasParking) pushLabel('Parking');
+    if (property?.hasAttachedBath) pushLabel('Attached Bath');
+  }
+
+  return labels.slice(0, 3);
+}
+
 export default function PropertyCard({
   property,
   onToggleSave,
   compact = false,
   showBedsBadge = false,
 }) {
+  const amenityPills = getAmenityPills(property);
   const primaryImage = resolveMediaUrl(
     property.images?.find((i) => i.isPrimary)?.url || property.images?.[0]?.url
   );
@@ -99,14 +152,14 @@ export default function PropertyCard({
               </span>
             </div>
 
-            {property.amenities?.length > 0 && (
+            {amenityPills.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-0.5 text-[11px] text-[#52655F]">
-                {property.amenities.slice(0, 3).map((a) => (
+                {amenityPills.map((label) => (
                   <span
-                    key={a}
+                    key={label}
                     className="px-2 py-0.5 rounded-full bg-[#F3FFF9] border border-[#D2E7DF]"
                   >
-                    {a}
+                    {label}
                   </span>
                 ))}
               </div>
