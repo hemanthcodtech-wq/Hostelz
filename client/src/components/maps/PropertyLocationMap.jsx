@@ -16,7 +16,6 @@ export default function PropertyLocationMap({ property }) {
   const markerRef = useRef(null);
   const userMarkerRef = useRef(null);
   const mapReadyRef = useRef(false);
-  const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
   const [checkingEta, setCheckingEta] = useState(false);
   const [routeInfo, setRouteInfo] = useState(null);
@@ -76,7 +75,6 @@ export default function PropertyLocationMap({ property }) {
         mapInstance.on('load', () => {
           if (!cancelled) {
             mapReadyRef.current = true;
-            setMapReady(true);
           }
         });
         mapInstance.on('error', () => {
@@ -102,7 +100,6 @@ export default function PropertyLocationMap({ property }) {
       if (mapInstance) mapInstance.remove();
       mapRef.current = null;
       mapReadyRef.current = false;
-      setMapReady(false);
     };
   }, [token, coords]);
 

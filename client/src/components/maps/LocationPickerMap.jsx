@@ -308,7 +308,7 @@ export default function LocationPickerMap({
       <div className="flex items-center justify-between text-[11px] text-[#52655F]">
         <span>Click the map or drag the pin to set the exact entrance location.</span>
         <span className="font-mono tabular-nums text-[#06281F]">
-          {activeCoords[1].toFixed(5)}, {activeCoords[0].toFixed(5)}
+          {initLat.toFixed(5)}, {initLng.toFixed(5)}
         </span>
       </div>
     </div>

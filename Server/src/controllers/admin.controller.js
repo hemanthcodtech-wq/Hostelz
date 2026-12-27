@@ -5,7 +5,6 @@ import Session from '../models/Session.js';
 import Review from '../models/Review.js';
 import { ROLES } from '../constants/index.js';
 import { badRequest, forbidden, notFound } from '../utils/ApiError.js';
-import { recordAudit } from '../utils/audit.js';
 import SupportTicket from '../models/SupportTicket.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import OwnerLead from '../models/OwnerLead.js';

@@ -104,14 +104,13 @@ export const replySupportTicketCtrl = asyncHandler(async (req, res) => {
 
 export const createPartnerLeadCtrl = asyncHandler(async (req, res) => {
   const allowedLead = {
-    fullName: String(req.body.fullName || '').trim(),
-    organizationName: String(req.body.organizationName || '').trim(),
+    name: String(req.body.name || req.body.fullName || '').trim(),
+    propertyName: String(req.body.propertyName || req.body.organizationName || '').trim(),
     email: String(req.body.email || '').toLowerCase().trim(),
     phone: String(req.body.phone || '').trim(),
     city: String(req.body.city || 'Hyderabad').trim(),
     propertyCount: Math.max(1, Number(req.body.propertyCount || 1) || 1),
-    totalBeds: Math.max(0, Number(req.body.totalBeds || 0) || 0),
-    propertyType: String(req.body.propertyType || 'HOSTEL').trim(),
+    totalBedsEstimate: Math.max(1, Number(req.body.totalBedsEstimate || req.body.totalBeds || 20) || 20),
     notes: String(req.body.notes || req.body.message || '').trim().slice(0, 1000),
   };
   const lead = await OwnerLead.create(allowedLead);

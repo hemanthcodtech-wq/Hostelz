@@ -50,6 +50,7 @@ export function AdminBookingsPage() {
   const [disputeReason, setDisputeReason] = useState('Owner unresponsive on hold');
   const [disputeNotes, setDisputeNotes] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
+  const [nowTs] = useState(() => Date.now());
 
   const q = useQuery({
     queryKey: ['admin', 'resource', 'bookings'],
@@ -84,7 +85,6 @@ export function AdminBookingsPage() {
   const allBookings = q.data?.items || [];
   const cities = Array.from(new Set(allBookings.map((b) => b.property?.city).filter(Boolean))).sort();
 
-  const [nowTs] = useState(() => Date.now());
   const rangeMs = range === '7D' ? 7 * 864e5 : range === '30D' ? 30 * 864e5 : null;
   const scoped = allBookings.filter((b) => {
     if (city && String(b.property?.city || '').toLowerCase() !== city.toLowerCase()) return false;

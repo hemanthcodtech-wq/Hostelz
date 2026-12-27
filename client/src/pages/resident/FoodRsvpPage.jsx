@@ -82,7 +82,7 @@ export default function FoodRsvpPage() {
   }
 
   const menus = q.data?.menus || [];
-  const propertyName = stayQ.data?.activeStay?.property?.name || 'My Stay Dining';
+  const propertyName = stayQ.data?.activeStayDetails?.property?.name || 'My Stay Dining';
   const filteredMenus = mealFilter === 'ALL' ? menus : menus.filter((m) => m.mealType === mealFilter);
   const activeDayMeta = weekDays.find((d) => d.iso === selectedIso) || {
     full: new Date(`${selectedIso}T00:00:00`).toLocaleDateString('en-IN', {
