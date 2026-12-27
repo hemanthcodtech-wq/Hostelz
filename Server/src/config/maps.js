@@ -69,9 +69,13 @@ export function normalizeMapboxFeature(feature) {
 }
 
 async function fetchMapboxJson(url) {
+  const headers = { Accept: 'application/json' };
+  if (env.FRONTEND_URL) {
+    headers.Referer = `${env.FRONTEND_URL.replace(/\/+$/, '')}/`;
+  }
   const response = await fetch(url, {
     signal: AbortSignal.timeout(8000),
-    headers: { Accept: 'application/json' },
+    headers,
   });
 
   if (!response.ok) {

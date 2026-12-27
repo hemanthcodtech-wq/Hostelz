@@ -77,6 +77,7 @@ describe('Mapbox Utilities & Property Schema', () => {
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][1].headers.Referer).toBe(`${env.FRONTEND_URL.replace(/\/+$/, '')}/`);
     const calledUrl = new URL(fetchSpy.mock.calls[0][0]);
     expect(calledUrl.origin + calledUrl.pathname).toBe('https://api.mapbox.com/search/geocode/v6/forward');
     expect(calledUrl.searchParams.get('q')).toBe('Madhapur');
