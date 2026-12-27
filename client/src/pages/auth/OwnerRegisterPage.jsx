@@ -10,13 +10,13 @@ import { getErrorMessage } from '../../utils/format';
 import HostelzzzLogo from '../../components/common/HostelzzzLogo';
 
 const schema = z.object({
-  fullName: z.string().min(2),
-  organizationName: z.string().min(2),
+  fullName: z.string().min(2, 'Enter your full name (at least 2 characters)'),
+  organizationName: z.string().min(2, 'Enter your organization or legal entity name'),
   brandName: z.string().optional(),
-  email: z.string().email(),
-  phone: z.string().min(8),
-  city: z.string().default('Hyderabad'),
-  password: z.string().min(6),
+  email: z.string().email('Enter a valid business email address'),
+  phone: z.string().min(8, 'Enter a valid mobile number (at least 8 digits)'),
+  city: z.string().min(2, 'Enter your primary city').default('Hyderabad'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 export default function OwnerRegisterPage() {
@@ -76,20 +76,39 @@ export default function OwnerRegisterPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-        <input placeholder="Owner Full Name" {...register('fullName')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
-        {errors.fullName && <p className="text-xs text-red-600">{errors.fullName.message}</p>}
-
-        <input placeholder="Organization / Legal Entity Name" {...register('organizationName')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
-        <input placeholder="Brand Name (Optional)" {...register('brandName')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <input placeholder="Business Email" type="email" {...register('email')} className="w-full px-3.5 py-3 rounded-[14px] border border-slate-200 text-sm" />
-          <input placeholder="Mobile Number" {...register('phone')} className="w-full px-3.5 py-3 rounded-[14px] border border-slate-200 text-sm" />
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3">
+        <div>
+          <input placeholder="Owner Full Name" {...register('fullName')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
+          {errors.fullName && <p className="text-xs text-red-600 mt-1">{errors.fullName.message}</p>}
         </div>
 
-        <input placeholder="Primary City" {...register('city')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
-        <input placeholder="Password" type="password" {...register('password')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
+        <div>
+          <input placeholder="Organization / Legal Entity Name" {...register('organizationName')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
+          {errors.organizationName && <p className="text-xs text-red-600 mt-1">{errors.organizationName.message}</p>}
+        </div>
+
+        <input placeholder="Brand Name (Optional)" {...register('brandName')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <input placeholder="Business Email" type="email" {...register('email')} className="w-full px-3.5 py-3 rounded-[14px] border border-slate-200 text-sm" />
+            {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email.message}</p>}
+          </div>
+          <div>
+            <input placeholder="Mobile Number" {...register('phone')} className="w-full px-3.5 py-3 rounded-[14px] border border-slate-200 text-sm" />
+            {errors.phone && <p className="text-xs text-red-600 mt-1">{errors.phone.message}</p>}
+          </div>
+        </div>
+
+        <div>
+          <input placeholder="Primary City" {...register('city')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
+          {errors.city && <p className="text-xs text-red-600 mt-1">{errors.city.message}</p>}
+        </div>
+
+        <div>
+          <input placeholder="Password" type="password" {...register('password')} className="w-full px-4 py-3 rounded-[14px] border border-slate-200 text-sm" />
+          {errors.password && <p className="text-xs text-red-600 mt-1">{errors.password.message}</p>}
+        </div>
 
         <button
           type="submit"

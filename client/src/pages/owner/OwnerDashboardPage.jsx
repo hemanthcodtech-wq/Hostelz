@@ -28,7 +28,7 @@ import {
 import { ownerService } from '../../services/owner.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ErrorState, PageSkeleton } from '../../components/common/StateFeedback';
-import { getInitials } from '../../components/owner/OwnerStitchUI';
+import { getInitials } from '../../utils/format';
 import { formatDateIN, formatINR } from '../../utils/format';
 
 function getGreeting() {

@@ -24,15 +24,26 @@ import { residentService } from '../../services/resident.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { getErrorMessage } from '../../utils/format';
 
-const WEEK_DAYS = [
-  { day: 'MON', date: '14', full: 'Monday, 14 December' },
-  { day: 'TUE', date: '15', full: 'Tuesday, 15 December' },
-  { day: 'WED', date: '16', full: 'Wednesday, 16 December' },
-  { day: 'THU', date: '17', full: 'Thursday, 17 December' },
-  { day: 'FRI', date: '18', full: 'Friday, 18 December' },
-  { day: 'SAT', date: '19', full: 'Saturday, 19 December', isToday: true },
-  { day: 'SUN', date: '20', full: 'Sunday, 20 December' },
-];
+function buildWeekDays(weekOffset = 0) {
+  const now = new Date();
+  const todayIso = now.toISOString().slice(0, 10);
+  const start = new Date(now);
+  const dayOfWeek = (start.getDay() + 6) % 7; // Monday = 0
+  start.setDate(start.getDate() - dayOfWeek + weekOffset * 7);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const iso = d.toISOString().slice(0, 10);
+    return {
+      iso,
+      day: d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(),
+      date: String(d.getDate()).padStart(2, '0'),
+      full: d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }),
+      monthLabel: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+      isToday: iso === todayIso,
+    };
+  });
+}
 
 const MEAL_META = {
   BREAKFAST: { label: 'Breakfast', icon: Sunrise },
@@ -43,9 +54,15 @@ const MEAL_META = {
 export default function FoodRsvpPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [selectedDay, setSelectedDay] = useState('14');
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [selectedIso, setSelectedIso] = useState(() => new Date().toISOString().slice(0, 10));
   const [mealFilter, setMealFilter] = useState('ALL');
-  const q = useQuery({ queryKey: ['resident', 'food-menu'], queryFn: () => residentService.getFoodMenus() });
+  const weekDays = buildWeekDays(weekOffset);
+  const stayQ = useQuery({ queryKey: ['my-stay'], queryFn: residentService.getMyStay, staleTime: 60000 });
+  const q = useQuery({
+    queryKey: ['resident', 'food-menu', selectedIso],
+    queryFn: () => residentService.getFoodMenus(selectedIso),
+  });
 
   const rsvpMut = useMutation({
     mutationFn: (payload) => residentService.submitMealRsvp(payload),
@@ -65,8 +82,15 @@ export default function FoodRsvpPage() {
   }
 
   const menus = q.data?.menus || [];
+  const propertyName = stayQ.data?.activeStay?.property?.name || 'My Stay Dining';
   const filteredMenus = mealFilter === 'ALL' ? menus : menus.filter((m) => m.mealType === mealFilter);
-  const activeDayMeta = WEEK_DAYS.find((d) => d.date === selectedDay) || WEEK_DAYS[0];
+  const activeDayMeta = weekDays.find((d) => d.iso === selectedIso) || {
+    full: new Date(`${selectedIso}T00:00:00`).toLocaleDateString('en-IN', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+  };
 
   const yesCount = menus.filter((m) => m.myRsvp === 'YES').length;
   const noRespCount = menus.filter((m) => !m.myRsvp).length;
@@ -89,7 +113,7 @@ export default function FoodRsvpPage() {
               </button>
               <div className="min-w-0">
                 <h1 className="font-headline text-lg font-semibold text-white leading-tight">Food &amp; Dining</h1>
-                <p className="text-xs text-[#ABCEC0]">Lakeview Hostel</p>
+                <p className="text-xs text-[#ABCEC0]">{propertyName}</p>
               </div>
             </div>
 
@@ -138,7 +162,7 @@ export default function FoodRsvpPage() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 pt-5 pb-12 space-y-6">
+      <div className="max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 pt-5 pb-12 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT / TOP: Calendar + Summary + Waste Awareness */}
           <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
@@ -148,7 +172,10 @@ export default function FoodRsvpPage() {
                 <h2 className="font-headline text-base sm:text-lg font-semibold text-[#06281F]">Your meal calendar</h2>
                 <button
                   type="button"
-                  onClick={() => setSelectedDay('19')}
+                  onClick={() => {
+                    setWeekOffset(0);
+                    setSelectedIso(new Date().toISOString().slice(0, 10));
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F7F2] border border-[#D2E7DF] px-3 py-1.5 text-xs font-medium text-[#006A62] hover:bg-[#F3FFF9] transition cursor-pointer"
                 >
                   <Calendar className="w-3.5 h-3.5" />
@@ -157,27 +184,37 @@ export default function FoodRsvpPage() {
               </div>
 
               <div className="flex items-center justify-between gap-2 text-xs text-[#52655F]">
-                <span>December 2026</span>
+                <span>{weekDays[0].monthLabel}</span>
                 <div className="flex items-center gap-1">
-                  <button type="button" aria-label="Previous week" className="w-8 h-8 rounded-full bg-[#F3FFF9] border border-[#DEE5E1] flex items-center justify-center text-[#06281F] hover:bg-[#E6F7F2] cursor-pointer">
+                  <button
+                    type="button"
+                    aria-label="Previous week"
+                    onClick={() => setWeekOffset((w) => w - 1)}
+                    className="w-8 h-8 rounded-full bg-[#F3FFF9] border border-[#DEE5E1] flex items-center justify-center text-[#06281F] hover:bg-[#E6F7F2] cursor-pointer"
+                  >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <button type="button" aria-label="Next week" className="w-8 h-8 rounded-full bg-[#F3FFF9] border border-[#DEE5E1] flex items-center justify-center text-[#06281F] hover:bg-[#E6F7F2] cursor-pointer">
+                  <button
+                    type="button"
+                    aria-label="Next week"
+                    onClick={() => setWeekOffset((w) => w + 1)}
+                    className="w-8 h-8 rounded-full bg-[#F3FFF9] border border-[#DEE5E1] flex items-center justify-center text-[#06281F] hover:bg-[#E6F7F2] cursor-pointer"
+                  >
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-7 gap-1" role="tablist" aria-label="Select meal date">
-                {WEEK_DAYS.map((d) => {
-                  const active = selectedDay === d.date;
+                {weekDays.map((d) => {
+                  const active = selectedIso === d.iso;
                   return (
                     <button
-                      key={d.date}
+                      key={d.iso}
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setSelectedDay(d.date)}
+                      onClick={() => setSelectedIso(d.iso)}
                       className={`min-h-14 rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
                         active
                           ? 'bg-[#06281F] text-white'
@@ -468,7 +505,7 @@ export default function FoodRsvpPage() {
             Good meals. Great memories. <span className="text-[#006A62]">A place to belong.</span>
           </span>
         </footer>
-      </main>
+      </div>
     </div>
   );
 }

@@ -133,9 +133,9 @@ export default function AdminReportsPage() {
         city: r.organization?.city || '',
         contactTitle: r.plan?.name || 'Partner Plan',
         contactSub: `Ends ${formatDateIN(r.currentPeriodEnd)}`,
-        groupTitle: formatINR(r.amountPaise),
+        groupTitle: formatINR(r.pricePaise ?? r.amountPaise),
         groupSub: 'Subscription Billing',
-        metric: formatINR(r.amountPaise),
+        metric: formatINR(r.pricePaise ?? r.amountPaise),
         metricSub: r.billingCycle || 'MONTHLY',
         status: r.status || 'ACTIVE',
         date: formatDateIN(r.createdAt),
@@ -231,7 +231,7 @@ export default function AdminReportsPage() {
       { label: 'Subscriptions', value: allItems.length, icon: CreditCard },
       { label: 'Active Plans', value: allItems.filter((s) => s.status === 'ACTIVE').length, icon: CheckCircle2 },
       { label: 'Trial Accounts', value: allItems.filter((s) => s.status === 'TRIAL').length, icon: Building2 },
-      { label: 'Billing Total', value: formatINR(allItems.reduce((a, s) => a + (s.amountPaise || 0), 0)), icon: Landmark },
+      { label: 'Billing Total', value: formatINR(allItems.reduce((a, s) => a + (s.pricePaise ?? s.amountPaise ?? 0), 0)), icon: Landmark },
     ];
   } else if (activeTab === 'refunds') {
     summaryCards = [
@@ -252,33 +252,35 @@ export default function AdminReportsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#101820]">
-            Platform Users & Clients Reports
-          </h1>
-          <p className="text-xs text-[#64748B]">
-            Detailed directory reports across Users, Partner Client Organizations, Residents, Bookings & Commissions
-          </p>
-        </div>
+      <div>
+        <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
+          Reports &amp; analytics
+        </h1>
+        <p className="text-xs text-[#52655F] mt-0.5">
+          Directory reports across users, owners, residents, bookings, subscriptions, and commissions.
+        </p>
+      </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={adminService.getExportUrl(activeTab, 'csv')}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1.5"
+          <button
+            type="button"
+            onClick={() => adminService.downloadExport(activeTab, 'csv')}
+            className="min-h-[38px] px-3.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Download CSV
-          </a>
-          <a
-            href={adminService.getExportUrl(activeTab, 'xlsx')}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold inline-flex items-center gap-1.5"
+          </button>
+          <button
+            type="button"
+            onClick={() => adminService.downloadExport(activeTab, 'xlsx')}
+            className="min-h-[38px] px-3.5 rounded-full bg-[#006A62] hover:bg-[#005142] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Download Excel
-          </a>
+          </button>
         </div>
+      </div>
+
+      <div className="p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]">
+        Exported summary reports contain operational records only — sensitive actions are logged.
       </div>
 
       {/* Report Dataset Tabs */}
@@ -296,8 +298,8 @@ export default function AdminReportsPage() {
               }}
               className={`px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 active
-                  ? 'bg-[#06281F] text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-[#64748B] hover:border-[#008B80]'
+                  ? 'bg-[#006A62] text-white'
+                  : 'bg-white border border-[#DEE5E1] text-[#06281F] hover:bg-[#E6F7F2]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />

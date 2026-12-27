@@ -9,12 +9,14 @@ import Expense from '../models/Expense.js';
 import Commission from '../models/Commission.js';
 import Deposit from '../models/Deposit.js';
 import Receipt from '../models/Receipt.js';
+import OrganizationMembership from '../models/OrganizationMembership.js';
 import { paiseToRupees } from '../utils/format.js';
-import { badRequest, notFound } from '../utils/ApiError.js';
+import { badRequest, forbidden, notFound } from '../utils/ApiError.js';
 
 export async function getOwnerReportRows(tenant, reportType, options = {}) {
   const filter = { organization: tenant.organizationId };
   if (tenant.propertyId) filter.property = tenant.propertyId;
+  else if (Array.isArray(tenant.allowedPropertyIds)) filter.property = { $in: tenant.allowedPropertyIds };
   const includePhones = options.includePhones !== false;
 
   switch (reportType) {
@@ -138,8 +140,11 @@ export async function exportRowsToCsvBuffer(rows) {
   if (!rows.length) return Buffer.from('No records found\n', 'utf8');
   const headers = Object.keys(rows[0]);
   const escape = (val) => {
-    const s = String(val ?? '');
-    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    let s = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) {
+      s = `'${s}`;
+    }
+    if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
       return `"${s.replace(/"/g, '""')}"`;
     }
     return s;
@@ -150,7 +155,8 @@ export async function exportRowsToCsvBuffer(rows) {
 
 export async function exportRowsToExcelBuffer(rows, sheetName = 'Report') {
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(sheetName);
+  const safeSheetName = String(sheetName || 'Report').replace(/[\\/*?:[\]]/g, '').trim().slice(0, 31) || 'Report';
+  const sheet = workbook.addWorksheet(safeSheetName);
   if (rows.length > 0) {
     const headers = Object.keys(rows[0]);
     sheet.columns = headers.map((h) => ({ header: h, key: h, width: 20 }));
@@ -170,11 +176,23 @@ export async function generateReceiptPdfBuffer(receiptId, requester) {
     .lean();
   if (!receipt) throw notFound('Receipt not found');
 
-  const isOwner = requester.roles.some((r) =>
-    ['SUPER_ADMIN', 'OWNER', 'PROPERTY_MANAGER', 'ACCOUNTANT', 'PLATFORM_FINANCE'].includes(r)
+  const isPlatformFinance = requester.roles.some((r) =>
+    ['SUPER_ADMIN', 'PLATFORM_FINANCE'].includes(r)
   );
-  if (!isOwner && receipt.user?._id?.toString() !== requester._id.toString()) {
-    throw badRequest('Not authorized to download this receipt');
+  const isReceiptOwner = receipt.user?._id?.toString() === requester._id.toString();
+  let isAuthorizedOrgStaff = false;
+  if (!isPlatformFinance && !isReceiptOwner && receipt.organization) {
+    isAuthorizedOrgStaff = Boolean(
+      await OrganizationMembership.exists({
+        organization: receipt.organization,
+        user: requester._id,
+        status: 'ACTIVE',
+        role: { $in: ['OWNER', 'PROPERTY_MANAGER', 'ACCOUNTANT'] },
+      })
+    );
+  }
+  if (!isPlatformFinance && !isReceiptOwner && !isAuthorizedOrgStaff) {
+    throw forbidden('Not authorized to download this receipt');
   }
 
   return new Promise((resolve, reject) => {

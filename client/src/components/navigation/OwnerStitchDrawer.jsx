@@ -10,7 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import HostelzzzLogo from '../common/HostelzzzLogo';
-import { OwnerConfirmDialog, getInitials } from '../owner/OwnerStitchUI';
+import { OwnerConfirmDialog } from '../owner/OwnerStitchUI';
+import { getInitials } from '../../utils/format';
 
 const BADGE_STYLE_MAP = {
   error: 'bg-[#FCEDEA] text-[#B42318]',

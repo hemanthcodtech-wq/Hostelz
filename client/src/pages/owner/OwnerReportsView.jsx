@@ -208,15 +208,13 @@ export default function OwnerReportsView() {
   const triggerDownload = (report, chosenFormat, withPhones) => {
     const extra =
       report.exportKey === 'residents' && !withPhones ? '&includePhones=false' : '';
-    const url = ownerService.getExportUrl(report.exportKey, chosenFormat, extra);
-    window.open(url, '_blank', 'noopener,noreferrer');
+    ownerService.downloadExport(report.exportKey, chosenFormat, extra);
     setRecentDownloads((prev) => [
       {
         id: `${Date.now()}`,
         title: report.title,
         format: chosenFormat.toUpperCase(),
         period: formatPeriodLabel(periodTab, periodOffset),
-        url,
         at: new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }),
       },
       ...prev.slice(0, 4),
@@ -229,7 +227,7 @@ export default function OwnerReportsView() {
   const matches = (vals) =>
     !needle || vals.some((v) => String(v || '').toLowerCase().includes(needle));
 
-  let previewRows = [];
+  let previewRows;
   if (activeTab === 'residents') {
     previewRows = stays
       .filter((s) => matches([s.stayNumber, s.resident?.fullName, s.property?.name, s.bed?.bedNumber, s.status]))

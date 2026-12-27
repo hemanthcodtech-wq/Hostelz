@@ -6,7 +6,7 @@ const subscriptionSchema = new mongoose.Schema(
     plan: { type: mongoose.Schema.Types.ObjectId, ref: 'SubscriptionPlan', required: true },
     billingCycle: { type: String, enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'], required: true },
     pricePaise: { type: Number, required: true, min: 0 },
-    status: { type: String, enum: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD', 'EXPIRED', 'CANCELLED'], default: 'ACTIVE', index: true },
+    status: { type: String, enum: ['PENDING_PAYMENT', 'TRIAL', 'ACTIVE', 'GRACE_PERIOD', 'EXPIRED', 'CANCELLED'], default: 'ACTIVE', index: true },
     currentPeriodStart: { type: Date, required: true },
     currentPeriodEnd: { type: Date, required: true, index: true },
     graceEndsAt: { type: Date, default: null },

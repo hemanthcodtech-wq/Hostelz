@@ -74,7 +74,8 @@ export async function createRoomWithBeds(organizationId, propertyId, payload) {
   let createdRoom;
   let createdBeds = [];
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const [room] = await Room.create(
       [
         {
@@ -131,11 +132,76 @@ export async function createRoomWithBeds(organizationId, propertyId, payload) {
     );
 
     await syncPropertyBedCounts(propertyId, session);
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   emitToInventory(propertyId, 'inventory:updated', { propertyId });
   return { room: createdRoom, beds: createdBeds };
+}
+
+export async function updateRoomDetails(organizationId, roomId, updates = {}) {
+  const room = await Room.findOne({ _id: roomId, organization: organizationId });
+  if (!room) throw notFound('Room not found');
+
+  const allowedStatuses = ['ACTIVE', 'MAINTENANCE', 'INACTIVE'];
+  if (updates.status && !allowedStatuses.includes(updates.status)) {
+    throw badRequest(`Invalid room status: ${updates.status}`);
+  }
+
+  if (updates.status === 'MAINTENANCE' || updates.status === 'INACTIVE') {
+    const occupiedCount = await Bed.countDocuments({
+      room: room._id,
+      organization: organizationId,
+      status: { $in: [BED_STATUS.OCCUPIED, BED_STATUS.CONFIRMED, BED_STATUS.NOTICE_PERIOD] },
+    });
+    if (occupiedCount > 0) {
+      throw conflict('Cannot block room with occupied or confirmed beds. Transfer or check out residents first.');
+    }
+    room.status = updates.status;
+    if (updates.cascadeBeds !== false) {
+      await Bed.updateMany(
+        {
+          room: room._id,
+          organization: organizationId,
+          status: { $in: [BED_STATUS.AVAILABLE, BED_STATUS.HELD] },
+        },
+        { $set: { status: updates.status === 'MAINTENANCE' ? BED_STATUS.MAINTENANCE : BED_STATUS.BLOCKED } }
+      );
+    }
+  } else if (updates.status === 'ACTIVE') {
+    room.status = 'ACTIVE';
+    if (updates.cascadeBeds !== false) {
+      await Bed.updateMany(
+        {
+          room: room._id,
+          organization: organizationId,
+          status: { $in: [BED_STATUS.MAINTENANCE, BED_STATUS.BLOCKED] },
+        },
+        { $set: { status: BED_STATUS.AVAILABLE } }
+      );
+    }
+  }
+
+  if (typeof updates.baseRentPaise === 'number' && updates.baseRentPaise >= 0) {
+    room.baseRentPaise = Math.round(updates.baseRentPaise);
+  }
+  if (typeof updates.depositPaise === 'number' && updates.depositPaise >= 0) {
+    room.depositPaise = Math.round(updates.depositPaise);
+  }
+  if (typeof updates.isAc === 'boolean') room.isAc = updates.isAc;
+  if (typeof updates.hasAttachedBath === 'boolean') room.hasAttachedBath = updates.hasAttachedBath;
+  if (typeof updates.hasBalcony === 'boolean') room.hasBalcony = updates.hasBalcony;
+  if (Array.isArray(updates.amenities)) room.amenities = updates.amenities;
+
+  await room.save();
+  await syncPropertyBedCounts(room.property);
+  emitToInventory(room.property.toString(), 'inventory:updated', {
+    propertyId: room.property.toString(),
+    roomId: room._id.toString(),
+  });
+  return { room };
 }
 
 export async function updateBedDetails(organizationId, bedId, updates) {

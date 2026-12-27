@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { appEnv } from '../config/env';
+import { queryClient } from '../config/queryClient';
 import { getInitialStandaloneSession } from '../demo/standaloneApiAdapter';
 
 const initialDemo = appEnv.standaloneDemo ? getInitialStandaloneSession() : null;
@@ -26,6 +27,11 @@ export const useAuthStore = create((set) => ({
 
   setAuth: ({ user, memberships = [], accessToken }) =>
     set((state) => {
+      const prevUserId = state.user?._id || state.user?.id || null;
+      const nextUserId = user?._id || user?.id || null;
+      if (prevUserId && nextUserId && String(prevUserId) !== String(nextUserId)) {
+        queryClient.clear();
+      }
       const firstOrgId = memberships[0]?.organization?._id || memberships[0]?.organization || null;
       const resolvedOrgId =
         state.activeOrganizationId &&
@@ -68,6 +74,7 @@ export const useAuthStore = create((set) => ({
     localStorage.removeItem('hz_active_prop_id');
     localStorage.removeItem('hz_has_session');
     localStorage.removeItem('hz_demo_custom_user');
+    queryClient.clear();
     set({
       user: null,
       memberships: [],

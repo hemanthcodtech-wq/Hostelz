@@ -153,7 +153,8 @@ export async function registerOwner(payload, req) {
   let createdOrg;
   let createdMembership;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const passwordHash = await User.hashPassword(payload.password);
     const [user] = await User.create(
       [
@@ -240,8 +241,10 @@ export async function registerOwner(payload, req) {
         { session }
       );
     }
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   const { accessToken, refreshToken } = await createSessionTokens(createdUser, req);
   await recordAudit({
@@ -307,6 +310,13 @@ export async function loginWithPassword({ identifier, password, mfaCode, portal 
     }
     const validTotp = verifyTotpCode(user.mfaSecret, mfaCode);
     if (!validTotp) {
+      const attempts = (user.failedLoginAttempts || 0) + 1;
+      const update = { failedLoginAttempts: attempts };
+      if (attempts >= 5) {
+        update.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+        update.failedLoginAttempts = 0;
+      }
+      await User.findByIdAndUpdate(user._id, { $set: update });
       throw unauthorized('Invalid MFA authenticator code', 'INVALID_MFA_CODE');
     }
   }
@@ -554,6 +564,15 @@ export async function verifyOtpCode({ identifier, purpose, code, preferredLangua
     if (user.status !== 'ACTIVE') {
       throw forbidden(`Account is ${user.status.toLowerCase()}`, 'ACCOUNT_INACTIVE');
     }
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      throw forbidden('Account temporarily locked. Please try again later.', 'ACCOUNT_LOCKED');
+    }
+    if (purpose === 'LOGIN' && user.mfaEnabled) {
+      throw forbidden(
+        'Two-factor authentication is enabled on this account. Please sign in with password and authenticator code.',
+        'MFA_REQUIRED_PASSWORD_LOGIN'
+      );
+    }
     if (isEmail) user.isEmailVerified = true;
     else user.isPhoneVerified = true;
     user.lastLoginAt = new Date();
@@ -717,6 +736,15 @@ export async function loginOrRegisterWithGoogle(
   if (user) {
     if (user.status !== 'ACTIVE') {
       throw forbidden(`Account is ${user.status.toLowerCase()}`, 'ACCOUNT_INACTIVE');
+    }
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      throw forbidden('Account temporarily locked. Please try again later.', 'ACCOUNT_LOCKED');
+    }
+    if (user.mfaEnabled) {
+      throw forbidden(
+        'Two-factor authentication is enabled on this account. Please sign in with password and authenticator code.',
+        'MFA_REQUIRED_PASSWORD_LOGIN'
+      );
     }
     if (portal === 'ADMIN') {
       const isAdminUser = user.roles.some(

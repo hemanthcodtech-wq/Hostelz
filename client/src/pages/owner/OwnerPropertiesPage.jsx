@@ -63,10 +63,15 @@ const EMPTY_CREATE_FORM = {
 
 export function OwnerBrandsPage() {
   const queryClient = useQueryClient();
+  const activeOrganizationId = useAuthStore((s) => s.activeOrganizationId);
   const [name, setName] = useState('');
   const [tagline, setTagline] = useState('');
   const [editingBrand, setEditingBrand] = useState(null);
-  const q = useQuery({ queryKey: ['owner', 'brands'], queryFn: ownerService.listBrands });
+  const q = useQuery({
+    queryKey: ['owner', 'brands', activeOrganizationId],
+    queryFn: ownerService.listBrands,
+    enabled: Boolean(activeOrganizationId),
+  });
 
   const createMut = useMutation({
     mutationFn: ownerService.createBrand,

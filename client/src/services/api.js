@@ -34,10 +34,16 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     const status = error.response?.status;
-    const isAuthRefreshCall = originalRequest?.url?.includes('/auth/refresh');
-    const isAuthLoginCall = originalRequest?.url?.includes('/auth/login');
+    const url = originalRequest?.url || '';
+    const skipRefresh =
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/login') ||
+      url.includes('/auth/session') ||
+      url.includes('/auth/logout') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/otp/verify');
 
-    if (status === 401 && !originalRequest?._retry && !isAuthRefreshCall && !isAuthLoginCall) {
+    if (status === 401 && !originalRequest?._retry && !skipRefresh) {
       if (appEnv.standaloneDemo) {
         return Promise.reject(error);
       }
@@ -46,7 +52,7 @@ api.interceptors.response.use(
         if (!refreshPromise) {
           refreshPromise = axios
             .post(
-              `${import.meta.env.VITE_API_BASE_URL}/auth/refresh`,
+              `${appEnv.apiBaseUrl}/auth/refresh`,
               {},
               { withCredentials: true, timeout: 15000 }
             )
@@ -58,6 +64,8 @@ api.interceptors.response.use(
                   memberships: payload.memberships || [],
                   accessToken: payload.accessToken,
                 });
+              } else {
+                useAuthStore.getState().clearAuth();
               }
               return payload?.accessToken;
             })

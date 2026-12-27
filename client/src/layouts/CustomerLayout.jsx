@@ -254,11 +254,12 @@ export default function CustomerLayout() {
       {/* Desktop & Tablet Professional Sticky Top Navigation Bar */}
       <PortalTopHeader
         logoTo="/"
+        navVisibilityClass="hidden lg:flex"
         navItems={[
-          { to: '/', label: 'Explore', exact: true },
+          { to: '/', label: 'Explore', exact: true, matchPaths: ['/', '/explore', '/search'] },
           { to: '/saved-stays', label: 'Saved' },
-          { to: '/my-stay', label: t('navMyStay'), exact: true },
-          { to: '/my-stay/community', label: 'Connect' },
+          { to: '/my-stay', label: t('navMyStay'), exact: true, matchPaths: ['/my-stay'], excludePaths: ['/my-stay/community'] },
+          { to: '/my-stay/community', label: 'Connect', matchPaths: ['/my-stay/community'] },
           { to: '/bookings', label: t('navBookings') },
         ]}
         leftSlot={(
@@ -277,7 +278,7 @@ export default function CustomerLayout() {
             <button
               type="button"
               onClick={() => navigate('/explore')}
-              className="hidden lg:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white/90 transition cursor-pointer"
+              className="hidden xl:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white/90 transition cursor-pointer"
             >
               <Search className="w-3.5 h-3.5 text-[#00CFC1]" />
               <span>Quick search stays...</span>

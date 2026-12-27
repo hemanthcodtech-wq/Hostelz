@@ -65,17 +65,32 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
 
   const redirectAfterLogin = (data) => {
     const roles = data.user?.roles || [];
-    const from = location.state?.from?.pathname;
-    if (from) {
-      navigate(from, { replace: true });
+    const memberships = data.memberships || [];
+    const fromState = location.state?.from;
+    const fromPath = fromState?.pathname
+      ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}`
+      : '';
+    if (fromPath) {
+      navigate(fromPath, { replace: true });
       return;
     }
-    if (portal === 'ADMIN' || roles.includes('SUPER_ADMIN') || roles.some((r) => r.startsWith('PLATFORM_'))) {
+    const isAdmin = roles.includes('SUPER_ADMIN') || roles.some((r) => r.startsWith('PLATFORM_'));
+    const isOwner =
+      memberships.length > 0 ||
+      roles.some((r) =>
+        [
+          'OWNER',
+          'PROPERTY_MANAGER',
+          'WARDEN',
+          'ACCOUNTANT',
+          'KITCHEN_STAFF',
+          'HOUSEKEEPING_STAFF',
+          'MAINTENANCE_STAFF',
+        ].includes(r)
+      );
+    if (isAdmin) {
       navigate('/admin/dashboard', { replace: true });
-    } else if (
-      portal === 'OWNER' ||
-      roles.some((r) => ['OWNER', 'PROPERTY_MANAGER', 'WARDEN', 'ACCOUNTANT'].includes(r))
-    ) {
+    } else if (isOwner) {
       navigate('/owner/dashboard', { replace: true });
     } else {
       navigate('/', { replace: true });
@@ -109,7 +124,9 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
     }
     if (!capabilitiesQuery.data?.integrations?.googleOAuth) {
       toast.warning(
-        'Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). Please login with email/mobile & password.'
+        import.meta.env.DEV
+          ? 'Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). Please login with email/mobile & password.'
+          : 'Google sign-in is currently unavailable. Please login with your email or mobile number and password.'
       );
       return;
     }

@@ -26,11 +26,10 @@ import { paymentService } from '../../services/payment.service';
 import { getProtectedAssetUrl, uploadMediaFile } from '../../services/upload.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, formatINR, getErrorMessage, resolveMediaUrl } from '../../utils/format';
+import { formatDateIN, formatINR, getErrorMessage, getInitials, resolveMediaUrl } from '../../utils/format';
 import {
   OwnerSheet,
   OwnerStatusBadge,
-  getInitials,
 } from '../../components/owner/OwnerStitchUI';
 
 function shiftYearMonth(ym, delta) {
@@ -451,15 +450,14 @@ export function OwnerRentPage() {
 
       {/* E) Footer Actions */}
       <section className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <a
-          href={ownerService.getExportUrl('rent-collection', 'csv')}
-          target="_blank"
-          rel="noreferrer"
-          className="min-h-[44px] px-4 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] hover:bg-[#F8FAF9] text-xs font-medium inline-flex items-center gap-2"
+        <button
+          type="button"
+          onClick={() => ownerService.downloadExport('rent-collection', 'csv')}
+          className="min-h-[44px] px-4 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] hover:bg-[#F8FAF9] text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
         >
           <Download className="w-4 h-4 text-[#006A62]" />
           Export CSV
-        </a>
+        </button>
         <button
           type="button"
           disabled={genMut.isPending}
@@ -693,7 +691,7 @@ export function OwnerExpensesPage() {
   const properties = propsQuery.data?.properties || [];
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [addSheetOpen, setAddSheetOpen] = useState(() => searchParams.get('action') === 'add');
   const [uploadingBill, setUploadingBill] = useState(false);
 
   const [form, setForm] = useState({
@@ -711,7 +709,6 @@ export function OwnerExpensesPage() {
 
   useEffect(() => {
     if (searchParams.get('action') === 'add') {
-      setAddSheetOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete('action');
       setSearchParams(next, { replace: true });

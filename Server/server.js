@@ -2,7 +2,7 @@ import http from 'http';
 import env from './src/config/env.js';
 import { connectDatabase, disconnectDatabase } from './src/config/database.js';
 import { initSocket } from './src/config/socket.js';
-import { startScheduledJobs } from './src/jobs/scheduler.js';
+import { startScheduledJobs, stopScheduledJobs } from './src/jobs/scheduler.js';
 import app from './src/app.js';
 import logger from './src/utils/logger.js';
 
@@ -36,6 +36,7 @@ async function bootstrap() {
 
 async function shutdown(signal) {
   logger.info(`Received ${signal}; shutting down gracefully...`);
+  stopScheduledJobs();
   if (httpServer) {
     await new Promise((resolve) => httpServer.close(resolve));
   }

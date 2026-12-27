@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Notification from '../models/Notification.js';
 import SupportTicket from '../models/SupportTicket.js';
@@ -26,6 +27,9 @@ export const updateProfileCtrl = asyncHandler(async (req, res) => {
         throw conflict('This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
       }
       update.phone = cleanPhone;
+      if (cleanPhone !== req.user.phone) {
+        update.isPhoneVerified = false;
+      }
     }
   }
   const user = await User.findByIdAndUpdate(req.user._id, { $set: update }, { new: true }).lean();
@@ -70,6 +74,8 @@ export const markNotificationsReadCtrl = asyncHandler(async (req, res) => {
 });
 
 export const createSupportTicketCtrl = asyncHandler(async (req, res) => {
+  const rawBookingId = req.body.bookingId || req.body.relatedBooking;
+  const bookingId = rawBookingId && mongoose.isValidObjectId(rawBookingId) ? rawBookingId : null;
   const ticket = await SupportTicket.create({
     ticketNumber: generateReference('SUP'),
     user: req.user._id,
@@ -78,7 +84,7 @@ export const createSupportTicketCtrl = asyncHandler(async (req, res) => {
     priority: req.body.priority || 'MEDIUM',
     subject: req.body.subject,
     description: req.body.description,
-    booking: req.body.bookingId || null,
+    booking: bookingId,
   });
   return sendResponse(res, { statusCode: 201, message: 'Support ticket submitted', data: { ticket } });
 });
@@ -97,7 +103,18 @@ export const replySupportTicketCtrl = asyncHandler(async (req, res) => {
 });
 
 export const createPartnerLeadCtrl = asyncHandler(async (req, res) => {
-  const lead = await OwnerLead.create(req.body);
+  const allowedLead = {
+    fullName: String(req.body.fullName || '').trim(),
+    organizationName: String(req.body.organizationName || '').trim(),
+    email: String(req.body.email || '').toLowerCase().trim(),
+    phone: String(req.body.phone || '').trim(),
+    city: String(req.body.city || 'Hyderabad').trim(),
+    propertyCount: Math.max(1, Number(req.body.propertyCount || 1) || 1),
+    totalBeds: Math.max(0, Number(req.body.totalBeds || 0) || 0),
+    propertyType: String(req.body.propertyType || 'HOSTEL').trim(),
+    notes: String(req.body.notes || req.body.message || '').trim().slice(0, 1000),
+  };
+  const lead = await OwnerLead.create(allowedLead);
   return sendResponse(res, {
     statusCode: 201,
     message: 'Thank you! Our Hostelzzz partner onboarding team will contact you shortly.',

@@ -41,10 +41,11 @@ export default function OwnerInventoryPage() {
 
   const paramPropId = searchParams.get('propertyId') || '';
   const [selectedPropertyId, setSelectedPropertyId] = useState(paramPropId);
-
-  useEffect(() => {
+  const [prevParamPropId, setPrevParamPropId] = useState(paramPropId);
+  if (paramPropId !== prevParamPropId) {
+    setPrevParamPropId(paramPropId);
     if (paramPropId) setSelectedPropertyId(paramPropId);
-  }, [paramPropId]);
+  }
 
   const activePropId = selectedPropertyId || activePropertyId || properties[0]?._id || '';
 
@@ -74,10 +75,12 @@ export default function OwnerInventoryPage() {
     baseRentRupees: 8500,
   });
 
-  useEffect(() => {
+  const [prevActivePropId, setPrevActivePropId] = useState(activePropId);
+  if (activePropId !== prevActivePropId) {
+    setPrevActivePropId(activePropId);
     setSelectedBuildingId('ALL');
     setSelectedFloorId('ALL');
-  }, [activePropId]);
+  }
 
   const invalidateInv = () => {
     queryClient.invalidateQueries({ queryKey: ['owner', 'inventory', activePropId] });
@@ -182,8 +185,6 @@ export default function OwnerInventoryPage() {
     setBedSheetTarget({ bed, room });
     setEditRentRupees(String(Math.round((bed.monthlyRentPaise || 0) / 100)));
   };
-
-  let visibleBedsTotal = 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -327,16 +328,18 @@ export default function OwnerInventoryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {visibleRooms.map((room) => {
-            const roomBeds = beds.filter((b) => String(b.room) === String(room._id));
-            const matchingBeds =
-              statusFilter === 'all'
-                ? roomBeds
-                : roomBeds.filter((b) => mapBedCategory(b.status) === statusFilter);
-            if (matchingBeds.length === 0) return null;
-            visibleBedsTotal += matchingBeds.length;
-
-            return (
+          {visibleRooms
+            .map((room) => {
+              const roomBeds = beds.filter((b) => String(b.room) === String(room._id));
+              const matchingBeds =
+                statusFilter === 'all'
+                  ? roomBeds
+                  : roomBeds.filter((b) => mapBedCategory(b.status) === statusFilter);
+              return { room, roomBeds, matchingBeds };
+            })
+            .filter(({ matchingBeds }) => matchingBeds.length > 0)
+            .map(({ room, roomBeds, matchingBeds }) => {
+              return (
               <article
                 key={room._id}
                 className="bg-white rounded-xl border border-[#DEE5E1] p-4 flex flex-col gap-3"
@@ -441,7 +444,14 @@ export default function OwnerInventoryPage() {
             );
           })}
 
-          {visibleBedsTotal === 0 && (
+          {visibleRooms.every((room) => {
+            const roomBeds = beds.filter((b) => String(b.room) === String(room._id));
+            const matchingBeds =
+              statusFilter === 'all'
+                ? roomBeds
+                : roomBeds.filter((b) => mapBedCategory(b.status) === statusFilter);
+            return matchingBeds.length === 0;
+          }) && (
             <div className="md:col-span-2 bg-white rounded-xl border border-[#DEE5E1] p-6 text-center">
               <p className="font-heading text-base font-semibold text-[#06281F]">
                 No beds match this filter

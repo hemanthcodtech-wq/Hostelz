@@ -6,7 +6,15 @@ import { authService } from '../../services/auth.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
 
-const OWNER_ROLES = ['OWNER', 'PROPERTY_MANAGER', 'WARDEN', 'ACCOUNTANT'];
+const OWNER_ROLES = [
+  'OWNER',
+  'PROPERTY_MANAGER',
+  'WARDEN',
+  'ACCOUNTANT',
+  'KITCHEN_STAFF',
+  'HOUSEKEEPING_STAFF',
+  'MAINTENANCE_STAFF',
+];
 
 export default function GoogleCallbackPage() {
   const navigate = useNavigate();
@@ -40,9 +48,10 @@ export default function GoogleCallbackPage() {
         toast.success(`Welcome${isNew ? '' : ' back'}, ${data.user.fullName}!`);
 
         const roles = data.user.roles || [];
+        const hasMembership = (data.memberships || []).length > 0;
         if (roles.includes('SUPER_ADMIN') || roles.some((r) => r.startsWith('PLATFORM_'))) {
           navigate('/admin/dashboard', { replace: true });
-        } else if (portal === 'OWNER' || roles.some((r) => OWNER_ROLES.includes(r))) {
+        } else if (hasMembership || roles.some((r) => OWNER_ROLES.includes(r))) {
           navigate('/owner/dashboard', { replace: true });
         } else {
           navigate('/', { replace: true });

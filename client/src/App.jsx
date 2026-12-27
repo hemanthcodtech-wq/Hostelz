@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'sonner';
+import { queryClient } from './config/queryClient';
 import AppRoutes from './routes/AppRoutes';
 import { appEnv } from './config/env';
 import { authService } from './services/auth.service';
@@ -11,16 +12,6 @@ import { useAppStore } from './store/useAppStore';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import SplashOnboarding from './components/common/SplashOnboarding';
 import ScrollToTop from './components/common/ScrollToTop';
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30000,
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
 
 function AppShell() {
   const setAuth = useAuthStore((s) => s.setAuth);

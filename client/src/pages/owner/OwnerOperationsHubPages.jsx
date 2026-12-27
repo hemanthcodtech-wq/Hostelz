@@ -14,19 +14,17 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
-  Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
 import { paymentService } from '../../services/payment.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
+import { formatDateIN, formatINR, getErrorMessage, getInitials } from '../../utils/format';
 import {
   OwnerFilterTabs,
   OwnerSheet,
   OwnerStatusBadge,
-  getInitials,
 } from '../../components/owner/OwnerStitchUI';
 
 function startOfDay(dateVal) {
@@ -95,7 +93,7 @@ export function OwnerCheckInsPage() {
   const upcomingArrivals = [];
 
   for (const b of pendingArrivals) {
-    const moveMs = startOfDay(b.moveInDate || Date.now());
+    const moveMs = startOfDay(b.moveInDate || todayMs);
     if (moveMs < todayMs) overdueArrivals.push({ ...b, daysLate: Math.round((todayMs - moveMs) / 86400000) });
     else if (moveMs === todayMs) todayArrivals.push(b);
     else upcomingArrivals.push(b);
@@ -614,15 +612,14 @@ export function OwnerPendingDuesPage() {
                 {remindingAll ? 'Sending...' : 'Remind all'}
               </button>
             )}
-            <a
-              href={ownerService.getExportUrl('outstanding-rent', 'csv')}
-              target="_blank"
-              rel="noreferrer"
-              className="min-h-[40px] px-3.5 rounded-xl bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center gap-1.5"
+            <button
+              type="button"
+              onClick={() => ownerService.downloadExport('outstanding-rent', 'csv')}
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
-            </a>
+            </button>
           </div>
         </div>
       </section>

@@ -25,6 +25,7 @@ export default function LocationPickerMap({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
+  const mapReadyRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
   const [query, setQuery] = useState('');
@@ -32,17 +33,24 @@ export default function LocationPickerMap({
   const [searching, setSearching] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
 
-  const activeCoords = isValidCoords(coordinates)
-    ? [Number(coordinates[0]), Number(coordinates[1])]
-    : defaultCenter || DEFAULT_CENTER;
+  const hasCoords = isValidCoords(coordinates);
+  const coordLng = hasCoords ? Number(coordinates[0]) : null;
+  const coordLat = hasCoords ? Number(coordinates[1]) : null;
+  const initLng = hasCoords ? coordLng : (defaultCenter || DEFAULT_CENTER)[0];
+  const initLat = hasCoords ? coordLat : (defaultCenter || DEFAULT_CENTER)[1];
+
+  const emitRef = useRef({ onCoordinatesChange, onPlaceSelected });
+  useEffect(() => {
+    emitRef.current = { onCoordinatesChange, onPlaceSelected };
+  });
 
   const reverseAndEmit = async (lng, lat) => {
     const cleanCoords = [Number(lng.toFixed(6)), Number(lat.toFixed(6))];
-    if (onCoordinatesChange) onCoordinatesChange(cleanCoords);
+    if (emitRef.current.onCoordinatesChange) emitRef.current.onCoordinatesChange(cleanCoords);
     try {
       const place = await mapsService.reverseGeocode(cleanCoords[1], cleanCoords[0]);
-      if (place && onPlaceSelected) {
-        onPlaceSelected({
+      if (place && emitRef.current.onPlaceSelected) {
+        emitRef.current.onPlaceSelected({
           addressLine: place.fullAddress || place.name || '',
           locality: place.locality || '',
           city: place.city || '',
@@ -58,7 +66,6 @@ export default function LocationPickerMap({
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setSuggestions([]);
       return undefined;
     }
 
@@ -66,8 +73,8 @@ export default function LocationPickerMap({
       setSearching(true);
       try {
         const results = await mapsService.searchPlaces(trimmed, {
-          lng: activeCoords[0],
-          lat: activeCoords[1],
+          lng: initLng,
+          lat: initLat,
           limit: 5,
         });
         setSuggestions(results);
@@ -79,7 +86,7 @@ export default function LocationPickerMap({
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, initLng, initLat]);
 
   useEffect(() => {
     if (!token || !containerRef.current) return undefined;
@@ -96,17 +103,18 @@ export default function LocationPickerMap({
         const mapboxgl = mapboxMod.default || mapboxMod;
         mapboxgl.accessToken = token;
 
+        const startCoords = [initLng, initLat];
         mapInstance = new mapboxgl.Map({
           container: containerRef.current,
           style: 'mapbox://styles/mapbox/streets-v12',
-          center: activeCoords,
-          zoom: isValidCoords(coordinates) ? 15 : 12,
+          center: startCoords,
+          zoom: hasCoords ? 15 : 12,
         });
 
         mapInstance.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
 
         const marker = new mapboxgl.Marker({ color: '#006A62', draggable: true })
-          .setLngLat(activeCoords)
+          .setLngLat(startCoords)
           .addTo(mapInstance);
 
         marker.on('dragend', () => {
@@ -120,10 +128,13 @@ export default function LocationPickerMap({
         });
 
         mapInstance.on('load', () => {
-          if (!cancelled) setMapReady(true);
+          if (!cancelled) {
+            mapReadyRef.current = true;
+            setMapReady(true);
+          }
         });
         mapInstance.on('error', () => {
-          if (!cancelled && !mapReady) setMapError('Map preview unavailable.');
+          if (!cancelled && !mapReadyRef.current) setMapError('Map preview unavailable.');
         });
 
         markerRef.current = marker;
@@ -141,17 +152,19 @@ export default function LocationPickerMap({
       }
       if (mapInstance) mapInstance.remove();
       mapRef.current = null;
+      mapReadyRef.current = false;
       setMapReady(false);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   useEffect(() => {
     if (!mapReady || !markerRef.current || !mapRef.current) return;
-    if (!isValidCoords(coordinates)) return;
-    const next = [Number(coordinates[0]), Number(coordinates[1])];
+    if (coordLng === null || coordLat === null) return;
+    const next = [coordLng, coordLat];
     markerRef.current.setLngLat(next);
     mapRef.current.flyTo({ center: next, zoom: Math.max(mapRef.current.getZoom(), 14), duration: 400 });
-  }, [coordinates?.[0], coordinates?.[1], mapReady]);
+  }, [coordLng, coordLat, mapReady]);
 
   const handleSelectSuggestion = (place) => {
     setSuggestions([]);
@@ -202,7 +215,11 @@ export default function LocationPickerMap({
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setQuery(nextVal);
+              if (nextVal.trim().length < 2) setSuggestions([]);
+            }}
             placeholder="Search street, landmark, or area..."
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-[#06281F] focus:outline-none focus:border-[#006A62]"
           />

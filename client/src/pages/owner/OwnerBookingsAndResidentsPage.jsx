@@ -20,12 +20,11 @@ import { ownerService } from '../../services/owner.service';
 import { paymentService } from '../../services/payment.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
+import { formatDateIN, formatINR, getErrorMessage, getInitials } from '../../utils/format';
 import {
   OwnerFilterTabs,
   OwnerSheet,
   OwnerStatusBadge,
-  getInitials,
 } from '../../components/owner/OwnerStitchUI';
 
 function formatHoldRemaining(holdExpiresAt) {
@@ -537,22 +536,24 @@ export function OwnerResidentsPage() {
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [searchText, setSearchText] = useState('');
-  const [showWalkIn, setShowWalkIn] = useState(false);
+  const isWalkInAction = searchParams.get('action') === 'walk-in';
+  const [showWalkIn, setShowWalkIn] = useState(isWalkInAction);
   const [moreTarget, setMoreTarget] = useState(null);
   const [transferTarget, setTransferTarget] = useState(null);
   const [transferBedId, setTransferBedId] = useState('');
-  const [walkIn, setWalkIn] = useState(EMPTY_WALK_IN);
+  const [walkIn, setWalkIn] = useState(() => ({
+    ...EMPTY_WALK_IN,
+    propertyId: searchParams.get('propertyId') || EMPTY_WALK_IN.propertyId,
+    bedId: searchParams.get('bedId') || EMPTY_WALK_IN.bedId,
+  }));
 
   useEffect(() => {
-    if (searchParams.get('action') === 'walk-in') {
-      setShowWalkIn(true);
-      setWalkIn((prev) => ({
-        ...prev,
-        propertyId: searchParams.get('propertyId') || prev.propertyId,
-        bedId: searchParams.get('bedId') || prev.bedId,
-      }));
+    if (isWalkInAction) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
     }
-  }, [searchParams]);
+  }, [isWalkInAction, searchParams, setSearchParams]);
 
   const q = useQuery({
     queryKey: ['owner', 'residents', activeOrganizationId],

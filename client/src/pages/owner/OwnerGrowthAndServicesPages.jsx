@@ -17,7 +17,6 @@ import {
   Eye,
   EyeOff,
   Info,
-  Landmark,
   Lock,
   MoreHorizontal,
   Pencil,
@@ -1670,36 +1669,39 @@ export function OwnerFinanceDashboardPage() {
         maxWidth="max-w-sm"
       >
         <div className="flex flex-col gap-2.5">
-          <a
-            href={ownerService.getExportUrl('rent-collection', 'csv')}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => setExportSheetOpen(false)}
-            className="w-full min-h-[48px] px-4 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium inline-flex items-center justify-center gap-2"
+          <button
+            type="button"
+            onClick={() => {
+              ownerService.downloadExport('rent-collection', 'csv');
+              setExportSheetOpen(false);
+            }}
+            className="w-full min-h-[48px] px-4 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Rent collection (.csv)
-          </a>
-          <a
-            href={ownerService.getExportUrl('rent-collection', 'xlsx')}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => setExportSheetOpen(false)}
-            className="w-full min-h-[48px] px-4 rounded-xl border border-[#006A62] bg-white text-[#006A62] hover:bg-[#E6F7F2] text-sm font-medium inline-flex items-center justify-center gap-2"
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              ownerService.downloadExport('rent-collection', 'xlsx');
+              setExportSheetOpen(false);
+            }}
+            className="w-full min-h-[48px] px-4 rounded-xl border border-[#006A62] bg-white text-[#006A62] hover:bg-[#E6F7F2] text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Rent collection (.xlsx)
-          </a>
-          <a
-            href={ownerService.getExportUrl('expenses', 'xlsx')}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => setExportSheetOpen(false)}
-            className="w-full min-h-[48px] px-4 rounded-xl border border-[#DEE5E1] bg-white text-[#06281F] hover:bg-[#F8FAF9] text-sm font-medium inline-flex items-center justify-center gap-2"
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              ownerService.downloadExport('expenses', 'xlsx');
+              setExportSheetOpen(false);
+            }}
+            className="w-full min-h-[48px] px-4 rounded-xl border border-[#DEE5E1] bg-white text-[#06281F] hover:bg-[#F8FAF9] text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Expenses ledger (.xlsx)
-          </a>
+          </button>
         </div>
       </OwnerSheet>
     </div>
@@ -1837,15 +1839,14 @@ export function OwnerPaymentsHistoryPage() {
           </p>
         </div>
 
-        <a
-          href={ownerService.getExportUrl('rent-collection', 'csv')}
-          target="_blank"
-          rel="noreferrer"
+        <button
+          type="button"
+          onClick={() => ownerService.downloadExport('rent-collection', 'csv')}
           aria-label="Export payments CSV"
-          className="w-11 h-11 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] inline-flex items-center justify-center shrink-0 hover:bg-[#E6F7F2] transition-colors"
+          className="w-11 h-11 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] inline-flex items-center justify-center shrink-0 hover:bg-[#E6F7F2] transition-colors cursor-pointer"
         >
           <Download className="w-4 h-4" />
-        </a>
+        </button>
       </section>
 
       {/* C) Date-Grouped Payment Cards */}
@@ -2072,15 +2073,14 @@ export function OwnerPaymentsHistoryPage() {
 
             <div className="grid grid-cols-2 gap-2.5">
               {selectedPayment.receiptId ? (
-                <a
-                  href={paymentService.getReceiptPdfUrl(selectedPayment.receiptId)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-h-[46px] rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5"
+                <button
+                  type="button"
+                  onClick={() => paymentService.downloadReceiptPdf(selectedPayment.receiptId, `hostelzzz-receipt-${selectedPayment.receiptId}.pdf`)}
+                  className="min-h-[46px] rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   Download receipt
-                </a>
+                </button>
               ) : (
                 <button
                   type="button"

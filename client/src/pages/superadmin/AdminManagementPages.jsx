@@ -1,25 +1,91 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Download, Eye, ShieldCheck, X } from 'lucide-react';
+import { Check, Clock, Download, ExternalLink, Eye, FileText, MapPin, Plus, Search, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminService } from '../../services/admin.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
+import {
+  AdminConfirmDialog,
+  AdminFilterChips,
+  AdminSegmentedTabs,
+  AdminSheet,
+  AdminStatusBadge,
+} from '../../components/superadmin/SuperAdminStitchUI';
+import { useAuthStore } from '../../store/useAuthStore';
+import { formatDateIN, formatINR, getErrorMessage, getInitials, maskEmail } from '../../utils/format';
 import AdminGovernanceModal from './AdminGovernanceModals';
+
+const VERIFICATION_CHECKLIST = [
+  'Owner identity matches',
+  'Ownership/lease document valid',
+  'Address matches map pin',
+  'Photos match the property',
+  'Licences uploaded and not expired',
+  'Rent and amenities look genuine',
+  'Site visit or video call done (optional)',
+];
+
+const INFO_REASONS = [
+  'Documents unclear',
+  'Address mismatch',
+  "Photos don't match",
+  'Licence expired',
+  'Suspected fraud',
+  'Other',
+];
+
+function getWaitingDays(createdAt) {
+  if (!createdAt) return 0;
+  return Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / (24 * 60 * 60 * 1000)));
+}
 
 export function AdminVerificationsPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const [activeTab, setActiveTab] = useState('properties');
+  const [checkState, setCheckState] = useState({});
+  const [docSheet, setDocSheet] = useState(null);
+  const [docExpiry, setDocExpiry] = useState('');
+  const [actionSheet, setActionSheet] = useState(null);
+  const [actionReason, setActionReason] = useState(INFO_REASONS[0]);
+  const [actionMessage, setActionMessage] = useState('');
+  const [kycSheetOrg, setKycSheetOrg] = useState(null);
+
   const q = useQuery({
     queryKey: ['admin', 'verifications'],
     queryFn: () => adminService.listResource('verifications'),
   });
 
+  const ownersQ = useQuery({
+    queryKey: ['admin', 'resource', 'owners'],
+    queryFn: () => adminService.listResource('owners'),
+  });
+
   const decideMut = useMutation({
-    mutationFn: ({ id, decision, rejectionReason }) =>
-      adminService.decideVerification(id, { decision, rejectionReason }),
-    onSuccess: () => {
-      toast.success('Property verification decision updated');
+    mutationFn: ({ id, payload }) => adminService.decideVerification(id, payload),
+    onSuccess: (_, vars) => {
+      const label =
+        vars.payload.decision === 'APPROVE'
+          ? 'Property approved & published'
+          : vars.payload.decision === 'REQUEST_INFO'
+            ? 'Information request sent to owner'
+            : 'Verification rejected';
+      toast.success(label);
+      setActionSheet(null);
+      setActionMessage('');
       queryClient.invalidateQueries({ queryKey: ['admin', 'verifications'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const kycMut = useMutation({
+    mutationFn: ({ id, verificationStatus }) =>
+      adminService.updateOrganization(id, { verificationStatus }),
+    onSuccess: () => {
+      toast.success('Owner KYC decision saved');
+      setKycSheetOrg(null);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'resource', 'owners'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -27,48 +93,470 @@ export function AdminVerificationsPage() {
 
   if (q.isLoading) return <PageSkeleton rows={4} />;
   const items = q.data?.items || [];
+  const propertyQueue = items.filter((v) => ['PENDING', 'IN_REVIEW'].includes(v.status));
+  const resubmittedQueue = items.filter((v) => v.status === 'INFO_REQUESTED');
+  const kycQueue = (ownersQ.data?.items || []).filter((o) => o.verificationStatus === 'PENDING');
 
-  return (
-    <div className="space-y-5">
-      <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Property Verification Queue</h1>
-      <div className="space-y-3">
-        {items.map((v) => (
-          <div key={v._id} className="hz-card p-4 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="text-xs font-bold text-[#008B80]">{v.organization?.name} • {v.status}</div>
-              <div className="font-heading font-bold text-base text-[#101820]">
-                {v.property?.name} ({v.property?.locality}, {v.property?.city})
-              </div>
-              <div className="text-xs text-[#64748B] mt-0.5">{v.notes || 'Verification submission'}</div>
-            </div>
-            {['PENDING', 'IN_REVIEW'].includes(v.status) && (
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => decideMut.mutate({ id: v._id, decision: 'APPROVE' })}
-                  className="px-3.5 py-2 rounded-xl bg-[#006A62] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5" /> Approve & Publish
-                </button>
-                <button
-                  type="button"
-                  onClick={() => decideMut.mutate({ id: v._id, decision: 'REJECT', rejectionReason: 'Incomplete compliance docs' })}
-                  className="px-3.5 py-2 rounded-xl bg-rose-50 text-[#DC2626] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" /> Reject
-                </button>
+  const toggleCheck = (verId, label) => {
+    setCheckState((prev) => {
+      const current = new Set(prev[verId] || []);
+      if (current.has(label)) current.delete(label);
+      else current.add(label);
+      return { ...prev, [verId]: Array.from(current) };
+    });
+  };
+
+  const renderPropertyCard = (v) => {
+    const waitingDays = getWaitingDays(v.createdAt);
+    const checked = checkState[v._id] || v.checklist || [];
+    const evidenceDocs =
+      Array.isArray(v.documents) && v.documents.length > 0
+        ? v.documents
+        : [{ docType: 'Submitted listing package', url: v.property?.images?.[0]?.url || '' }];
+    const mapsQuery = encodeURIComponent(
+      v.property?.addressLine || `${v.property?.locality || ''}, ${v.property?.city || ''}`
+    );
+
+    return (
+      <article
+        key={v._id}
+        className="bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 flex flex-col gap-4"
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <AdminStatusBadge tone={waitingDays >= 7 ? 'warning' : 'mint'}>
+              <Clock className="w-3 h-3" />
+              {waitingDays} {waitingDays === 1 ? 'day' : 'days'} waiting
+            </AdminStatusBadge>
+            <span className="text-xs text-[#52655F]">
+              Status: {v.status === 'INFO_REQUESTED' ? 'Info requested' : v.status}
+            </span>
+          </div>
+
+          <div className="flex items-start gap-3">
+            {v.property?.images?.[0]?.url ? (
+              <img
+                src={v.property.images[0].url}
+                alt={v.property?.name || 'Property'}
+                className="w-16 h-16 rounded-lg object-cover shrink-0 border border-[#DEE5E1]"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-lg bg-[#E6F7F2] text-[#006A62] flex items-center justify-center font-heading font-semibold text-sm shrink-0">
+                {(v.property?.name || 'PR').slice(0, 2).toUpperCase()}
               </div>
             )}
+            <div className="min-w-0 flex-1 space-y-1">
+              <h2 className="font-heading text-base font-semibold text-[#06281F] leading-snug">
+                {v.property?.name || 'Unnamed property'}
+              </h2>
+              <p className="text-xs text-[#52655F]">
+                {v.property?.propertyType || 'HOSTEL'} · {v.property?.locality || ''},{' '}
+                {v.property?.city || 'India'}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-[#06281F] font-medium">
+                  {v.organization?.name || 'Organization'}
+                  {v.submittedBy?.fullName ? ` · ${v.submittedBy.fullName}` : ''}
+                </span>
+                <AdminStatusBadge
+                  tone={v.organization?.verificationStatus === 'VERIFIED' ? 'mint' : 'warning'}
+                >
+                  {v.organization?.verificationStatus === 'VERIFIED' ? 'KYC verified' : 'KYC pending'}
+                </AdminStatusBadge>
+              </div>
+            </div>
           </div>
-        ))}
+
+          <p className="text-xs text-[#52655F] tabular-nums">
+            Submitted {formatDateIN(v.createdAt)}
+            {v.notes ? ` · ${v.notes}` : ''}
+          </p>
+          {v.infoRequestReason && (
+            <div className="p-3 rounded-xl bg-[#FFF4DB] text-[#79510E] text-xs">
+              <strong>Info requested:</strong> {v.infoRequestReason}
+              {v.infoRequestMessage ? ` — ${v.infoRequestMessage}` : ''}
+            </div>
+          )}
+        </div>
+
+        {/* Submitted Evidence Chips */}
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-[#06281F]">Submitted evidence</span>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            {evidenceDocs.map((doc, idx) => (
+              <button
+                key={`${v._id}-doc-${idx}`}
+                type="button"
+                onClick={() => {
+                  setDocExpiry('');
+                  setDocSheet({
+                    docType: doc.docType || 'Evidence document',
+                    url: doc.url || '',
+                    propertyName: v.property?.name || 'Property',
+                  });
+                }}
+                className="min-h-[40px] px-3 rounded-full bg-[#F8FAF9] border border-[#DEE5E1] hover:border-[#006A62] inline-flex items-center gap-1.5 text-xs font-medium text-[#06281F] shrink-0 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#008B80]" />
+                {doc.docType || `Document ${idx + 1}`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 7-Item Verification Checklist */}
+        <div className="rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] p-3.5 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#06281F]">Verification checklist</span>
+            <span className="text-xs font-medium text-[#006A62] tabular-nums">
+              {checked.length} of {VERIFICATION_CHECKLIST.length} checked
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {VERIFICATION_CHECKLIST.map((item) => {
+              const isChecked = checked.includes(item);
+              return (
+                <label
+                  key={item}
+                  className="flex items-center gap-2 text-xs text-[#06281F] cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => toggleCheck(v._id, item)}
+                    className="w-4 h-4 accent-[#006A62] rounded"
+                  />
+                  <span>{item}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Address & Map Link */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52655F]">
+          <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+            <MapPin className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
+            {v.property?.addressLine || `${v.property?.locality || ''}, ${v.property?.city || ''}`}
+          </span>
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs font-semibold text-[#006A62] hover:underline inline-flex items-center gap-1 shrink-0"
+          >
+            Open in maps <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          <button
+            type="button"
+            disabled={decideMut.isPending}
+            onClick={() =>
+              decideMut.mutate({
+                id: v._id,
+                payload: { decision: 'APPROVE', checklist: checked },
+              })
+            }
+            className="min-h-[44px] px-3 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <Check className="w-4 h-4" /> Approve &amp; publish
+          </button>
+          <button
+            type="button"
+            disabled={decideMut.isPending}
+            onClick={() => {
+              setActionReason(INFO_REASONS[0]);
+              setActionMessage('');
+              setActionSheet({ id: v._id, mode: 'REQUEST_INFO', propertyName: v.property?.name || 'Property', checklist: checked });
+            }}
+            className="min-h-[44px] px-3 rounded-lg bg-[#E6F7F2] border border-[#D2E7DF] text-[#006A62] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-[#006A62]"
+          >
+            Request info
+          </button>
+          <button
+            type="button"
+            disabled={decideMut.isPending}
+            onClick={() => {
+              setActionReason(INFO_REASONS[0]);
+              setActionMessage('');
+              setActionSheet({ id: v._id, mode: 'REJECT', propertyName: v.property?.name || 'Property', checklist: checked });
+            }}
+            className="min-h-[44px] px-3 rounded-lg bg-[#FCEDEA] border border-[#FCEDEA] text-[#B42318] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+          >
+            <X className="w-4 h-4" /> Reject
+          </button>
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="hidden md:block">
+        <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
+          Verification queue
+        </h1>
+        <p className="text-xs text-[#52655F] mt-0.5">
+          Review property evidence, owner KYC documents, and re-submitted requests.
+        </p>
       </div>
+
+      <AdminSegmentedTabs
+        ariaLabel="Verification queue tabs"
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { key: 'properties', label: 'Properties', count: propertyQueue.length },
+          { key: 'kyc', label: 'Owner KYC', count: kycQueue.length },
+          { key: 'resubmitted', label: 'Re-submitted', count: resubmittedQueue.length },
+        ]}
+      />
+
+      {activeTab === 'properties' && (
+        <div className="flex flex-col gap-4">
+          {propertyQueue.length === 0 ? (
+            <div className="bg-white border border-[#DEE5E1] rounded-2xl p-8 text-center">
+              <h2 className="font-heading text-base font-semibold text-[#06281F]">
+                Nothing to verify
+              </h2>
+              <p className="text-xs text-[#52655F] mt-1">
+                All submitted property listings have been reviewed.
+              </p>
+            </div>
+          ) : (
+            propertyQueue.map(renderPropertyCard)
+          )}
+        </div>
+      )}
+
+      {activeTab === 'kyc' && (
+        <div className="flex flex-col gap-3">
+          {kycQueue.length === 0 ? (
+            <div className="bg-white border border-[#DEE5E1] rounded-2xl p-8 text-center">
+              <h2 className="font-heading text-base font-semibold text-[#06281F]">
+                No pending owner KYC
+              </h2>
+              <p className="text-xs text-[#52655F] mt-1">
+                All partner organizations are reviewed.
+              </p>
+            </div>
+          ) : (
+            kycQueue.map((org) => (
+              <article
+                key={org._id}
+                className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-heading text-base font-semibold text-[#06281F] truncate">
+                      {org.ownerUser?.fullName || org.name}
+                    </h2>
+                    <AdminStatusBadge tone="warning">
+                      {getWaitingDays(org.createdAt)} days waiting
+                    </AdminStatusBadge>
+                  </div>
+                  <p className="text-xs text-[#52655F]">
+                    {org.name} · {org.city || org.address?.city || 'India'}
+                  </p>
+                  <p className="text-xs text-[#52655F]">
+                    PAN: {org.panNumber || 'Submitted'} · GST: {org.gstNumber || 'Optional'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setKycSheetOrg(org)}
+                  className="min-h-[44px] px-4 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  Review KYC documents
+                </button>
+              </article>
+            ))
+          )}
+        </div>
+      )}
+
+      {activeTab === 'resubmitted' && (
+        <div className="flex flex-col gap-4">
+          {resubmittedQueue.length === 0 ? (
+            <div className="bg-white border border-[#DEE5E1] rounded-2xl p-8 text-center">
+              <h2 className="font-heading text-base font-semibold text-[#06281F]">
+                Nothing to verify
+              </h2>
+              <p className="text-xs text-[#52655F] mt-1">
+                No re-submitted listings or documents waiting for review.
+              </p>
+            </div>
+          ) : (
+            resubmittedQueue.map(renderPropertyCard)
+          )}
+        </div>
+      )}
+
+      {/* Signed Document Preview Sheet */}
+      <AdminSheet
+        open={Boolean(docSheet)}
+        onClose={() => setDocSheet(null)}
+        title={docSheet?.docType || 'Document preview'}
+        subtitle={`Signed preview · Watermarked for ${user?.fullName || 'Super Admin'}`}
+        maxWidth="max-w-md"
+      >
+        <div className="flex flex-col gap-4">
+          {docSheet?.url ? (
+            <div className="relative rounded-xl overflow-hidden border border-[#DEE5E1] bg-[#F8FAF9]">
+              <img
+                src={docSheet.url}
+                alt={docSheet.docType}
+                className="w-full max-h-72 object-contain"
+              />
+              <div className="px-3 py-2 bg-[#06281F]/80 text-[#C4DDD6] text-[11px] text-center">
+                {user?.fullName || 'Super Admin'} · {new Date().toLocaleDateString('en-IN')}
+              </div>
+            </div>
+          ) : (
+            <div className="p-6 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-xs text-[#52655F] text-center">
+              Document file is attached in the verification submission ({docSheet?.propertyName}).
+            </div>
+          )}
+
+          <label className="flex flex-col gap-1.5 text-xs">
+            <span className="font-medium text-[#06281F]">Document expiry date (optional)</span>
+            <input
+              type="date"
+              value={docExpiry}
+              onChange={(e) => setDocExpiry(e.target.value)}
+              className="min-h-[44px] rounded-lg border border-[#DEE5E1] px-3 text-sm text-[#06281F]"
+            />
+          </label>
+        </div>
+      </AdminSheet>
+
+      {/* Request Info / Reject Sheet */}
+      <AdminSheet
+        open={Boolean(actionSheet)}
+        onClose={() => setActionSheet(null)}
+        title={actionSheet?.mode === 'REJECT' ? 'Reject verification' : 'Request info'}
+        subtitle={actionSheet?.propertyName || ''}
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!actionSheet) return;
+            decideMut.mutate({
+              id: actionSheet.id,
+              payload: {
+                decision: actionSheet.mode,
+                reason: actionReason,
+                rejectionReason: actionMessage ? `${actionReason}: ${actionMessage}` : actionReason,
+                message: actionMessage,
+                checklist: actionSheet.checklist,
+              },
+            });
+          }}
+          className="flex flex-col gap-4"
+        >
+          <label className="flex flex-col gap-1.5 text-xs">
+            <span className="font-medium text-[#06281F]">Reason</span>
+            <select
+              value={actionReason}
+              onChange={(e) => setActionReason(e.target.value)}
+              className="min-h-[44px] rounded-lg border border-[#DEE5E1] px-3 text-sm text-[#06281F] bg-white"
+            >
+              {INFO_REASONS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-xs">
+            <span className="font-medium text-[#06281F]">Message to owner</span>
+            <textarea
+              rows={3}
+              value={actionMessage}
+              onChange={(e) => setActionMessage(e.target.value)}
+              placeholder="Explain what needs to be updated or re-uploaded"
+              className="rounded-lg border border-[#DEE5E1] px-3 py-2.5 text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={decideMut.isPending}
+            className={`min-h-[44px] rounded-lg text-sm font-semibold text-white cursor-pointer disabled:opacity-60 ${
+              actionSheet?.mode === 'REJECT' ? 'bg-[#B42318]' : 'bg-[#006A62] hover:bg-[#005142]'
+            }`}
+          >
+            {actionSheet?.mode === 'REJECT' ? 'Confirm rejection' : 'Send request'}
+          </button>
+        </form>
+      </AdminSheet>
+
+      {/* Owner KYC Review Sheet */}
+      <AdminSheet
+        open={Boolean(kycSheetOrg)}
+        onClose={() => setKycSheetOrg(null)}
+        title={`KYC · ${kycSheetOrg?.name || ''}`}
+        subtitle={kycSheetOrg?.ownerUser?.fullName || ''}
+        maxWidth="max-w-md"
+      >
+        {kycSheetOrg && (
+          <div className="flex flex-col gap-4">
+            <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-xs space-y-1.5">
+              <div className="flex justify-between gap-2">
+                <span className="text-[#52655F]">Contact email</span>
+                <span className="font-medium text-[#06281F]">{kycSheetOrg.contactEmail || kycSheetOrg.ownerUser?.email}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#52655F]">Contact phone</span>
+                <span className="font-medium text-[#06281F]">{kycSheetOrg.contactPhone || kycSheetOrg.ownerUser?.phone}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#52655F]">PAN number</span>
+                <span className="font-medium text-[#06281F]">{kycSheetOrg.panNumber || 'Not provided'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#52655F]">GST number</span>
+                <span className="font-medium text-[#06281F]">{kycSheetOrg.gstNumber || 'Not provided'}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={kycMut.isPending}
+                onClick={() => kycMut.mutate({ id: kycSheetOrg._id, verificationStatus: 'VERIFIED' })}
+                className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold hover:bg-[#005142] cursor-pointer"
+              >
+                Approve KYC
+              </button>
+              <button
+                type="button"
+                disabled={kycMut.isPending}
+                onClick={() => kycMut.mutate({ id: kycSheetOrg._id, verificationStatus: 'REJECTED' })}
+                className="min-h-[44px] rounded-lg bg-[#FCEDEA] text-[#B42318] text-sm font-semibold cursor-pointer"
+              >
+                Reject KYC
+              </button>
+            </div>
+          </div>
+        )}
+      </AdminSheet>
     </div>
   );
 }
 
 export function AdminTeamPage() {
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuthStore();
   const q = useQuery({ queryKey: ['admin', 'team'], queryFn: adminService.listTeam });
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [roleTarget, setRoleTarget] = useState(null);
+  const [statusTarget, setStatusTarget] = useState(null);
   const [form, setForm] = useState({
     fullName: '',
     email: '',
@@ -80,7 +568,8 @@ export function AdminTeamPage() {
   const addMut = useMutation({
     mutationFn: adminService.createTeamMember,
     onSuccess: () => {
-      toast.success('Internal team member created!');
+      toast.success('Internal team member added');
+      setInviteOpen(false);
       setForm({ fullName: '', email: '', phone: '', password: '', role: 'PLATFORM_OPERATIONS' });
       queryClient.invalidateQueries({ queryKey: ['admin', 'team'] });
     },
@@ -90,80 +579,227 @@ export function AdminTeamPage() {
   const updateMut = useMutation({
     mutationFn: ({ id, payload }) => adminService.updateTeamMember(id, payload),
     onSuccess: () => {
-      toast.success('Team member updated!');
+      toast.success('Team member updated');
+      setRoleTarget(null);
+      setStatusTarget(null);
       queryClient.invalidateQueries({ queryKey: ['admin', 'team'] });
     },
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   if (q.isLoading) return <PageSkeleton rows={3} />;
   const team = q.data?.team || [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Hostelzzz Internal Team</h1>
-          <p className="text-xs text-[#64748B]">Manage employee roles, access status & portal task responsibilities</p>
+        <div className="hidden md:block">
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Internal team</h1>
+          <p className="text-xs text-[#52655F] mt-0.5">Manage employee roles, access status, and responsibilities.</p>
         </div>
+        <button type="button" onClick={() => setInviteOpen(true)} className="ml-auto min-h-[40px] px-4 rounded-full bg-[#006A62] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+          <Plus className="w-4 h-4" /> Invite team member
+        </button>
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          addMut.mutate(form);
-        }}
-        className="hz-card p-4 grid grid-cols-1 sm:grid-cols-5 gap-2.5"
-      >
-        <input required placeholder="Full Name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-        <input required type="email" placeholder="Work Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-        <input required placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs">
-          {['SUPER_ADMIN', 'PLATFORM_MANAGER', 'PLATFORM_SALES', 'PLATFORM_ONBOARDING', 'PLATFORM_OPERATIONS', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE'].map((r) => (
-            <option key={r} value={r}>{r}</option>
-          ))}
-        </select>
-        <div className="flex gap-2">
-          <input required type="password" placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-          <button type="submit" className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold shrink-0 cursor-pointer">
-            Add
-          </button>
-        </div>
-      </form>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]">
+        Team members sign in with their own credentials. Passwords are never shown after creation.
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {team.map((m) => (
-          <div key={m._id} className="hz-card p-4 text-xs space-y-2.5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[#008B80]">{m.roles?.join(', ')}</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${m.status === 'ACTIVE' ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-rose-50 text-[#DC2626]'}`}>
-                  {m.status || 'ACTIVE'}
+          <article key={m._id} className="bg-white border border-[#DEE5E1] rounded-2xl p-4 text-xs flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] font-heading font-semibold text-xs inline-flex items-center justify-center shrink-0">
+                  {getInitials(m.fullName, 'TM')}
                 </span>
+                <div className="min-w-0">
+                  <div className="font-heading font-semibold text-sm text-[#06281F] truncate">
+                    {m.fullName} {m._id === currentUser?._id ? '(you)' : ''}
+                  </div>
+                  <div className="text-[#52655F] font-mono text-[11px] truncate">{maskEmail(m.email)}</div>
+                </div>
               </div>
-              <div className="font-heading font-bold text-base text-[#101820] mt-1">{m.fullName}</div>
-              <div className="text-[#64748B]">{m.email} • {m.phone}</div>
+              <AdminStatusBadge tone={m.status === 'ACTIVE' ? 'mint' : 'error'}>{m.status || 'ACTIVE'}</AdminStatusBadge>
             </div>
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <select
-                aria-label={`Role for ${m.fullName}`}
-                value={m.roles?.[0] || 'PLATFORM_OPERATIONS'}
-                onChange={(e) => updateMut.mutate({ id: m._id, payload: { roles: [e.target.value] } })}
-                className="px-2 py-1 rounded-lg border border-slate-200 bg-[#F3FFF9] font-semibold"
-              >
-                {['SUPER_ADMIN', 'PLATFORM_MANAGER', 'PLATFORM_SALES', 'PLATFORM_ONBOARDING', 'PLATFORM_OPERATIONS', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE'].map((r) => (
-                  <option key={r} value={r}>{r}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => updateMut.mutate({ id: m._id, payload: { status: m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } })}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold cursor-pointer"
-              >
+            <div className="flex flex-wrap gap-1.5">
+              <AdminStatusBadge tone="neutral">{m.roles?.join(', ')}</AdminStatusBadge>
+              {m.mfaEnabled && <AdminStatusBadge tone="forest">2-step on</AdminStatusBadge>}
+            </div>
+            <div className="flex gap-2 pt-1 mt-auto">
+              <button type="button" onClick={() => setRoleTarget({ ...m, nextRole: m.roles?.[0] || 'PLATFORM_OPERATIONS' })} className="flex-1 min-h-[38px] rounded-lg bg-[#E6F7F2] text-[#006A62] font-semibold cursor-pointer">
+                Change role
+              </button>
+              <button type="button" onClick={() => setStatusTarget(m)} className="min-h-[38px] px-3 rounded-lg border border-[#DEE5E1] text-[#06281F] font-semibold cursor-pointer">
                 {m.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
               </button>
             </div>
-          </div>
+          </article>
         ))}
       </div>
+
+      <AdminSheet open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite team member" maxWidth="max-w-md">
+        <form onSubmit={(e) => { e.preventDefault(); addMut.mutate(form); }} className="flex flex-col gap-3 text-xs">
+          <input required placeholder="Full name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+          <input required type="email" placeholder="Work email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+          <input required placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
+            {['SUPER_ADMIN', 'PLATFORM_MANAGER', 'PLATFORM_SALES', 'PLATFORM_ONBOARDING', 'PLATFORM_OPERATIONS', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE'].map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+          <input required type="password" placeholder="Temporary password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+          <button type="submit" disabled={addMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+            Add team member
+          </button>
+        </form>
+      </AdminSheet>
+
+      <AdminSheet open={Boolean(roleTarget)} onClose={() => setRoleTarget(null)} title={`Change role · ${roleTarget?.fullName || ''}`} maxWidth="max-w-sm">
+        {roleTarget && (
+          <div className="flex flex-col gap-3 text-xs">
+            <select value={roleTarget.nextRole} onChange={(e) => setRoleTarget({ ...roleTarget, nextRole: e.target.value })} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
+              {['SUPER_ADMIN', 'PLATFORM_MANAGER', 'PLATFORM_SALES', 'PLATFORM_ONBOARDING', 'PLATFORM_OPERATIONS', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE'].map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+            <button type="button" onClick={() => updateMut.mutate({ id: roleTarget._id, payload: { roles: [roleTarget.nextRole] } })} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Save role
+            </button>
+          </div>
+        )}
+      </AdminSheet>
+
+      <AdminConfirmDialog
+        open={Boolean(statusTarget)}
+        onClose={() => setStatusTarget(null)}
+        title={`${statusTarget?.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} ${statusTarget?.fullName}?`}
+        message="At least one active super admin is always required."
+        confirmLabel="Confirm"
+        destructive={statusTarget?.status === 'ACTIVE'}
+        onConfirm={() => updateMut.mutate({ id: statusTarget._id, payload: { status: statusTarget.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } })}
+      />
+    </div>
+  );
+}
+
+export function AdminAuditLogsPage() {
+  const [search, setSearch] = useState('');
+  const [chip, setChip] = useState('all');
+  const [detail, setDetail] = useState(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportReason, setExportReason] = useState('');
+
+  const q = useQuery({ queryKey: ['admin', 'resource', 'audit-logs'], queryFn: () => adminService.listResource('audit-logs') });
+
+  if (q.isLoading) return <PageSkeleton rows={4} />;
+  const logs = q.data?.items || [];
+  const filtered = logs.filter((l) => {
+    const act = String(l.action || '').toUpperCase();
+    if (chip === 'sensitive' && !/(REVEAL|SUSPEND|RESET|EXPORT|RESTRICT|OVERRIDE|DISPUTE)/.test(act)) return false;
+    if (chip === 'settings' && !/(SETTING|PLAN|COMMISSION|ROLE)/.test(act)) return false;
+    if (chip === 'security' && !/(LOGIN|SESSION|TEAM|SUSPEND|ROLE)/.test(act)) return false;
+    if (!search.trim()) return true;
+    const needle = search.toLowerCase();
+    return [l.action, l.resourceType, l.actor?.fullName, l.actor?.email, l.description].some((v) => String(v || '').toLowerCase().includes(needle));
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="hidden md:block">
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Audit log</h1>
+          <p className="text-xs text-[#52655F] mt-0.5">Immutable security and governance activity trail.</p>
+        </div>
+        <button type="button" onClick={() => setExportOpen(true)} className="ml-auto min-h-[40px] px-4 rounded-full bg-[#06281F] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+          <Download className="w-3.5 h-3.5 text-[#02D8B4]" /> Export CSV
+        </button>
+      </div>
+
+      <div className="p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]">
+        Entries are permanent and can&apos;t be edited or deleted.
+      </div>
+
+      <label className="relative flex items-center">
+        <Search className="w-4 h-4 text-[#52655F] absolute left-3.5 pointer-events-none" />
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search action, actor or resource" className="w-full min-h-[44px] bg-white border border-[#DEE5E1] rounded-xl pl-10 pr-3.5 text-sm focus:outline-none focus:border-[#006A62]" />
+      </label>
+
+      <AdminFilterChips
+        ariaLabel="Filter audit logs"
+        activeKey={chip}
+        onChange={setChip}
+        items={[
+          { key: 'all', label: 'All', count: logs.length },
+          { key: 'sensitive', label: 'Sensitive' },
+          { key: 'settings', label: 'Settings & pricing' },
+          { key: 'security', label: 'Security' },
+        ]}
+      />
+
+      <div className="bg-white border border-[#DEE5E1] rounded-2xl divide-y divide-[#DEE5E1]">
+        {filtered.map((l) => (
+          <button
+            key={l._id}
+            type="button"
+            onClick={() => setDetail(l)}
+            className="w-full text-left p-4 hover:bg-[#F8FAF9] flex items-start justify-between gap-3 cursor-pointer"
+          >
+            <div className="min-w-0">
+              <div className="font-mono text-xs font-semibold text-[#06281F] truncate">{l.action}</div>
+              <div className="text-xs text-[#52655F] mt-0.5 truncate">
+                {l.actor?.fullName || l.actorEmail || 'System'} · {l.resourceType}
+              </div>
+            </div>
+            <span className="text-[11px] text-[#52655F] shrink-0 tabular-nums">{formatDateIN(l.createdAt)}</span>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <div className="p-8 text-center text-xs text-[#52655F]">No entries match your filters.</div>
+        )}
+      </div>
+
+      <AdminSheet open={Boolean(detail)} onClose={() => setDetail(null)} title="Entry detail" subtitle={detail?.action || ''} maxWidth="max-w-md">
+        {detail && (
+          <div className="space-y-2 text-xs">
+            <div className="p-3 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] space-y-1">
+              <div>Actor: <strong>{detail.actor?.fullName || detail.actorEmail || 'System'}</strong></div>
+              <div>Resource: <strong>{detail.resourceType}</strong> ({detail.resourceId || '—'})</div>
+              <div>Timestamp: <strong>{formatDateIN(detail.createdAt)}</strong></div>
+              <div>Status: <strong>{detail.status || 'SUCCESS'}</strong></div>
+            </div>
+            {detail.changes && (
+              <pre className="p-3 rounded-xl bg-[#06281F] text-[#C4DDD6] text-[11px] overflow-x-auto">
+                {JSON.stringify(detail.changes, null, 2)}
+              </pre>
+            )}
+          </div>
+        )}
+      </AdminSheet>
+
+      <AdminSheet open={exportOpen} onClose={() => setExportOpen(false)} title="Export filtered audit log" maxWidth="max-w-sm">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await adminService.logAuditAction({ action: 'EXPORT_AUDIT_LOG', resourceType: 'AuditLog', description: exportReason });
+            } catch {
+              // non-blocking
+            }
+            adminService.downloadExport('audit-logs', 'csv');
+            setExportOpen(false);
+            setExportReason('');
+            toast.success('Audit log export generated');
+          }}
+          className="flex flex-col gap-3 text-xs"
+        >
+          <input required placeholder="Reason for export *" value={exportReason} onChange={(e) => setExportReason(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+          <button type="submit" className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+            Export CSV
+          </button>
+        </form>
+      </AdminSheet>
     </div>
   );
 }
@@ -174,14 +810,21 @@ export function AdminSettingsPage() {
     queryKey: ['admin', 'settings'],
     queryFn: () => adminService.listResource('settings'),
   });
-  const [key, setKey] = useState('commission_rate_percent');
-  const [value, setValue] = useState('15');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const [editItem, setEditItem] = useState(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [newKey, setNewKey] = useState('');
+  const [newValue, setNewValue] = useState('');
+  const [newCategory, setNewCategory] = useState('GENERAL');
 
   const saveMut = useMutation({
     mutationFn: adminService.upsertSetting,
     onSuccess: () => {
-      toast.success('Platform setting saved!');
+      toast.success('Platform setting saved & audited');
+      setEditItem(null);
+      setAddOpen(false);
+      setNewKey('');
+      setNewValue('');
       queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -189,74 +832,95 @@ export function AdminSettingsPage() {
 
   if (q.isLoading) return <PageSkeleton rows={3} />;
   const allItems = q.data?.items || [];
-  const categories = ['ALL', ...Array.from(new Set(allItems.map((s) => s.category || 'GENERAL')))];
-  const items = categoryFilter === 'ALL' ? allItems : allItems.filter((s) => (s.category || 'GENERAL') === categoryFilter);
+  const filtered = allItems.filter((s) => {
+    if (!search.trim()) return true;
+    const needle = search.toLowerCase();
+    return [s.key, s.description, s.category, String(s.value)].some((v) => String(v || '').toLowerCase().includes(needle));
+  });
+
+  const grouped = filtered.reduce((acc, s) => {
+    const cat = s.category || 'GENERAL';
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(s);
+    return acc;
+  }, {});
+
+  const parseVal = (raw) => (raw === 'true' ? true : raw === 'false' ? false : raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw);
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-heading text-2xl font-extrabold text-[#101820] flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-[#006A62]" /> Platform General Settings & Rules
-        </h1>
-        <p className="text-xs text-[#64748B]">Configure branding, payment gateways, booking hold windows, verification & notifications</p>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategoryFilter(cat)}
-            className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-              categoryFilter === cat ? 'bg-[#06281F] text-white' : 'bg-white border border-slate-200 text-[#64748B]'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const parsedVal = value === 'true' ? true : value === 'false' ? false : !Number.isNaN(Number(value)) ? Number(value) : value;
-          saveMut.mutate({ key, value: parsedVal, category: categoryFilter === 'ALL' ? 'GENERAL' : categoryFilter });
-        }}
-        className="hz-card p-4 flex flex-wrap gap-3"
-      >
-        <input required placeholder="Setting Key" value={key} onChange={(e) => setKey(e.target.value)} className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
-        <input required placeholder="Value" value={value} onChange={(e) => setValue(e.target.value)} className="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-        <button type="submit" className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold cursor-pointer">
-          Save Setting
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="hidden md:block">
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F] flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[#006A62]" /> Platform settings
+          </h1>
+          <p className="text-xs text-[#52655F] mt-0.5">Reservations, cancellations, billing, privacy, and general platform rules.</p>
+        </div>
+        <button type="button" onClick={() => setAddOpen(true)} className="ml-auto min-h-[40px] px-4 rounded-full bg-[#006A62] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+          <Plus className="w-4 h-4" /> Add setting
         </button>
-      </form>
+      </div>
 
-      <div className="hz-card divide-y divide-slate-100">
-        {items.map((s) => (
-          <div key={s._id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-bold text-[#06281F]">{s.key}</span>
-                <span className="px-2 py-0.5 rounded bg-slate-100 text-[#64748B] text-[10px] font-bold">{s.category || 'GENERAL'}</span>
-              </div>
-              <div className="text-[#64748B] mt-0.5">{s.description || s.category}</div>
+      <label className="relative flex items-center">
+        <Search className="w-4 h-4 text-[#52655F] absolute left-3.5 pointer-events-none" />
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings" className="w-full min-h-[44px] bg-white border border-[#DEE5E1] rounded-xl pl-10 pr-3.5 text-sm focus:outline-none focus:border-[#006A62]" />
+      </label>
+
+      <div className="space-y-4">
+        {Object.entries(grouped).map(([category, list]) => (
+          <section key={category} className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden">
+            <div className="px-4 py-3 bg-[#F8FAF9] border-b border-[#DEE5E1] flex items-center justify-between">
+              <h2 className="font-heading text-sm font-semibold text-[#06281F]">{category}</h2>
+              <span className="text-[11px] text-[#52655F] tabular-nums">{list.length}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-[#E6F7F2] font-bold text-[#008B80]">{String(s.value)}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setKey(s.key);
-                  setValue(String(s.value));
-                }}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold text-[#06281F] cursor-pointer"
-              >
-                Edit
-              </button>
+            <div className="divide-y divide-[#DEE5E1]">
+              {list.map((s) => (
+                <button
+                  key={s._id}
+                  type="button"
+                  onClick={() => setEditItem({ ...s, draftValue: typeof s.value === 'object' ? JSON.stringify(s.value) : String(s.value) })}
+                  className="w-full text-left px-4 py-3.5 hover:bg-[#F8FAF9] flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono text-xs font-semibold text-[#06281F] truncate">{s.key}</div>
+                    {s.description && <div className="text-xs text-[#52655F] truncate mt-0.5">{s.description}</div>}
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold shrink-0 max-w-[160px] truncate">
+                    {typeof s.value === 'object' ? `${Array.isArray(s.value) ? s.value.length : 'Obj'} items` : String(s.value)}
+                  </span>
+                </button>
+              ))}
             </div>
-          </div>
+          </section>
         ))}
       </div>
+
+      <AdminSheet open={Boolean(editItem)} onClose={() => setEditItem(null)} title="Edit setting" subtitle={editItem?.key || ''} maxWidth="max-w-md">
+        {editItem && (
+          <form onSubmit={(e) => { e.preventDefault(); saveMut.mutate({ key: editItem.key, value: parseVal(editItem.draftValue), category: editItem.category || 'GENERAL', description: editItem.description || '' }); }} className="flex flex-col gap-3 text-xs">
+            <label className="block">
+              <span className="font-medium text-[#06281F]">New value</span>
+              <input required value={editItem.draftValue} onChange={(e) => setEditItem({ ...editItem, draftValue: e.target.value })} className="mt-1 w-full min-h-[44px] px-3 rounded-lg border border-[#DEE5E1] text-sm" />
+            </label>
+            <button type="submit" disabled={saveMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Save &amp; audit
+            </button>
+          </form>
+        )}
+      </AdminSheet>
+
+      <AdminSheet open={addOpen} onClose={() => setAddOpen(false)} title="Add platform setting" maxWidth="max-w-md">
+        <form onSubmit={(e) => { e.preventDefault(); saveMut.mutate({ key: newKey, value: parseVal(newValue), category: newCategory }); }} className="flex flex-col gap-3 text-xs">
+          <input required placeholder="Setting key (snake_case)" value={newKey} onChange={(e) => setNewKey(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] font-mono" />
+          <input required placeholder="Value" value={newValue} onChange={(e) => setNewValue(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+          <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
+            {['GENERAL', 'BOOKING', 'COMMISSION', 'PAYMENT', 'FOOD', 'PRIVACY'].map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <button type="submit" disabled={saveMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+            Save setting
+          </button>
+        </form>
+      </AdminSheet>
     </div>
   );
 }
@@ -770,12 +1434,12 @@ export function AdminResourceExplorerPage({ resource, title }) {
           <p className="text-xs text-[#64748B]">{rows.length} of {allRows.length} records displayed</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a href={adminService.getExportUrl(resource, 'csv')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1">
+          <button type="button" onClick={() => adminService.downloadExport(resource, 'csv')} className="px-3 py-1.5 rounded-lg bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> CSV
-          </a>
-          <a href={adminService.getExportUrl(resource, 'xlsx')} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white text-xs font-bold inline-flex items-center gap-1">
+          </button>
+          <button type="button" onClick={() => adminService.downloadExport(resource, 'xlsx')} className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> Excel
-          </a>
+          </button>
         </div>
       </div>
 

@@ -51,10 +51,12 @@ import {
   transferResidentCtrl,
   updateAnnouncementCtrl,
   updateBedCtrl,
+  updateBrandCtrl,
   updateOwnerComplaintCtrl,
   updateOwnerOfferCtrl,
   updateOwnerSettingsCtrl,
   updatePropertyCtrl,
+  updateRoomCtrl,
   updateServiceRequestCtrl,
   updateStaffCtrl,
   upsertFoodMenuCtrl,
@@ -87,6 +89,7 @@ router.get('/organizations/current', ...withTenant, (req, res) =>
 
 router.get('/brands', ...withTenant, requirePermission('owner:properties'), listBrandsCtrl);
 router.post('/brands', ...withTenant, requirePermission('owner:properties'), createBrandCtrl);
+router.patch('/brands/:brandId', ...withTenant, requirePermission('owner:properties'), updateBrandCtrl);
 
 router.get('/owner/properties', ...withTenant, requirePermission('owner:properties'), listPropertiesCtrl);
 router.post(
@@ -113,6 +116,7 @@ router.post(
   validate({ body: createRoomSchema }),
   createRoomCtrl
 );
+router.patch('/rooms/:roomId', ...withTenant, requirePermission('owner:inventory'), updateRoomCtrl);
 router.patch('/beds/:bedId', ...withTenant, requirePermission('owner:inventory'), updateBedCtrl);
 
 router.get('/owner/bookings', ...withTenant, requirePermission('owner:bookings'), listOwnerBookingsCtrl);

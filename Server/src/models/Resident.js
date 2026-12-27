@@ -30,6 +30,7 @@ const residentSchema = new mongoose.Schema(
     ],
     inviteTokenHash: { type: String, select: false },
     inviteStatus: { type: String, enum: ['NONE', 'INVITED', 'ACTIVATED'], default: 'NONE' },
+    myStayRestricted: { type: Boolean, default: false },
     status: { type: String, enum: ['UPCOMING', 'ACTIVE', 'NOTICE_PERIOD', 'CHECKED_OUT'], default: 'ACTIVE', index: true },
   },
   { timestamps: true }

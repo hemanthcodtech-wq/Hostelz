@@ -1,6 +1,7 @@
 import api from './api';
 import { appEnv } from '../config/env';
 import { buildStandaloneCsvUrl } from '../demo/standaloneApiAdapter';
+import { downloadAuthenticatedFile } from '../utils/download';
 
 export const adminService = {
   getOverview: async (params) => (await api.get('/admin/overview', { params })).data.data,
@@ -47,8 +48,21 @@ export const adminService = {
   listRoles: async () => (await api.get('/admin/roles')).data.data,
   upsertRole: async (payload) => (await api.post('/admin/roles', payload)).data.data,
   upsertSetting: async (payload) => (await api.post('/admin/settings', payload)).data.data,
-  getExportUrl: (resource, format = 'csv') =>
-    appEnv.standaloneDemo
-      ? buildStandaloneCsvUrl('admin', resource)
-      : `${appEnv.apiBaseUrl}/admin/reports/${resource}?format=${format}`,
+  resetUserSessions: async (userId) => (await api.post(`/admin/users/${userId}/reset-sessions`)).data.data,
+  sendDirectNotice: async (payload) => (await api.post('/admin/notify', payload)).data.data,
+  logAuditAction: async (payload) => (await api.post('/admin/audit-action', payload)).data.data,
+  getExportUrl: (resource, format = 'csv', extraQuery = {}) => {
+    if (appEnv.standaloneDemo) return buildStandaloneCsvUrl('admin', resource);
+    const qs = new URLSearchParams({ format, ...extraQuery });
+    return `${appEnv.apiBaseUrl}/admin/reports/${resource}?${qs.toString()}`;
+  },
+  downloadExport: (resource, format = 'csv', extraQuery = {}) => {
+    const qs = new URLSearchParams({ format, ...extraQuery });
+    return downloadAuthenticatedFile(
+      appEnv.standaloneDemo
+        ? buildStandaloneCsvUrl('admin', resource)
+        : `/admin/reports/${resource}?${qs.toString()}`,
+      `admin-${resource}.${format}`
+    );
+  },
 };

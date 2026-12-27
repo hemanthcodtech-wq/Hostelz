@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, CreditCard, Star } from 'lucide-react';
@@ -19,6 +19,7 @@ export default function BookingDetailPage() {
   const [gatewayMessage, setGatewayMessage] = useState('');
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const attemptRef = useRef(0);
 
   const detailQuery = useQuery({
     queryKey: ['bookings', bookingId],
@@ -26,11 +27,13 @@ export default function BookingDetailPage() {
   });
 
   const payMutation = useMutation({
-    mutationFn: () =>
-      paymentService.createOrder(
+    mutationFn: () => {
+      attemptRef.current += 1;
+      return paymentService.createOrder(
         { purpose: 'BOOKING_ADVANCE', targetId: bookingId },
-        `PAY-BKG-${bookingId}`
-      ),
+        `PAY-BKG-${bookingId}-${attemptRef.current}`
+      );
+    },
     onSuccess: async (order) => {
       if (order.demoCompleted) {
         await paymentService.verifyOrder({
@@ -101,7 +104,7 @@ export default function BookingDetailPage() {
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-5">
       <button
         type="button"
-        onClick={() => navigate(-1)}
+        onClick={() => navigate('/bookings')}
         className="inline-flex items-center gap-1.5 text-sm font-medium text-[#06281F] hover:text-[#006A62] cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" /> Back to My Bookings
@@ -258,17 +261,22 @@ export default function BookingDetailPage() {
           />
           <button
             type="button"
-            onClick={() =>
+            disabled={reviewMutation.isPending || comment.trim().length === 0}
+            onClick={() => {
+              if (!comment.trim()) {
+                toast.error('Please write a short comment before submitting your review.');
+                return;
+              }
               reviewMutation.mutate({
                 propertyId: booking.property._id,
                 bookingId: booking._id,
                 rating,
-                comment,
-              })
-            }
-            className="px-5 py-2.5 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer"
+                comment: comment.trim(),
+              });
+            }}
+            className="px-5 py-2.5 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
           >
-            Submit Review
+            {reviewMutation.isPending ? 'Submitting...' : 'Submit Review'}
           </button>
         </div>
       )}

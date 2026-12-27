@@ -386,7 +386,8 @@ export async function ownerDecisionOnBooking({ organizationId, bookingId, decisi
   const session = await mongoose.startSession();
   let updated;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const booking = await Booking.findOne({ _id: bookingId, organization: organizationId }).session(session);
     if (!booking) throw notFound('Booking not found');
     if (![BOOKING_STATUS.PENDING_APPROVAL, BOOKING_STATUS.HOLD].includes(booking.status)) {
@@ -405,16 +406,19 @@ export async function ownerDecisionOnBooking({ organizationId, bookingId, decisi
       booking.holdExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h payment completion window
       await booking.save({ session });
 
-      await Bed.findByIdAndUpdate(
-        booking.bed,
+      const lockedBed = await Bed.findOneAndUpdate(
+        { _id: booking.bed, currentBooking: booking._id },
         {
           $set: {
             status: nextStatus === BOOKING_STATUS.CONFIRMED ? BED_STATUS.CONFIRMED : BED_STATUS.HELD,
             holdExpiresAt: nextStatus === BOOKING_STATUS.CONFIRMED ? null : booking.holdExpiresAt,
           },
         },
-        { session }
+        { new: true, session }
       );
+      if (!lockedBed) {
+        throw conflict('Bed is no longer held for this booking');
+      }
     } else {
       booking.status = BOOKING_STATUS.REJECTED;
       booking.rejectionReason = reason || 'Rejected by property owner';
@@ -439,8 +443,10 @@ export async function ownerDecisionOnBooking({ organizationId, bookingId, decisi
 
     await syncPropertyBedCounts(booking.property, session);
     updated = booking;
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   await notifyUser({
     userId: updated.customer,
@@ -492,7 +498,8 @@ export async function cancelCustomerBooking(userId, bookingId, reason = '') {
   const session = await mongoose.startSession();
   let cancelled;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const booking = await Booking.findOne({ _id: bookingId, customer: userId }).session(session);
     if (!booking) throw notFound('Booking not found');
     if (
@@ -552,8 +559,10 @@ export async function cancelCustomerBooking(userId, bookingId, reason = '') {
 
     await syncPropertyBedCounts(booking.property, session);
     cancelled = booking;
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   emitToInventory(cancelled.property.toString(), 'inventory:updated', { propertyId: cancelled.property.toString() });
   emitToOrganization(cancelled.organization.toString(), 'booking:updated', cancelled);
@@ -777,7 +786,10 @@ export async function releaseExpiredBookingHolds() {
     try {
       await session.withTransaction(async () => {
         const booking = await Booking.findById(hold.booking).session(session);
-        if (booking && [BOOKING_STATUS.HOLD, BOOKING_STATUS.APPROVED].includes(booking.status)) {
+        if (
+          booking &&
+          [BOOKING_STATUS.HOLD, BOOKING_STATUS.PENDING_APPROVAL, BOOKING_STATUS.APPROVED].includes(booking.status)
+        ) {
           booking.status = BOOKING_STATUS.EXPIRED;
           await booking.save({ session });
         }

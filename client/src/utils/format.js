@@ -48,3 +48,31 @@ export function getErrorMessage(error, fallback = 'Something went wrong. Please 
     fallback
   );
 }
+
+export function getInitials(name, fallback = 'HZ') {
+  const cleaned = String(name || '').trim();
+  if (!cleaned) return fallback;
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+export function maskPhone(phone) {
+  const raw = String(phone || '').trim();
+  if (!raw) return 'Not provided';
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 6) return '••••••';
+  const prefix = digits.length > 10 ? `+${digits.slice(0, digits.length - 10)} ${digits.slice(-10, -8)}` : digits.slice(0, 2);
+  const tail = digits.slice(-3);
+  return `${prefix}•••••${tail}`;
+}
+
+export function maskEmail(email) {
+  const raw = String(email || '').trim();
+  if (!raw || !raw.includes('@')) return 'Not provided';
+  const [local, domain] = raw.split('@');
+  const head = local.slice(0, Math.min(3, local.length));
+  return `${head}•••@${domain}`;
+}

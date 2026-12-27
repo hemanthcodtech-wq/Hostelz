@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -227,6 +227,24 @@ export default function ExplorePage() {
   const [viewMode, setViewMode] = useState('LIST'); // 'LIST' | 'MAP'
   const [selectedPinId, setSelectedPinId] = useState(null);
   const [userCoords, setUserCoords] = useState(null);
+  const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || '');
+  const debounceRef = useRef(null);
+
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+  }, []);
+
+  const handleSearchChange = (value) => {
+    setSearchDraft(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (!value) next.delete('q');
+      else next.set('q', String(value));
+      next.set('page', '1');
+      setSearchParams(next, { replace: true });
+    }, 300);
+  };
 
   const hasGeoBounds = ['swLng', 'swLat', 'neLng', 'neLat'].every((k) => Boolean(searchParams.get(k)));
   const hasRadius = Boolean(searchParams.get('lat') && searchParams.get('lng'));
@@ -408,15 +426,15 @@ export default function ExplorePage() {
             <input
               id="explore-mobile-search"
               type="search"
-              value={filters.q}
-              onChange={(e) => updateFilter('q', e.target.value)}
+              value={searchDraft}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search city, area or landmark"
               className="w-full bg-transparent border-0 p-0 text-[#06281F] placeholder:text-[#52655F] text-sm focus:outline-none"
             />
-            {filters.q && (
+            {searchDraft && (
               <button
                 type="button"
-                onClick={() => updateFilter('q', '')}
+                onClick={() => handleSearchChange('')}
                 aria-label="Clear search"
                 className="w-8 h-8 rounded-full bg-[#F3FFF9] text-[#52655F] flex items-center justify-center shrink-0 cursor-pointer"
               >
@@ -428,7 +446,7 @@ export default function ExplorePage() {
       </header>
 
       {/* 2. Sticky 3-Button Search Control Toolbar (Filters | Sort | Map view) */}
-      <div className="sticky top-0 z-30 bg-white border-b border-[#DEE5E1] px-4 md:px-6 lg:px-8 py-2.5 lg:hidden">
+      <div className="sticky top-0 md:top-[75px] z-30 bg-white border-b border-[#DEE5E1] px-4 md:px-6 lg:px-8 py-2.5 lg:hidden">
         <div className="grid grid-cols-3 gap-2 max-w-[1440px] mx-auto">
           <button
             type="button"
@@ -445,7 +463,7 @@ export default function ExplorePage() {
               aria-label="Sort results"
               value={filters.sort}
               onChange={(e) => updateFilter('sort', e.target.value)}
-              className="bg-transparent border-0 p-0 text-xs font-medium text-[#06281F] focus:outline-none truncate max-w-[82px] cursor-pointer"
+              className="w-full min-w-0 bg-transparent border-0 p-0 text-xs font-medium text-[#06281F] focus:outline-none cursor-pointer"
             >
               <option value="featured">Recommended</option>
               <option value="rent_asc">Low to high</option>
@@ -482,15 +500,15 @@ export default function ExplorePage() {
             <input
               id="explore-desktop-search"
               type="search"
-              value={filters.q}
-              onChange={(e) => updateFilter('q', e.target.value)}
+              value={searchDraft}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search city, area or landmark"
               className="w-full pl-11 pr-10 py-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
             />
-            {filters.q && (
+            {searchDraft && (
               <button
                 type="button"
-                onClick={() => updateFilter('q', '')}
+                onClick={() => handleSearchChange('')}
                 aria-label="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-[#52655F] cursor-pointer"
               >

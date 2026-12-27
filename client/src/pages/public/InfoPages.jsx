@@ -443,10 +443,10 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                 </p>
                 {isPrivacy && (
                   <a
-                    href="mailto:privacy@hostelzzz.example"
+                    href="mailto:privacy@hostelzzz.in"
                     className="font-medium text-sm text-[#006A62] underline w-fit hover:text-[#06281F]"
                   >
-                    privacy@hostelzzz.example
+                    privacy@hostelzzz.in
                   </a>
                 )}
               </div>

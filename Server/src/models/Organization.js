@@ -22,6 +22,7 @@ const organizationSchema = new mongoose.Schema(
       default: 'PENDING',
       index: true,
     },
+    assignedExecutive: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     status: {
       type: String,
       enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE'],

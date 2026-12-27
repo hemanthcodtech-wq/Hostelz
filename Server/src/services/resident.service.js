@@ -57,7 +57,7 @@ export async function getResidentStaysOverview(userId) {
   if (currentStays.length > 0) {
     const primary = currentStays[0];
     const [privateProp, policy, deposit, openInvoices, checkoutNotice, announcements] = await Promise.all([
-      Property.findById(primary.property._id).select('+wifiDetails +contactPhonePrivate').lean(),
+      Property.findById(primary.property._id).select('+wifiDetails.password +contactPhonePrivate').lean(),
       PropertyPolicy.findOne({ property: primary.property._id }).lean(),
       Deposit.findOne({ stay: primary._id }).lean(),
       RentInvoice.find({ stay: primary._id }).sort({ dueDate: -1 }).limit(6).lean(),
@@ -66,6 +66,7 @@ export async function getResidentStaysOverview(userId) {
         organization: primary.organization,
         $or: [{ property: primary.property._id }, { property: null }],
         audience: { $in: ['RESIDENTS', 'ALL'] },
+        status: { $nin: ['DRAFT', 'SCHEDULED'] },
       })
         .sort({ isPinned: -1, createdAt: -1 })
         .limit(10)
@@ -179,7 +180,8 @@ export async function submitCheckoutNotice(stay, userId, payload) {
   const session = await mongoose.startSession();
   let noticeDoc;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const [created] = await CheckoutNotice.create(
       [
         {
@@ -210,8 +212,10 @@ export async function submitCheckoutNotice(stay, userId, payload) {
     await Stay.findByIdAndUpdate(stay._id, { $set: { status: 'NOTICE_PERIOD' } }, { session });
     await Resident.findByIdAndUpdate(stay.resident, { $set: { status: 'NOTICE_PERIOD' } }, { session });
     await Bed.findByIdAndUpdate(stay.bed._id, { $set: { status: BED_STATUS.NOTICE_PERIOD } }, { session });
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   emitToInventory(stay.property._id.toString(), 'inventory:updated', { propertyId: stay.property._id.toString() });
   return noticeDoc;
@@ -541,14 +545,24 @@ export async function sendCommunityMessage(stay, userId, conversationId, body) {
   await conv.save();
 
   const populated = await Message.findById(msg._id).populate('sender', 'fullName avatarUrl').lean();
-  emitToResidentProperty(stay.property._id.toString(), 'community:message', {
-    conversationId: conv._id.toString(),
-    message: populated,
-  });
+  const payload = { conversationId: conv._id.toString(), message: populated };
+  if (conv.type === 'DIRECT') {
+    for (const participantId of conv.participants || []) {
+      emitToUser(participantId.toString(), 'community:message', payload);
+    }
+  } else {
+    emitToResidentProperty(stay.property._id.toString(), 'community:message', payload);
+  }
   return populated;
 }
 
 export async function startDirectCommunityChat(stay, userId, peerUserId) {
+  if (!stay.communityOptIn) {
+    throw forbidden('Enable community participation before starting a direct chat');
+  }
+  if (!peerUserId || String(peerUserId) === String(userId)) {
+    throw badRequest('Cannot start a direct chat with yourself');
+  }
   const peerStay = await Stay.findOne({
     property: stay.property._id,
     user: peerUserId,
@@ -580,6 +594,14 @@ export async function startDirectCommunityChat(stay, userId, peerUserId) {
 export async function reportCommunityMessage(stay, userId, messageId, reason) {
   const msg = await Message.findOne({ _id: messageId, property: stay.property._id });
   if (!msg) throw notFound('Message not found');
+  const conv = await Conversation.findOne({
+    _id: msg.conversation,
+    property: stay.property._id,
+    $or: [{ type: 'PROPERTY_GROUP' }, { participants: userId }],
+  })
+    .select('_id')
+    .lean();
+  if (!conv) throw forbidden('You are not authorized to report this message');
   msg.isFlagged = true;
   await msg.save();
   return MessageReport.create({

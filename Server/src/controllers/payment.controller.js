@@ -1,3 +1,4 @@
+import OrganizationMembership from '../models/OrganizationMembership.js';
 import {
   createRazorpayOrder,
   processRazorpayWebhook,
@@ -10,9 +11,18 @@ import { generateReceiptPdfBuffer } from '../services/report.service.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 
 export const createPaymentOrderCtrl = asyncHandler(async (req, res) => {
+  let organizationId = req.tenant?.organizationId || null;
+  if (!organizationId && req.body.purpose === 'SUBSCRIPTION') {
+    const requestedOrgId = req.headers['x-organization-id'];
+    const filter = { user: req.user._id, status: 'ACTIVE' };
+    if (requestedOrgId) filter.organization = requestedOrgId;
+    const membership = await OrganizationMembership.findOne(filter).select('organization').lean();
+    organizationId = membership?.organization || null;
+  }
+
   const data = await createRazorpayOrder({
     userId: req.user._id,
-    organizationId: req.tenant?.organizationId || null,
+    organizationId,
     purpose: req.body.purpose,
     targetId: req.body.targetId,
     idempotencyKey: req.headers['x-idempotency-key'] || req.body.idempotencyKey,
@@ -21,16 +31,21 @@ export const createPaymentOrderCtrl = asyncHandler(async (req, res) => {
 });
 
 export const verifyPaymentCtrl = asyncHandler(async (req, res) => {
-  const data = await verifyAndCaptureRazorpayPayment(req.body);
+  const data = await verifyAndCaptureRazorpayPayment({
+    ...req.body,
+    userId: req.user._id,
+  });
   return sendResponse(res, { message: 'Payment verified and recorded', data });
 });
 
 export const razorpayWebhookCtrl = asyncHandler(async (req, res) => {
   const signature = req.headers['x-razorpay-signature'];
+  const headerEventId = req.headers['x-razorpay-event-id'];
   const data = await processRazorpayWebhook({
     rawBody: req.rawBody || JSON.stringify(req.body),
     signature,
     parsedBody: req.body,
+    headerEventId,
   });
   return sendResponse(res, { message: 'Webhook processed', data });
 });
@@ -41,9 +56,10 @@ export const myRentAndPaymentsCtrl = asyncHandler(async (req, res) => {
 });
 
 export const downloadReceiptPdfCtrl = asyncHandler(async (req, res) => {
+  const safeReceiptId = String(req.params.receiptId || 'receipt').replace(/[^a-zA-Z0-9_-]/g, '');
   const buffer = await generateReceiptPdfBuffer(req.params.receiptId, req.user);
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="hostelzzz-receipt-${req.params.receiptId}.pdf"`);
+  res.setHeader('Content-Disposition', `attachment; filename="hostelzzz-receipt-${safeReceiptId || 'receipt'}.pdf"`);
   return res.send(buffer);
 });
 

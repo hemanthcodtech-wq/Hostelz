@@ -4,7 +4,11 @@ const subscriptionPlanSchema = new mongoose.Schema(
   {
     code: { type: String, required: true, unique: true, uppercase: true, trim: true },
     name: { type: String, required: true, trim: true },
+    tagline: { type: String, default: '' },
     description: { type: String, default: '' },
+    listMonthlyPaise: { type: Number, default: 0, min: 0 },
+    showListPrice: { type: Boolean, default: false },
+    extraBedPaisePerDay: { type: Number, default: 0, min: 0 },
     billingCycles: {
       monthlyPaise: { type: Number, required: true, min: 0 },
       quarterlyPaise: { type: Number, required: true, min: 0 },

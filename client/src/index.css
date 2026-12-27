@@ -71,7 +71,7 @@
     overflow-x: clip;
   }
 
-  h1, h2, h3, h4, .font-heading {
+  h1, h2, h3, h4, .font-heading, .font-headline {
     font-family: 'Poppins', 'Inter', system-ui, sans-serif;
     letter-spacing: -0.015em;
   }

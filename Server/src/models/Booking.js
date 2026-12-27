@@ -61,6 +61,9 @@ const bookingSchema = new mongoose.Schema(
     checkedInAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },
     termsAcceptedAt: { type: Date, required: true },
+    disputeFlag: { type: Boolean, default: false },
+    disputeReason: { type: String, default: '' },
+    disputeNotes: { type: String, default: '' },
     notes: { type: String, default: '' },
   },
   { timestamps: true }

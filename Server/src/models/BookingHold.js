@@ -13,7 +13,9 @@ const bookingHoldSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-bookingHoldSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// Keep expired holds for 30 days so the 2-minute cron job can cleanly expire
+// associated bookings and release beds before TTL purges audit history.
+bookingHoldSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 30 * 24 * 3600 });
 bookingHoldSchema.index({ bed: 1, status: 1 });
 
 export default mongoose.model('BookingHold', bookingHoldSchema);

@@ -15,6 +15,7 @@ import {
   createRoomWithBeds,
   getPropertyInventoryTree,
   updateBedDetails,
+  updateRoomDetails,
 } from '../services/inventory.service.js';
 import {
   adjustOwnerRentInvoice,
@@ -50,6 +51,7 @@ import {
   settleOwnerDepositRefund,
   submitPropertyVerification,
   transferResidentBed,
+  updateOwnerBrand,
   updateOwnerComplaint,
   updateOwnerProperty,
   updateOwnerSettings,
@@ -63,6 +65,7 @@ import {
   exportRowsToExcelBuffer,
   getOwnerReportRows,
 } from '../services/report.service.js';
+import { badRequest, notFound } from '../utils/ApiError.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 
 export const ownerDashboardCtrl = asyncHandler(async (req, res) => {
@@ -78,6 +81,11 @@ export const listBrandsCtrl = asyncHandler(async (req, res) => {
 export const createBrandCtrl = asyncHandler(async (req, res) => {
   const brand = await createOwnerBrand(req.tenant.organizationId, req.body);
   return sendResponse(res, { statusCode: 201, message: 'Brand created', data: { brand } });
+});
+
+export const updateBrandCtrl = asyncHandler(async (req, res) => {
+  const brand = await updateOwnerBrand(req.tenant.organizationId, req.params.brandId, req.body);
+  return sendResponse(res, { message: 'Brand updated', data: { brand } });
 });
 
 export const listPropertiesCtrl = asyncHandler(async (req, res) => {
@@ -123,6 +131,11 @@ export const createFloorCtrl = asyncHandler(async (req, res) => {
 export const createRoomCtrl = asyncHandler(async (req, res) => {
   const data = await createRoomWithBeds(req.tenant.organizationId, req.params.propertyId, req.body);
   return sendResponse(res, { statusCode: 201, message: 'Room and beds generated', data });
+});
+
+export const updateRoomCtrl = asyncHandler(async (req, res) => {
+  const data = await updateRoomDetails(req.tenant.organizationId, req.params.roomId, req.body);
+  return sendResponse(res, { message: 'Room updated', data });
 });
 
 export const updateBedCtrl = asyncHandler(async (req, res) => {
@@ -174,10 +187,12 @@ export const walkInResidentCtrl = asyncHandler(async (req, res) => {
 });
 
 export const transferResidentCtrl = asyncHandler(async (req, res) => {
+  const targetBedId = req.body.targetBedId || req.body.newBedId;
+  if (!targetBedId) throw badRequest('Target bed ID is required');
   const stay = await transferResidentBed({
     organizationId: req.tenant.organizationId,
     stayId: req.params.stayId,
-    targetBedId: req.body.targetBedId,
+    targetBedId,
     actorId: req.user._id,
     reason: req.body.reason,
   });
@@ -186,7 +201,7 @@ export const transferResidentCtrl = asyncHandler(async (req, res) => {
 
 export const decideExtensionCtrl = asyncHandler(async (req, res) => {
   const ext = await StayExtension.findOne({ _id: req.params.extensionId, organization: req.tenant.organizationId });
-  if (!ext) return sendResponse(res, { statusCode: 404, message: 'Extension request not found' });
+  if (!ext) throw notFound('Extension request not found');
   ext.status = req.body.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
   ext.reviewedBy = req.user._id;
   ext.reviewedAt = new Date();
@@ -309,16 +324,18 @@ export const createStaffCtrl = asyncHandler(async (req, res) => {
 });
 
 export const markAttendanceCtrl = asyncHandler(async (req, res) => {
-  let propertyId = req.body.propertyId || req.tenant.propertyId || null;
-  if (!propertyId) {
-    const staffDoc = await Staff.findOne({
-      _id: req.body.staffId,
-      organization: req.tenant.organizationId,
-    })
-      .select('assignedProperties')
-      .lean();
-    propertyId = staffDoc?.assignedProperties?.[0] || null;
+  if (!req.body.staffId || !req.body.date || !req.body.status) {
+    throw badRequest('staffId, date, and status are required');
   }
+  const staffDoc = await Staff.findOne({
+    _id: req.body.staffId,
+    organization: req.tenant.organizationId,
+  })
+    .select('_id assignedProperties')
+    .lean();
+  if (!staffDoc) throw notFound('Staff member not found');
+
+  let propertyId = req.body.propertyId || req.tenant.propertyId || staffDoc.assignedProperties?.[0] || null;
   if (!propertyId) {
     const firstProp = await Property.findOne({ organization: req.tenant.organizationId })
       .select('_id')
@@ -326,15 +343,11 @@ export const markAttendanceCtrl = asyncHandler(async (req, res) => {
     propertyId = firstProp?._id || null;
   }
   if (!propertyId) {
-    return sendResponse(res, {
-      statusCode: 400,
-      success: false,
-      message: 'Assign a property before marking attendance',
-    });
+    throw badRequest('Assign a property before marking attendance');
   }
 
   const record = await StaffAttendance.findOneAndUpdate(
-    { staff: req.body.staffId, date: req.body.date },
+    { staff: staffDoc._id, organization: req.tenant.organizationId, date: req.body.date },
     {
       $set: {
         organization: req.tenant.organizationId,
@@ -351,6 +364,17 @@ export const markAttendanceCtrl = asyncHandler(async (req, res) => {
 });
 
 export const recordSalaryCtrl = asyncHandler(async (req, res) => {
+  if (!req.body.staffId || !req.body.month) {
+    throw badRequest('staffId and month are required');
+  }
+  const staffDoc = await Staff.findOne({
+    _id: req.body.staffId,
+    organization: req.tenant.organizationId,
+  })
+    .select('_id assignedProperties')
+    .lean();
+  if (!staffDoc) throw notFound('Staff member not found');
+
   const baseSalaryPaise = Math.max(
     0,
     Math.round(Number(req.body.baseSalaryPaise ?? req.body.amountPaise ?? 0))
@@ -359,11 +383,11 @@ export const recordSalaryCtrl = asyncHandler(async (req, res) => {
   const deductionsPaise = Math.max(0, Math.round(Number(req.body.deductionsPaise || 0)));
   const netPayablePaise = Math.max(0, baseSalaryPaise + bonusPaise - deductionsPaise);
   const salary = await StaffSalary.findOneAndUpdate(
-    { staff: req.body.staffId, month: req.body.month },
+    { staff: staffDoc._id, organization: req.tenant.organizationId, month: req.body.month },
     {
       $set: {
         organization: req.tenant.organizationId,
-        property: req.body.propertyId || req.tenant.propertyId || null,
+        property: req.body.propertyId || req.tenant.propertyId || staffDoc.assignedProperties?.[0] || null,
         baseSalaryPaise,
         bonusPaise,
         deductionsPaise,
@@ -477,7 +501,7 @@ export const updateOwnerOfferCtrl = asyncHandler(async (req, res) => {
     organization: req.tenant.organizationId,
   });
   if (!offer) {
-    return sendResponse(res, { statusCode: 404, success: false, message: 'Offer not found' });
+    throw notFound('Offer not found');
   }
   const allowed = [
     'title',
@@ -538,7 +562,7 @@ export const updateAnnouncementCtrl = asyncHandler(async (req, res) => {
     { new: true }
   );
   if (!announcement) {
-    return sendResponse(res, { statusCode: 404, success: false, message: 'Announcement not found' });
+    throw notFound('Announcement not found');
   }
   return sendResponse(res, { message: 'Announcement updated', data: { announcement } });
 });
@@ -549,7 +573,7 @@ export const deleteAnnouncementCtrl = asyncHandler(async (req, res) => {
     organization: req.tenant.organizationId,
   });
   if (!deleted) {
-    return sendResponse(res, { statusCode: 404, success: false, message: 'Announcement not found' });
+    throw notFound('Announcement not found');
   }
   return sendResponse(res, { message: 'Announcement deleted', data: { deleted: true } });
 });
@@ -589,18 +613,19 @@ export const changeSubscriptionPlanCtrl = asyncHandler(async (req, res) => {
 
 export const exportOwnerReportCtrl = asyncHandler(async (req, res) => {
   const format = (req.query.format || 'csv').toLowerCase();
+  const safeReportName = String(req.params.reportType || 'report').replace(/[^a-zA-Z0-9_-]/g, '');
   const rows = await getOwnerReportRows(req.tenant, req.params.reportType, {
     includePhones: req.query.includePhones !== 'false',
   });
   if (format === 'xlsx') {
-    const buffer = await exportRowsToExcelBuffer(rows, req.params.reportType);
+    const buffer = await exportRowsToExcelBuffer(rows, safeReportName || 'Report');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="hostelzzz-${req.params.reportType}.xlsx"`);
+    res.setHeader('Content-Disposition', `attachment; filename="hostelzzz-${safeReportName || 'report'}.xlsx"`);
     return res.send(Buffer.from(buffer));
   }
   const csv = await exportRowsToCsvBuffer(rows);
   res.setHeader('Content-Type', 'text/csv');
-  res.setHeader('Content-Disposition', `attachment; filename="hostelzzz-${req.params.reportType}.csv"`);
+  res.setHeader('Content-Disposition', `attachment; filename="hostelzzz-${safeReportName || 'report'}.csv"`);
   return res.send(csv);
 });
 

@@ -64,6 +64,21 @@ export const listPublicPlansCtrl = asyncHandler(async (req, res) => {
 
 export const createReviewCtrl = asyncHandler(async (req, res) => {
   const { propertyId, bookingId, rating, cleanliness, food, safety, title, comment } = req.body;
+  const parsedRating = Number(rating);
+  if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+    throw badRequest('Rating must be an integer between 1 and 5');
+  }
+  const cleanComment = String(comment || '').trim();
+  if (!cleanComment) {
+    throw badRequest('Please write a short review comment');
+  }
+  const clampSub = (v) => {
+    if (v === undefined || v === null || v === '') return undefined;
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 1 || n > 5) return undefined;
+    return Math.round(n);
+  };
+
   const property = await Property.findById(propertyId);
   if (!property || !property.reviewsEnabled) {
     throw badRequest('Reviews are not enabled for this property');
@@ -85,16 +100,16 @@ export const createReviewCtrl = asyncHandler(async (req, res) => {
       $set: {
         organization: property.organization,
         booking: booking._id,
-        rating,
-        cleanliness,
-        food,
-        safety,
-        title: title || '',
-        comment,
+        rating: parsedRating,
+        cleanliness: clampSub(cleanliness),
+        food: clampSub(food),
+        safety: clampSub(safety),
+        title: String(title || '').trim().slice(0, 120),
+        comment: cleanComment.slice(0, 2000),
         moderationStatus: 'PUBLISHED',
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, new: true, runValidators: true }
   );
 
   const stats = await Review.aggregate([

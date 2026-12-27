@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CreditCard, Download, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,11 +12,17 @@ export default function ResidentPaymentsPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const [gatewayMsg, setGatewayMsg] = useState('');
+  const attemptRef = useRef(0);
   const q = useQuery({ queryKey: ['rent-account'], queryFn: paymentService.getMyRentAccount });
 
   const payMut = useMutation({
-    mutationFn: (invoiceId) =>
-      paymentService.createOrder({ purpose: 'RENT_INVOICE', targetId: invoiceId }, `PAY-INV-${invoiceId}`),
+    mutationFn: (invoiceId) => {
+      attemptRef.current += 1;
+      return paymentService.createOrder(
+        { purpose: 'RENT_INVOICE', targetId: invoiceId },
+        `PAY-INV-${invoiceId}-${attemptRef.current}`
+      );
+    },
     onSuccess: async (order) => {
       if (order.demoCompleted) {
         await paymentService.verifyOrder({
@@ -102,10 +108,11 @@ export default function ResidentPaymentsPage() {
                   {inv.balanceAmountPaise > 0 && (
                     <button
                       type="button"
+                      disabled={payMut.isPending}
                       onClick={() => payMut.mutate(inv._id)}
-                      className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                     >
-                      <CreditCard className="w-3.5 h-3.5" /> Pay {formatINR(inv.balanceAmountPaise)}
+                      <CreditCard className="w-3.5 h-3.5" /> {payMut.isPending ? 'Opening...' : `Pay ${formatINR(inv.balanceAmountPaise)}`}
                     </button>
                   )}
                 </div>
@@ -143,14 +150,13 @@ export default function ResidentPaymentsPage() {
             </div>
             <div className="flex items-center gap-3">
               <span className="font-extrabold text-sm text-[#006A62]">{formatINR(r.amountPaise)}</span>
-              <a
-                href={paymentService.getReceiptPdfUrl(r._id)}
-                target="_blank"
-                rel="noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-semibold inline-flex items-center gap-1"
+              <button
+                type="button"
+                onClick={() => paymentService.downloadReceiptPdf(r._id, `hostelzzz-receipt-${r.receiptNumber || r._id}.pdf`)}
+                className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" /> PDF
-              </a>
+              </button>
             </div>
           </div>
         ))}

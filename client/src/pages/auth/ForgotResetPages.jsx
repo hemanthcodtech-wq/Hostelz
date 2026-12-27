@@ -7,15 +7,20 @@ import { getErrorMessage } from '../../utils/format';
 export function ForgotPasswordPage() {
   const [identifier, setIdentifier] = useState('');
   const [sent, setSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     try {
       await authService.forgotPassword(identifier);
       setSent(true);
       toast.success('Reset instructions issued if an account exists.');
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -28,7 +33,9 @@ export function ForgotPasswordPage() {
       {sent ? (
         <div className="hz-card p-5 text-center space-y-3">
           <p className="text-sm text-[#101820] font-medium">
-            Check your email (or server dev logs when SMTP is unconfigured) for the reset token link.
+            {import.meta.env.DEV
+              ? 'Check your email (or server dev logs when SMTP is unconfigured) for the reset token link.'
+              : 'If an account matches that email or mobile number, we have sent password reset instructions.'}
           </p>
           <Link to="/login" className="inline-block text-sm font-bold text-[#007F80] hover:underline">
             Return to Login
@@ -45,9 +52,10 @@ export function ForgotPasswordPage() {
           />
           <button
             type="submit"
-            className="w-full py-3.5 rounded-full hz-primary-gradient text-white font-bold text-sm cursor-pointer"
+            disabled={submitting}
+            className="w-full py-3.5 rounded-full hz-primary-gradient text-white font-bold text-sm cursor-pointer disabled:opacity-60"
           >
-            Send Reset Link
+            {submitting ? 'Sending...' : 'Send Reset Link'}
           </button>
         </form>
       )}
@@ -65,15 +73,20 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const [token, setToken] = useState(searchParams.get('token') || '');
   const [newPassword, setNewPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     try {
       await authService.resetPassword({ token, newPassword });
       toast.success('Password updated! Please log in.');
       navigate('/login');
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -99,9 +112,10 @@ export function ResetPasswordPage() {
         />
         <button
           type="submit"
-          className="w-full py-3.5 rounded-full hz-primary-gradient text-white font-bold text-sm cursor-pointer"
+          disabled={submitting}
+          className="w-full py-3.5 rounded-full hz-primary-gradient text-white font-bold text-sm cursor-pointer disabled:opacity-60"
         >
-          Update Password
+          {submitting ? 'Updating...' : 'Update Password'}
         </button>
       </form>
     </div>

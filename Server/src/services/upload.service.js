@@ -11,13 +11,15 @@ import {
 } from '../config/s3.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import MediaAsset from '../models/MediaAsset.js';
-import { badRequest, notFound } from '../utils/ApiError.js';
+import OrganizationMembership from '../models/OrganizationMembership.js';
+import { badRequest, forbidden, notFound } from '../utils/ApiError.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const LOCAL_UPLOAD_DIR = path.resolve(__dirname, '../../uploads');
 
 export const PUBLIC_MEDIA_FOLDERS = new Set(['properties', 'rooms', 'banners']);
+const ALLOWED_UPLOAD_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
 export function resolvePublicAssetUrl({ folder, objectKey, storageDriver }) {
   if (!PUBLIC_MEDIA_FOLDERS.has(folder) || !objectKey) return '';
@@ -33,6 +35,9 @@ export function resolvePublicAssetUrl({ folder, objectKey, storageDriver }) {
 export async function requestPresignedS3Upload({ folder, fileName, mimeType, userId, organizationId = null, propertyId = null }) {
   if (!S3_PREFIXES[folder]) {
     throw badRequest('Invalid media folder');
+  }
+  if (!ALLOWED_UPLOAD_MIME_TYPES.has(String(mimeType || '').toLowerCase())) {
+    throw badRequest('Unsupported file type. Allowed: JPEG, PNG, WEBP, PDF', 'INVALID_FILE_TYPE');
   }
   if (!env.integrations.s3) {
     return {
@@ -153,11 +158,22 @@ export async function getProtectedAssetDownloadUrl(assetId, requester) {
   if (!asset) throw notFound('Media asset not found');
 
   if (!asset.isPublic) {
-    const isOwnerOrAdmin =
-      requester.roles.includes('SUPER_ADMIN') ||
-      asset.uploadedBy.toString() === requester._id.toString();
-    if (!isOwnerOrAdmin) {
-      throw badRequest('Unauthorized to access private media asset');
+    const isAdminReviewer = requester.roles.some((r) =>
+      ['SUPER_ADMIN', 'PLATFORM_MANAGER', 'PLATFORM_ONBOARDING', 'PLATFORM_OPERATIONS'].includes(r)
+    );
+    const isUploader = asset.uploadedBy.toString() === requester._id.toString();
+    let isOrgMember = false;
+    if (!isAdminReviewer && !isUploader && asset.organization) {
+      isOrgMember = Boolean(
+        await OrganizationMembership.exists({
+          organization: asset.organization,
+          user: requester._id,
+          status: 'ACTIVE',
+        })
+      );
+    }
+    if (!isAdminReviewer && !isUploader && !isOrgMember) {
+      throw forbidden('Unauthorized to access private media asset');
     }
   }
 

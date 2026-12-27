@@ -4,8 +4,8 @@
   "description": "Book • Stay • Manage — Verified Hostels, PGs & Co-Living",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#052D3D",
-  "theme_color": "#007F80",
+  "background_color": "#06281F",
+  "theme_color": "#006A62",
   "icons": [
     {
       "src": "/favicon.svg",

@@ -278,7 +278,57 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
 }
 
 export async function listOwnerBrands(organizationId) {
-  return Brand.find({ organization: organizationId }).sort({ createdAt: -1 }).lean();
+  const [brands, properties, beds, stays] = await Promise.all([
+    Brand.find({ organization: organizationId }).sort({ createdAt: -1 }).lean(),
+    Property.find({ organization: organizationId, status: { $ne: 'INACTIVE' } })
+      .select('_id brand totalBedsCount availableBedsCount')
+      .lean(),
+    Bed.find({ organization: organizationId }).select('property status').lean(),
+    Stay.find({ organization: organizationId, status: { $in: ['ACTIVE', 'NOTICE_PERIOD'] } })
+      .select('property monthlyRentPaise')
+      .lean(),
+  ]);
+
+  const propsByBrand = new Map();
+  const brandByProp = new Map();
+  for (const p of properties) {
+    if (!p.brand) continue;
+    const bid = String(p.brand);
+    brandByProp.set(String(p._id), bid);
+    const list = propsByBrand.get(bid) || [];
+    list.push(p);
+    propsByBrand.set(bid, list);
+  }
+
+  const totalBedsByBrand = new Map();
+  const occupiedBedsByBrand = new Map();
+  for (const b of beds) {
+    const bid = brandByProp.get(String(b.property));
+    if (!bid) continue;
+    totalBedsByBrand.set(bid, (totalBedsByBrand.get(bid) || 0) + 1);
+    if (['OCCUPIED', 'NOTICE_PERIOD', 'CONFIRMED'].includes(b.status)) {
+      occupiedBedsByBrand.set(bid, (occupiedBedsByBrand.get(bid) || 0) + 1);
+    }
+  }
+
+  const revenueByBrand = new Map();
+  for (const s of stays) {
+    const bid = brandByProp.get(String(s.property));
+    if (!bid) continue;
+    revenueByBrand.set(bid, (revenueByBrand.get(bid) || 0) + (s.monthlyRentPaise || 0));
+  }
+
+  return brands.map((brand) => {
+    const bid = String(brand._id);
+    const totalBeds = totalBedsByBrand.get(bid) || 0;
+    const occupiedBeds = occupiedBedsByBrand.get(bid) || 0;
+    return {
+      ...brand,
+      propertiesCount: (propsByBrand.get(bid) || []).length,
+      occupancyPercent: totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0,
+      monthlyRevenuePaise: revenueByBrand.get(bid) || 0,
+    };
+  });
 }
 
 export async function createOwnerBrand(organizationId, payload) {
@@ -291,6 +341,25 @@ export async function createOwnerBrand(organizationId, payload) {
     description: payload.description || '',
     logoUrl: payload.logoUrl || '',
   });
+}
+
+export async function updateOwnerBrand(organizationId, brandId, payload = {}) {
+  const brand = await Brand.findOne({ _id: brandId, organization: organizationId });
+  if (!brand) throw notFound('Brand not found');
+
+  if (typeof payload.name === 'string' && payload.name.trim()) {
+    brand.name = payload.name.trim();
+    brand.slug = slugify(brand.name);
+  }
+  if (typeof payload.tagline === 'string') brand.tagline = payload.tagline.trim();
+  if (typeof payload.description === 'string') brand.description = payload.description.trim();
+  if (typeof payload.logoUrl === 'string') brand.logoUrl = payload.logoUrl.trim();
+  if (payload.status && ['ACTIVE', 'INACTIVE'].includes(payload.status)) {
+    brand.status = payload.status;
+  }
+
+  await brand.save();
+  return brand;
 }
 
 export async function listOwnerProperties(tenant) {
@@ -493,7 +562,8 @@ export async function createWalkInResident({ organizationId, propertyId, actorId
   let residentDoc;
   let stayDoc;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const bed = await Bed.findOneAndUpdate(
       { _id: payload.bedId, property: propertyId, organization: organizationId, status: BED_STATUS.AVAILABLE },
       { $set: { status: BED_STATUS.OCCUPIED, holdExpiresAt: null } },
@@ -604,8 +674,10 @@ export async function createWalkInResident({ organizationId, propertyId, actorId
     }
 
     await syncPropertyBedCounts(propertyId, session);
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   emitToInventory(propertyId.toString(), 'inventory:updated', { propertyId: propertyId.toString() });
   return { resident: residentDoc, stay: stayDoc };
@@ -615,7 +687,8 @@ export async function transferResidentBed({ organizationId, stayId, targetBedId,
   const session = await mongoose.startSession();
   let updatedStay;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const stay = await Stay.findOne({ _id: stayId, organization: organizationId, status: { $in: ['ACTIVE', 'NOTICE_PERIOD'] } }).session(session);
     if (!stay) throw notFound('Active stay not found');
 
@@ -664,8 +737,10 @@ export async function transferResidentBed({ organizationId, stayId, targetBedId,
     await stay.save({ session });
     await syncPropertyBedCounts(stay.property, session);
     updatedStay = stay;
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   emitToInventory(updatedStay.property.toString(), 'inventory:updated', { propertyId: updatedStay.property.toString() });
   return updatedStay;
@@ -675,7 +750,8 @@ export async function approveAndCompleteCheckout({ organizationId, noticeId, act
   const session = await mongoose.startSession();
   let settledNotice;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const notice = await CheckoutNotice.findOne({ _id: noticeId, organization: organizationId }).session(session);
     if (!notice) throw notFound('Checkout notice not found');
     if (notice.status === 'COMPLETED') throw conflict('Checkout already completed');
@@ -736,8 +812,10 @@ export async function approveAndCompleteCheckout({ organizationId, noticeId, act
 
     await syncPropertyBedCounts(stay.property, session);
     settledNotice = notice;
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   if (settledNotice.user) {
     await notifyUser({
@@ -1355,10 +1433,26 @@ export async function listOwnerStaff(organizationId) {
 
 export async function createOwnerStaffMember({ organizationId, actorId, payload }) {
   const email = payload.email?.toLowerCase().trim();
+  const requestedProps = Array.isArray(payload.assignedProperties) ? payload.assignedProperties.filter(Boolean) : [];
+  let validPropIds = [];
+  if (requestedProps.length > 0) {
+    const ownedProps = await Property.find({
+      _id: { $in: requestedProps },
+      organization: organizationId,
+    })
+      .select('_id')
+      .lean();
+    validPropIds = ownedProps.map((p) => p._id);
+    if (validPropIds.length !== requestedProps.length) {
+      throw badRequest('One or more assigned properties do not belong to this organization');
+    }
+  }
+
   let user = await User.findOne({ $or: [...(email ? [{ email }] : []), { phone: payload.phone }] });
 
   if (!user) {
-    const tempPassHash = await User.hashPassword(payload.password || 'Staff@Hostelzzz2026');
+    const generatedPassword = payload.password || crypto.randomBytes(12).toString('base64url');
+    const tempPassHash = await User.hashPassword(generatedPassword);
     user = await User.create({
       fullName: payload.fullName,
       email: email || undefined,
@@ -1377,7 +1471,7 @@ export async function createOwnerStaffMember({ organizationId, actorId, payload 
       $set: {
         role: payload.role,
         allProperties: payload.allProperties ?? false,
-        properties: payload.assignedProperties || [],
+        properties: validPropIds,
         status: 'ACTIVE',
         invitedBy: actorId,
       },
@@ -1391,7 +1485,7 @@ export async function createOwnerStaffMember({ organizationId, actorId, payload 
     membership: membership._id,
     employeeCode: generateReference('EMP').slice(0, 10),
     role: payload.role,
-    assignedProperties: payload.assignedProperties || [],
+    assignedProperties: validPropIds,
     monthlySalaryPaise: payload.monthlySalaryPaise || 0,
     shiftTiming: payload.shiftTiming || '09:00 AM - 06:00 PM',
   });
@@ -1463,18 +1557,22 @@ export async function changeOwnerSubscriptionPlan({ organizationId, planId, bill
   const days = billingCycle === 'ANNUAL' ? 365 : billingCycle === 'QUARTERLY' ? 90 : 30;
   const now = new Date();
   const periodEnd = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+  const isFree = pricePaise === 0;
 
-  await Subscription.updateMany(
-    { organization: organizationId, status: { $in: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD'] } },
-    { $set: { status: 'CANCELLED', cancelledAt: now } }
-  );
+  if (isFree) {
+    await Subscription.updateMany(
+      { organization: organizationId, status: { $in: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD'] } },
+      { $set: { status: 'CANCELLED', cancelledAt: now } }
+    );
+  }
 
+  // Paid upgrades stay PENDING_PAYMENT until verified payment capture activates them.
   const subscription = await Subscription.create({
     organization: organizationId,
     plan: plan._id,
     billingCycle,
     pricePaise,
-    status: pricePaise === 0 ? 'ACTIVE' : 'TRIAL',
+    status: isFree ? 'ACTIVE' : 'PENDING_PAYMENT',
     currentPeriodStart: now,
     currentPeriodEnd: periodEnd,
     graceEndsAt: new Date(periodEnd.getTime() + plan.gracePeriodDays * 24 * 60 * 60 * 1000),
@@ -1489,9 +1587,9 @@ export async function changeOwnerSubscriptionPlan({ organizationId, planId, bill
     amountPaise: pricePaise,
     taxPaise: Math.round(pricePaise * 0.18),
     totalAmountPaise: Math.round(pricePaise * 1.18),
-    status: pricePaise === 0 ? 'PAID' : 'ISSUED',
+    status: isFree ? 'PAID' : 'ISSUED',
     dueDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-    paidAt: pricePaise === 0 ? now : null,
+    paidAt: isFree ? now : null,
   });
 
   return { subscription, invoice };
@@ -1746,7 +1844,21 @@ export async function updateOwnerStaffMember({ organizationId, staffId, updates 
     staff.shiftTiming = updates.shiftTiming.trim();
   }
   if (Array.isArray(updates.assignedProperties)) {
-    staff.assignedProperties = updates.assignedProperties;
+    const requestedProps = updates.assignedProperties.filter(Boolean);
+    if (requestedProps.length > 0) {
+      const ownedProps = await Property.find({
+        _id: { $in: requestedProps },
+        organization: organizationId,
+      })
+        .select('_id')
+        .lean();
+      if (ownedProps.length !== requestedProps.length) {
+        throw badRequest('One or more assigned properties do not belong to this organization');
+      }
+      staff.assignedProperties = ownedProps.map((p) => p._id);
+    } else {
+      staff.assignedProperties = [];
+    }
   }
 
   await staff.save();
@@ -1755,7 +1867,8 @@ export async function updateOwnerStaffMember({ organizationId, staffId, updates 
     await OrganizationMembership.findByIdAndUpdate(staff.membership, {
       $set: {
         role: staff.role,
-        status: staff.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        properties: staff.assignedProperties,
+        status: staff.status === 'INACTIVE' ? 'SUSPENDED' : 'ACTIVE',
       },
     });
   }

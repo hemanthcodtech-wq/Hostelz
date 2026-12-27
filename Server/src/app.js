@@ -16,6 +16,8 @@ import { errorMiddleware } from './middleware/error.middleware.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function sanitizeObjectKeys(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   if (Array.isArray(obj)) {
@@ -23,7 +25,7 @@ function sanitizeObjectKeys(obj) {
   }
   const clean = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (key.startsWith('$') || key.includes('.')) continue;
+    if (key.startsWith('$') || key.includes('.') || DANGEROUS_KEYS.has(key)) continue;
     clean[key] = sanitizeObjectKeys(value);
   }
   return clean;
@@ -72,12 +74,19 @@ export function createApp() {
     next();
   });
 
-  // Serve controlled public local uploads only when in dev mode (non-S3)
+  // Serve only public local upload folders in dev mode (non-S3)
   if (!env.integrations.s3 && env.NODE_ENV !== 'production') {
-    app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+    for (const folder of ['properties', 'rooms', 'banners']) {
+      app.use(
+        `/uploads/hostelzzz/${folder}`,
+        express.static(path.resolve(__dirname, `../uploads/hostelzzz/${folder}`))
+      );
+    }
   }
 
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  if (env.NODE_ENV !== 'production') {
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  }
   app.use(`/api/${env.API_VERSION}`, apiLimiter, apiRoutes);
 
   app.use(notFoundMiddleware);

@@ -17,10 +17,18 @@ import { buildPaginationMeta, parsePagination, rupeesToPaise } from '../utils/fo
 import { notFound } from '../utils/ApiError.js';
 import { BED_STATUS } from '../constants/index.js';
 
+function escapeRegex(value) {
+  return String(value || '')
+    .trim()
+    .slice(0, 80)
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null }) {
   const now = new Date();
   const baseFilter = { isPublished: true, status: 'ACTIVE' };
-  const cityFilter = city ? { ...baseFilter, city: new RegExp(`^${city}$`, 'i') } : baseFilter;
+  const safeCity = city ? escapeRegex(city) : '';
+  const cityFilter = safeCity ? { ...baseFilter, city: new RegExp(`^${safeCity}$`, 'i') } : baseFilter;
 
   const [
     categories,
@@ -111,8 +119,8 @@ export async function searchMarketplaceProperties(query, userId = null) {
   const { page, limit, skip } = parsePagination(query);
   const filter = { isPublished: true, status: 'ACTIVE' };
 
-  if (query.city) filter.city = new RegExp(`^${query.city.trim()}$`, 'i');
-  if (query.locality) filter.locality = new RegExp(query.locality.trim(), 'i');
+  if (query.city) filter.city = new RegExp(`^${escapeRegex(query.city)}$`, 'i');
+  if (query.locality) filter.locality = new RegExp(escapeRegex(query.locality), 'i');
   if (query.propertyType) filter.propertyType = query.propertyType.toUpperCase();
   if (query.genderEligibility) filter.genderEligibility = query.genderEligibility.toUpperCase();
   if (query.sharingType) filter.sharingTypes = query.sharingType.toUpperCase();
@@ -133,7 +141,7 @@ export async function searchMarketplaceProperties(query, userId = null) {
   }
 
   if (query.q) {
-    const regex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const regex = new RegExp(escapeRegex(query.q), 'i');
     filter.$or = [
       { name: regex },
       { locality: regex },

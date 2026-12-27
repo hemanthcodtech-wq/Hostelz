@@ -1,6 +1,7 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Bell, Heart, LogIn, Menu } from 'lucide-react';
 import HostelzzzLogo from './HostelzzzLogo';
+import { getInitials, resolveMediaUrl } from '../../utils/format';
 
 /**
  * Shared Customer-style Desktop & Tablet Sticky Top Navigation Bar
@@ -10,6 +11,7 @@ export default function PortalTopHeader({
   logoTo = '/',
   navItems = [],
   navVisibilityClass = 'flex',
+  navVariant = 'default',
   leftSlot = null,
   rightSlot = null,
   onTabletDrawerOpen = null,
@@ -21,6 +23,19 @@ export default function PortalTopHeader({
   notificationsTo = '/notifications',
   unreadCount = 0,
 }) {
+  const location = useLocation();
+  const isNavItemActive = (item, routerActive) => {
+    if (Array.isArray(item.excludePaths) && item.excludePaths.some((p) => location.pathname.startsWith(p))) {
+      return false;
+    }
+    if (Array.isArray(item.matchPaths)) {
+      return item.matchPaths.some((p) =>
+        p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)
+      );
+    }
+    return routerActive;
+  };
+
   return (
     <header
       className="hidden md:block sticky top-0 z-40 bg-[#06281F] text-white border-b border-[#16362C]"
@@ -51,13 +66,18 @@ export default function PortalTopHeader({
                   key={item.to}
                   to={item.to}
                   end={item.exact}
-                  className={({ isActive }) =>
-                    `px-3 py-1.5 rounded-xl text-sm font-medium transition whitespace-nowrap ${
-                      isActive
-                        ? 'bg-white/20 text-white font-semibold'
-                        : 'text-white/85 hover:text-white hover:bg-white/10'
-                    }`
-                  }
+                  className={({ isActive }) => {
+                    const active = isNavItemActive(item, isActive);
+                    return navVariant === 'mint'
+                      ? active
+                        ? 'inline-flex items-center justify-center min-w-[84px] px-4 py-2 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-sm transition-all whitespace-nowrap'
+                        : 'inline-flex items-center justify-center px-4 py-2 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/15 text-sm font-medium transition-all whitespace-nowrap'
+                      : `px-2.5 lg:px-3 py-1.5 rounded-xl text-sm font-medium transition whitespace-nowrap ${
+                          active
+                            ? 'bg-white/20 text-white font-semibold'
+                            : 'text-white/85 hover:text-white hover:bg-white/10'
+                        }`;
+                  }}
                 >
                   {item.label}
                 </NavLink>
@@ -101,9 +121,16 @@ export default function PortalTopHeader({
             >
               <div className="w-7 h-7 rounded-full overflow-hidden bg-[#007F80] flex items-center justify-center text-xs font-bold border border-white/60 shrink-0">
                 {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
+                  <img
+                    src={resolveMediaUrl(user.avatarUrl, '')}
+                    alt={user.fullName}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
                 ) : (
-                  user.fullName?.slice(0, 2).toUpperCase()
+                  getInitials(user.fullName, 'HZ')
                 )}
               </div>
               <div className="text-left leading-tight">

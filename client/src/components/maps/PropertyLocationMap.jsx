@@ -15,6 +15,7 @@ export default function PropertyLocationMap({ property }) {
   const mapboxRef = useRef(null);
   const markerRef = useRef(null);
   const userMarkerRef = useRef(null);
+  const mapReadyRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
   const [checkingEta, setCheckingEta] = useState(false);
@@ -73,10 +74,13 @@ export default function PropertyLocationMap({ property }) {
           .addTo(mapInstance);
 
         mapInstance.on('load', () => {
-          if (!cancelled) setMapReady(true);
+          if (!cancelled) {
+            mapReadyRef.current = true;
+            setMapReady(true);
+          }
         });
         mapInstance.on('error', () => {
-          if (!cancelled && !mapReady) setMapError('Map preview could not be loaded.');
+          if (!cancelled && !mapReadyRef.current) setMapError('Map preview could not be loaded.');
         });
 
         mapRef.current = mapInstance;
@@ -97,6 +101,7 @@ export default function PropertyLocationMap({ property }) {
       }
       if (mapInstance) mapInstance.remove();
       mapRef.current = null;
+      mapReadyRef.current = false;
       setMapReady(false);
     };
   }, [token, coords]);

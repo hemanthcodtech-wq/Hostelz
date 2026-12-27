@@ -160,6 +160,60 @@ const OwnerStaffRolesPage = lazy(() =>
 );
 
 const AdminDashboardPage = lazy(() => import('../pages/superadmin/AdminDashboardPage'));
+const AdminOwnersPage = lazy(() =>
+  import('../pages/superadmin/AdminDirectoryPages').then((m) => ({ default: m.AdminOwnersPage }))
+);
+const AdminBrandsPage = lazy(() =>
+  import('../pages/superadmin/AdminDirectoryPages').then((m) => ({ default: m.AdminBrandsPage }))
+);
+const AdminPropertiesPage = lazy(() =>
+  import('../pages/superadmin/AdminDirectoryPages').then((m) => ({ default: m.AdminPropertiesPage }))
+);
+const AdminUsersDirectoryPage = lazy(() =>
+  import('../pages/superadmin/AdminDirectoryPages').then((m) => ({ default: m.AdminUsersDirectoryPage }))
+);
+const AdminBookingsPage = lazy(() =>
+  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminBookingsPage }))
+);
+const AdminPlansPage = lazy(() =>
+  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminPlansPage }))
+);
+const AdminSubscriptionsPage = lazy(() =>
+  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminSubscriptionsPage }))
+);
+const AdminTransactionsPage = lazy(() =>
+  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminTransactionsPage }))
+);
+const AdminRefundsPage = lazy(() =>
+  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminRefundsPage }))
+);
+const AdminCommissionsPage = lazy(() =>
+  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminCommissionsPage }))
+);
+const AdminSettlementsPage = lazy(() =>
+  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminSettlementsPage }))
+);
+const AdminOffersPage = lazy(() =>
+  import('../pages/superadmin/AdminGrowAndCatalogPages').then((m) => ({ default: m.AdminOffersPage }))
+);
+const AdminBannersPage = lazy(() =>
+  import('../pages/superadmin/AdminGrowAndCatalogPages').then((m) => ({ default: m.AdminBannersPage }))
+);
+const AdminLocationsPage = lazy(() =>
+  import('../pages/superadmin/AdminGrowAndCatalogPages').then((m) => ({ default: m.AdminLocationsPage }))
+);
+const AdminCatalogPage = lazy(() =>
+  import('../pages/superadmin/AdminGrowAndCatalogPages').then((m) => ({ default: m.AdminCatalogPage }))
+);
+const AdminSupportPage = lazy(() =>
+  import('../pages/superadmin/AdminGrowAndCatalogPages').then((m) => ({ default: m.AdminSupportPage }))
+);
+const AdminReviewsPage = lazy(() =>
+  import('../pages/superadmin/AdminOperationsSuitePages').then((m) => ({ default: m.AdminReviewsPage }))
+);
+const AdminAuditLogsPage = lazy(() =>
+  import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminAuditLogsPage }))
+);
 const AdminVerificationsPage = lazy(() =>
   import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminVerificationsPage }))
 );
@@ -168,9 +222,6 @@ const AdminTeamPage = lazy(() =>
 );
 const AdminSettingsPage = lazy(() =>
   import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminSettingsPage }))
-);
-const AdminResourceExplorerPage = lazy(() =>
-  import('../pages/superadmin/AdminManagementPages').then((m) => ({ default: m.AdminResourceExplorerPage }))
 );
 const AdminReportsPage = lazy(() => import('../pages/superadmin/AdminReportsPage'));
 const AdminInventoryMonitorPage = lazy(() =>
@@ -456,37 +507,37 @@ export default function AppRoutes() {
         >
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboardPage />} />
-          <Route path="owners" element={<AdminResourceExplorerPage resource="owners" title="Owner Organizations" />} />
-          <Route path="brands" element={<AdminResourceExplorerPage resource="brands" title="Hospitality Brands" />} />
-          <Route path="properties" element={<AdminResourceExplorerPage resource="properties" title="All Properties" />} />
+          <Route path="owners" element={<AdminOwnersPage />} />
+          <Route path="brands" element={<AdminBrandsPage />} />
+          <Route path="properties" element={<AdminPropertiesPage />} />
           <Route path="verifications" element={<AdminVerificationsPage />} />
           <Route path="inventory" element={<AdminInventoryMonitorPage />} />
-          <Route path="customers" element={<AdminResourceExplorerPage resource="customers" title="Customers Directory" />} />
-          <Route path="residents" element={<AdminResourceExplorerPage resource="residents" title="Active & Past Residents" />} />
-          <Route path="bookings" element={<AdminResourceExplorerPage resource="bookings" title="Marketplace Bookings" />} />
-          <Route path="plans" element={<AdminResourceExplorerPage resource="plans" title="Subscription Plans" />} />
-          <Route path="subscriptions" element={<AdminResourceExplorerPage resource="subscriptions" title="Organization Subscriptions" />} />
+          <Route path="customers" element={<AdminUsersDirectoryPage defaultTab="all" />} />
+          <Route path="residents" element={<AdminUsersDirectoryPage defaultTab="residents" />} />
+          <Route path="bookings" element={<AdminBookingsPage />} />
+          <Route path="plans" element={<AdminPlansPage />} />
+          <Route path="subscriptions" element={<AdminSubscriptionsPage />} />
           <Route path="commission-settings" element={<AdminCommissionSettingsPage />} />
-          <Route path="commissions" element={<AdminResourceExplorerPage resource="commissions" title="Marketplace Commissions" />} />
-          <Route path="settlements" element={<AdminResourceExplorerPage resource="settlements" title="Owner Settlements" />} />
+          <Route path="commissions" element={<AdminCommissionsPage />} />
+          <Route path="settlements" element={<AdminSettlementsPage />} />
           <Route path="finance" element={<AdminFinanceDashboardPage />} />
-          <Route path="transactions" element={<AdminResourceExplorerPage resource="transactions" title="Transactions Ledger" />} />
-          <Route path="refunds" element={<AdminResourceExplorerPage resource="refunds" title="Refund Requests" />} />
-          <Route path="locations" element={<AdminResourceExplorerPage resource="locations" title="Supported Cities & Localities" />} />
-          <Route path="categories" element={<AdminResourceExplorerPage resource="categories" title="Categories" />} />
-          <Route path="amenities" element={<AdminResourceExplorerPage resource="amenities" title="Amenities" />} />
-          <Route path="banners" element={<AdminResourceExplorerPage resource="banners" title="Homepage & Explore Banners" />} />
+          <Route path="transactions" element={<AdminTransactionsPage />} />
+          <Route path="refunds" element={<AdminRefundsPage />} />
+          <Route path="locations" element={<AdminLocationsPage />} />
+          <Route path="categories" element={<AdminCatalogPage defaultTab="categories" />} />
+          <Route path="amenities" element={<AdminCatalogPage defaultTab="amenities" />} />
+          <Route path="banners" element={<AdminBannersPage />} />
           <Route path="content" element={<AdminContentCmsPage />} />
-          <Route path="offers" element={<AdminResourceExplorerPage resource="offers" title="Offers & Coupons" />} />
-          <Route path="reviews" element={<AdminResourceExplorerPage resource="reviews" title="Reviews Moderation" />} />
-          <Route path="support" element={<AdminResourceExplorerPage resource="support" title="Support Tickets" />} />
+          <Route path="offers" element={<AdminOffersPage />} />
+          <Route path="reviews" element={<AdminReviewsPage />} />
+          <Route path="support" element={<AdminSupportPage />} />
           <Route path="community-moderation" element={<AdminCommunityModerationPage />} />
           <Route path="leads" element={<AdminOwnerLeadsPage />} />
           <Route path="notifications" element={<AdminNotificationsPage />} />
           <Route path="team" element={<AdminTeamPage />} />
           <Route path="roles" element={<AdminRolesPermissionsPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
-          <Route path="audit-logs" element={<AdminResourceExplorerPage resource="audit-logs" title="Immutable Audit Logs" />} />
+          <Route path="audit-logs" element={<AdminAuditLogsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
 

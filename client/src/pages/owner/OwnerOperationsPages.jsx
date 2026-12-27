@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BadgePercent,
-  Bell,
   Calendar,
   Check,
   CheckCheck,
@@ -32,7 +31,6 @@ import {
   Sunrise,
   Ticket,
   Trash2,
-  Users,
   Utensils,
   Wrench,
 } from 'lucide-react';
@@ -40,13 +38,12 @@ import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
+import { formatDateIN, formatINR, getErrorMessage, getInitials } from '../../utils/format';
 import {
   OwnerConfirmDialog,
   OwnerFilterTabs,
   OwnerSheet,
   OwnerStatusBadge,
-  getInitials,
 } from '../../components/owner/OwnerStitchUI';
 import OwnerReportsView from './OwnerReportsView';
 
@@ -108,14 +105,15 @@ export function OwnerFoodPage() {
   const [menuSheetOpen, setMenuSheetOpen] = useState(false);
   const [prodModalMenu, setProdModalMenu] = useState(null);
 
-  const [menuForm, setMenuForm] = useState({
+  const [menuForm, setMenuForm] = useState(() => ({
     mealType: 'LUNCH',
     itemsText: '',
     startTime: '12:30',
     endTime: '14:30',
     rsvpCutoffAt: new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 16),
     gracePortions: 5,
-  });
+  }));
+  const [nowMs] = useState(() => Date.now());
   const [prodForm, setProdForm] = useState({
     preparedPortions: 30,
     servedPortions: 28,
@@ -311,7 +309,7 @@ export function OwnerFoodPage() {
           const maybe = prod.maybeCount ?? 0;
           const no = prod.noCount ?? 0;
           const buffer = menu.gracePortions ?? 5;
-          const isOpen = menu.rsvpCutoffAt ? new Date(menu.rsvpCutoffAt).getTime() > Date.now() : false;
+          const isOpen = menu.rsvpCutoffAt ? new Date(menu.rsvpCutoffAt).getTime() > nowMs : false;
           const cookLow = yes + buffer;
           const cookHigh = yes + maybe + buffer;
 
@@ -1871,15 +1869,14 @@ export function OwnerSubscriptionPage() {
             First-month rent only — recurring monthly rent is exempt
           </p>
         </div>
-        <a
-          href={ownerService.getExportUrl('commissions', 'csv')}
-          target="_blank"
-          rel="noreferrer"
-          className="min-h-[38px] px-3 rounded-xl bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center gap-1.5"
+        <button
+          type="button"
+          onClick={() => ownerService.downloadExport('commissions', 'csv')}
+          className="min-h-[38px] px-3 rounded-xl bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           Export CSV
-        </a>
+        </button>
       </div>
 
       {commissions.length > 0 ? (
@@ -2653,7 +2650,7 @@ export function OwnerReportsAndExtrasPage({ mode = 'reports' }) {
 
   if (mode === 'offers') {
     const { offers = [], coupons = [], platformOffers = [] } = offQ.data || {};
-    const nowMs = Date.now();
+    const nowMs = new Date().setSeconds(0, 0);
 
     const classifyOffer = (o) => {
       const fromMs = o.validFrom ? new Date(o.validFrom).getTime() : 0;
@@ -3054,7 +3051,7 @@ export function OwnerSettingsPage() {
   const { activeOrganizationId, activePropertyId } = useAuthStore();
   const [scopePropertyId, setScopePropertyId] = useState(activePropertyId || '');
   const [pendingScope, setPendingScope] = useState(null);
-  const [draft, setDraft] = useState(null);
+  const [draftOverride, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
 
   const propsQ = useQuery({
@@ -3068,12 +3065,7 @@ export function OwnerSettingsPage() {
     enabled: Boolean(activeOrganizationId),
   });
 
-  useEffect(() => {
-    if (settingsQ.data?.settings) {
-      setDraft(settingsQ.data.settings);
-      setDirty(false);
-    }
-  }, [settingsQ.data]);
+  const draft = dirty && draftOverride ? draftOverride : (settingsQ.data?.settings || draftOverride);
 
   const saveMut = useMutation({
     mutationFn: ownerService.updateSettings,
@@ -3384,7 +3376,7 @@ export function OwnerSettingsPage() {
       </section>
 
       {/* Sticky Save Bar */}
-      <div className="sticky bottom-20 md:bottom-4 z-20 bg-white rounded-2xl border border-[#DEE5E1] p-3 flex items-center gap-3">
+      <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-4 z-20 bg-white rounded-2xl border border-[#DEE5E1] p-3 flex items-center gap-3">
         <button
           type="button"
           disabled={!dirty || saveMut.isPending}

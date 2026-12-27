@@ -1,6 +1,7 @@
 import api from './api';
 import { appEnv } from '../config/env';
 import { buildStandaloneCsvUrl } from '../demo/standaloneApiAdapter';
+import { downloadAuthenticatedFile } from '../utils/download';
 
 export const ownerService = {
   getDashboard: async (params) => (await api.get('/owner/dashboard', { params })).data.data,
@@ -83,4 +84,11 @@ export const ownerService = {
     appEnv.standaloneDemo
       ? buildStandaloneCsvUrl('owner', reportType)
       : `${appEnv.apiBaseUrl}/reports/owner/${reportType}?format=${format}${extraQuery}`,
+  downloadExport: (reportType, format = 'csv', extraQuery = '') =>
+    downloadAuthenticatedFile(
+      appEnv.standaloneDemo
+        ? buildStandaloneCsvUrl('owner', reportType)
+        : `/reports/owner/${reportType}?format=${format}${extraQuery}`,
+      `hostelzzz-${reportType}.${format}`
+    ),
 };

@@ -34,7 +34,10 @@ export default function ExploreMapboxView({
   const userMarkerRef = useRef(null);
   const userMovedRef = useRef(false);
   const skipNextFitRef = useRef(false);
+  const mapReadyRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
+  const centerLng = Array.isArray(defaultCenter) ? defaultCenter[0] : 78.4867;
+  const centerLat = Array.isArray(defaultCenter) ? defaultCenter[1] : 17.385;
   const [mapError, setMapError] = useState('');
   const [showSearchAreaBtn, setShowSearchAreaBtn] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -68,7 +71,7 @@ export default function ExploreMapboxView({
         mapInstance = new mapboxgl.Map({
           container: containerRef.current,
           style: 'mapbox://styles/mapbox/streets-v12',
-          center: defaultCenter,
+          center: [centerLng, centerLat],
           zoom: 12,
           attributionControl: true,
         });
@@ -89,10 +92,13 @@ export default function ExploreMapboxView({
         });
 
         mapInstance.on('load', () => {
-          if (!cancelled) setMapReady(true);
+          if (!cancelled) {
+            mapReadyRef.current = true;
+            setMapReady(true);
+          }
         });
         mapInstance.on('error', () => {
-          if (!cancelled && !mapReady) {
+          if (!cancelled && !mapReadyRef.current) {
             setMapError('Map tiles could not be loaded. Please verify your Mapbox token.');
           }
         });
@@ -117,9 +123,10 @@ export default function ExploreMapboxView({
         mapInstance.remove();
       }
       mapRef.current = null;
+      mapReadyRef.current = false;
       setMapReady(false);
     };
-  }, [token, defaultCenter]);
+  }, [token, centerLng, centerLat]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -477,6 +477,7 @@ export default function OwnerLayout() {
         onTabletDrawerOpen={() => setDrawerOpen(true)}
         leftSlot={renderDesktopSelectors()}
         navVisibilityClass="hidden 2xl:flex"
+        navVariant="mint"
         navItems={[
           { to: '/owner/dashboard', label: 'Dashboard', exact: true },
           { to: '/owner/properties', label: 'Properties' },
@@ -694,37 +695,45 @@ export default function OwnerLayout() {
         }}
       />
 
-      {/* Mobile Floating Owner Bottom Navigation Capsule (OW-DASH-01) */}
+      {/* Mobile Floating Owner Bottom Navigation Capsule (matches Customer MobileBottomNav) */}
       <nav
         aria-label="Owner navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 max-w-[380px] mx-auto z-30 bg-[#06281F] border border-[#153D32] rounded-full px-2 py-2 min-h-[68px] grid grid-cols-5 items-center gap-1"
-        style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pointer-events-none"
+        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
       >
-        {OWNER_BOTTOM_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = tab.match(location.pathname);
-          return (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              aria-current={active ? 'page' : undefined}
-              className={`min-w-0 min-h-[52px] rounded-full px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                active
-                  ? 'bg-[#02D8B4] text-[#06281F]'
-                  : 'text-[#ABCEC0] hover:text-white'
-              }`}
-            >
-              <Icon className="w-5 h-5 shrink-0" strokeWidth={active ? 2.2 : 1.9} />
-              <span
-                className={`text-[11px] font-medium leading-tight truncate max-w-full ${
-                  active ? 'text-[#06281F]' : 'text-[#ABCEC0]'
-                }`}
+        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-2 py-1.5 shadow-lg flex items-center justify-between gap-1">
+          {OWNER_BOTTOM_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = tab.match(location.pathname);
+
+            if (active) {
+              return (
+                <NavLink
+                  key={tab.to}
+                  to={tab.to}
+                  aria-current="page"
+                  className="inline-flex items-center justify-center gap-1.5 min-w-[92px] px-3.5 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-xs transition-all shrink-0"
+                >
+                  <Icon className="w-4 h-4 shrink-0" strokeWidth={2.2} />
+                  <span className="leading-none">{tab.label}</span>
+                </NavLink>
+              );
+            }
+
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                className="flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
               >
-                {tab.label}
-              </span>
-            </NavLink>
-          );
-        })}
+                <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+                <span className="text-[10px] font-medium leading-tight mt-0.5 truncate max-w-full">
+                  {tab.label}
+                </span>
+              </NavLink>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );

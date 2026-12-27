@@ -1,16 +1,6 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-export function getInitials(name, fallback = 'HZ') {
-  const cleaned = String(name || '').trim();
-  if (!cleaned) return fallback;
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return cleaned.slice(0, 2).toUpperCase();
-}
-
 export function OwnerSheet({
   open,
   onClose,

@@ -77,6 +77,7 @@ export async function requireActiveStay(req, res, next) {
       .populate('property', 'name slug city locality addressLine isVerified contactPhoneMasked')
       .populate('room', 'roomNumber sharingType isAc hasAttachedBath')
       .populate('bed', 'bedNumber bedLabel monthlyRentPaise')
+      .populate('resident', 'myStayRestricted')
       .sort({ checkInDate: -1 })
       .lean();
 
@@ -85,6 +86,15 @@ export async function requireActiveStay(req, res, next) {
         forbidden(
           'Active residency at a property is required to access My Stay features',
           'ACTIVE_STAY_REQUIRED'
+        )
+      );
+    }
+
+    if (stay.resident?.myStayRestricted) {
+      return next(
+        forbidden(
+          'Your My Stay access has been restricted by administration',
+          'MY_STAY_RESTRICTED'
         )
       );
     }

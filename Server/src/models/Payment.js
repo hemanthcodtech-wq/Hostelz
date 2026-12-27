@@ -33,6 +33,10 @@ const paymentSchema = new mongoose.Schema(
     recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     paidAt: { type: Date, default: null },
     idempotencyKey: { type: String, sparse: true, unique: true },
+    reconciled: { type: Boolean, default: false },
+    reconciledAt: { type: Date, default: null },
+    reconciledReference: { type: String, default: '' },
+    creditNotePaise: { type: Number, default: 0, min: 0 },
     notes: { type: String, default: '' },
   },
   { timestamps: true }

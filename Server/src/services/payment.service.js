@@ -151,7 +151,8 @@ export async function finalizeCapturedPayment({ razorpayOrderId, razorpayPayment
   let finalizedPayment;
   let receiptDoc;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     const payment = await Payment.findOne({ razorpayOrderId }).session(session);
     if (!payment) throw notFound('Payment order not found');
 
@@ -244,7 +245,7 @@ export async function finalizeCapturedPayment({ razorpayOrderId, razorpayPayment
 
         await Stay.findByIdAndUpdate(
           invoice.stay,
-          { $inc: { outstandingDuesPaise: -payment.amountPaise } },
+          [{ $set: { outstandingDuesPaise: { $max: [0, { $subtract: ['$outstandingDuesPaise', payment.amountPaise] }] } } }],
           { session }
         );
       }
@@ -270,6 +271,15 @@ export async function finalizeCapturedPayment({ razorpayOrderId, razorpayPayment
         subInv.status = 'PAID';
         subInv.paidAt = new Date();
         await subInv.save({ session });
+        await Subscription.updateMany(
+          {
+            organization: subInv.organization,
+            _id: { $ne: subInv.subscription },
+            status: { $in: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD'] },
+          },
+          { $set: { status: 'CANCELLED', cancelledAt: new Date() } },
+          { session }
+        );
         await Subscription.findByIdAndUpdate(
           subInv.subscription,
           { $set: { status: 'ACTIVE' } },
@@ -292,8 +302,10 @@ export async function finalizeCapturedPayment({ razorpayOrderId, razorpayPayment
     }
 
     finalizedPayment = payment;
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   if (finalizedPayment.user) {
     await notifyUser({
@@ -316,9 +328,19 @@ export async function finalizeCapturedPayment({ razorpayOrderId, razorpayPayment
   return { payment: finalizedPayment, receipt: receiptDoc };
 }
 
-export async function verifyAndCaptureRazorpayPayment({ orderId, paymentId, signature }) {
+export async function verifyAndCaptureRazorpayPayment({ orderId, paymentId, signature, userId = null }) {
   if (!env.integrations.razorpay) {
     throw serviceUnavailable('Razorpay integration is not configured', 'RAZORPAY_NOT_CONFIGURED');
+  }
+  if (!orderId || !paymentId || !signature) {
+    throw badRequest('orderId, paymentId, and signature are required');
+  }
+  if (userId) {
+    const payment = await Payment.findOne({ razorpayOrderId: orderId }).select('user').lean();
+    if (!payment) throw notFound('Payment order not found');
+    if (payment.user && payment.user.toString() !== userId.toString()) {
+      throw forbidden('Not authorized to verify this payment order');
+    }
   }
   const valid = verifyRazorpaySignature({ orderId, paymentId, signature });
   if (!valid) {
@@ -327,30 +349,40 @@ export async function verifyAndCaptureRazorpayPayment({ orderId, paymentId, sign
   return finalizeCapturedPayment({ razorpayOrderId: orderId, razorpayPaymentId: paymentId });
 }
 
-export async function processRazorpayWebhook({ rawBody, signature, parsedBody }) {
+export async function processRazorpayWebhook({ rawBody, signature, parsedBody, headerEventId = null }) {
   const verified = verifyRazorpayWebhookSignature(rawBody, signature);
   if (!verified) {
     throw badRequest('Invalid Razorpay webhook signature', 'INVALID_WEBHOOK_SIGNATURE');
   }
 
-  const eventId = parsedBody?.payload?.payment?.entity?.id
-    ? `${parsedBody.event}:${parsedBody.payload.payment.entity.id}`
-    : `${parsedBody.event}:${parsedBody.created_at || Date.now()}`;
+  const eventId =
+    (typeof headerEventId === 'string' && headerEventId.trim()) ||
+    (parsedBody?.payload?.payment?.entity?.id
+      ? `${parsedBody.event}:${parsedBody.payload.payment.entity.id}`
+      : `${parsedBody.event}:${parsedBody.created_at || Date.now()}`);
 
   const existing = await PaymentWebhookEvent.findOne({ eventId });
   if (existing?.processed) {
     return { duplicate: true, eventId };
   }
 
-  const eventRecord =
-    existing ||
-    (await PaymentWebhookEvent.create({
-      provider: 'RAZORPAY',
-      eventId,
-      eventType: parsedBody.event,
-      payload: parsedBody,
-      signatureVerified: true,
-    }));
+  let eventRecord = existing;
+  if (!eventRecord) {
+    try {
+      eventRecord = await PaymentWebhookEvent.create({
+        provider: 'RAZORPAY',
+        eventId,
+        eventType: parsedBody.event,
+        payload: parsedBody,
+        signatureVerified: true,
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        return { duplicate: true, eventId };
+      }
+      throw err;
+    }
+  }
 
   if (parsedBody.event === 'payment.captured' || parsedBody.event === 'order.paid') {
     const paymentEntity = parsedBody.payload?.payment?.entity;
@@ -392,12 +424,18 @@ export async function recordOfflinePayment({
   if (!['CASH', 'UPI', 'BANK_TRANSFER', 'CARD'].includes(method)) {
     throw badRequest('Invalid offline payment method');
   }
+  const cleanAmountPaise = Number(amountPaise);
+  if (!Number.isInteger(cleanAmountPaise) || cleanAmountPaise <= 0) {
+    throw badRequest('Payment amount must be a positive integer in paise');
+  }
+  amountPaise = cleanAmountPaise;
 
   const session = await mongoose.startSession();
   let paymentDoc;
   let receiptDoc;
 
-  await session.withTransaction(async () => {
+  try {
+    await session.withTransaction(async () => {
     let propertyId = null;
     let residentId = null;
     let targetUserId = null;
@@ -419,7 +457,7 @@ export async function recordOfflinePayment({
 
       await Stay.findByIdAndUpdate(
         invoice.stay,
-        { $inc: { outstandingDuesPaise: -amountPaise } },
+        [{ $set: { outstandingDuesPaise: { $max: [0, { $subtract: ['$outstandingDuesPaise', amountPaise] }] } } }],
         { session }
       );
     } else if (purpose === 'BOOKING_ADVANCE' && bookingId) {
@@ -498,8 +536,10 @@ export async function recordOfflinePayment({
       },
       session
     );
-  });
-  await session.endSession();
+    });
+  } finally {
+    await session.endSession();
+  }
 
   return { payment: paymentDoc, receipt: receiptDoc };
 }

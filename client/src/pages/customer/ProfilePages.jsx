@@ -3260,21 +3260,21 @@ export function SupportPage() {
             {/* B) Contact Options Row */}
             <section aria-label="Direct support contact options" className="grid grid-cols-3 gap-2.5">
               <a
-                href="tel:+918001234567"
+                href="tel:+914048009900"
                 className="min-h-14 px-2 py-2.5 rounded-2xl bg-white border border-[#DEE5E1] flex flex-col items-center justify-center gap-1 text-center hover:bg-[#E6F7F2] transition"
               >
                 <Phone className="w-5 h-5 text-[#006A62]" />
                 <span className="font-medium text-xs text-[#06281F]">Call support</span>
               </a>
               <a
-                href="mailto:support@hostelzzz.com"
+                href="mailto:support@hostelzzz.in"
                 className="min-h-14 px-2 py-2.5 rounded-2xl bg-white border border-[#DEE5E1] flex flex-col items-center justify-center gap-1 text-center hover:bg-[#E6F7F2] transition"
               >
                 <Mail className="w-5 h-5 text-[#006A62]" />
                 <span className="font-medium text-xs text-[#06281F]">Email us</span>
               </a>
               <a
-                href="https://wa.me/918001234567"
+                href="https://wa.me/914048009900"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-14 px-2 py-2.5 rounded-2xl bg-white border border-[#DEE5E1] flex flex-col items-center justify-center gap-1 text-center hover:bg-[#E6F7F2] transition"

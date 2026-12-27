@@ -1662,6 +1662,39 @@ export async function standaloneDemoAdapter(config) {
       recentClients,
       recentUsers,
       recentActivities: db.auditLogs.slice(0, 6),
+      triage: {
+        propertiesToVerify: db.verifications.filter((v) => ['PENDING', 'IN_REVIEW'].includes(v.status)).length,
+        ownerKycPending: db.organizations.filter((o) => o.verificationStatus === 'PENDING').length,
+        autopayFailed: db.subscriptions.filter((s) => ['GRACE_PERIOD', 'EXPIRED'].includes(s.status)).length,
+        supportTicketsOpen: db.supportTickets.filter((t) => ['OPEN', 'IN_PROGRESS'].includes(t.status)).length,
+        escalatedReports: (db.messageReports || []).filter((r) => r.status === 'OPEN').length,
+        openLeads: (db.ownerLeads || []).filter((l) => l.status !== 'ONBOARDED').length,
+        flaggedReviews: db.reviews.filter((r) => ['PENDING', 'FLAGGED'].includes(r.moderationStatus)).length,
+      },
+      triagePreviews: {
+        verify: db.verifications[0] ? { title: db.properties.find((p) => p._id === db.verifications[0].property)?.name || 'Property', meta: 'Awaiting verification', href: '/admin/verifications' } : null,
+        kyc: null,
+        autopay: null,
+        tickets: db.supportTickets[0] ? { title: db.supportTickets[0].subject, meta: db.supportTickets[0].priority, href: '/admin/support' } : null,
+        moderation: null,
+      },
+      planBreakdown: [
+        { tier: 'Free', count: 0 },
+        { tier: 'Basic', count: db.subscriptions.filter((s) => s.status === 'ACTIVE').length },
+        { tier: 'Premium', count: 0 },
+        { tier: 'Diamond', count: 0 },
+      ],
+      expectedMonthlyRevenuePaise: subRev,
+      paidOwnersCount: db.subscriptions.filter((s) => s.status === 'ACTIVE').length,
+      autopayActiveCount: db.subscriptions.filter((s) => s.status === 'ACTIVE' && s.autoRenew !== false).length,
+      autopayMissing: [],
+      ownerValue: {
+        listingViews: scopedProps.length * 140 + db.bookings.length * 18,
+        leadsCount: db.bookings.length + (db.ownerLeads || []).length,
+        requestsAndHolds: db.bookings.filter((b) => ['HOLD', 'PENDING_APPROVAL'].includes(b.status)).length,
+        confirmedStays: db.bookings.filter((b) => ['CONFIRMED', 'CHECKED_IN'].includes(b.status)).length,
+      },
+      cities: Array.from(new Set(db.properties.map((p) => p.city).filter(Boolean))),
     });
   }
 
@@ -1701,6 +1734,31 @@ export async function standaloneDemoAdapter(config) {
         roomNumber: db.rooms.find((r) => r._id === bd.room)?.roomNumber || '—',
         residentName: bd.currentResident ? db.residents.find((r) => r._id === bd.currentResident)?.fullName || '' : '',
       })),
+      cities: Array.from(new Set(db.properties.map((p) => p.city).filter(Boolean))),
+      summary: {
+        totalLiveBeds: beds.length,
+        excludedBedsCount: 0,
+        occupied: beds.filter((b) => b.status === 'OCCUPIED').length,
+        noticePeriod: beds.filter((b) => b.status === 'NOTICE_PERIOD').length,
+        vacant: beds.filter((b) => b.status === 'AVAILABLE').length,
+        booked: beds.filter((b) => b.status === 'CONFIRMED').length,
+        onHold: beds.filter((b) => ['HELD', 'HOLD', 'PENDING_APPROVAL'].includes(b.status)).length,
+        blocked: beds.filter((b) => ['BLOCKED', 'MAINTENANCE'].includes(b.status)).length,
+      },
+      dataHealth: {
+        checkedAt: new Date().toISOString(),
+        issueCount: 0,
+        issues: [],
+        checks: [
+          { key: 'dup-active-stays', label: 'One active stay per resident', count: 0, passed: true },
+          { key: 'vacant-active-stay', label: 'Bed status matches active stay', count: 0, passed: true },
+          { key: 'rooms-missing-sharing', label: 'Rooms have sharing type', count: 0, passed: true },
+          { key: 'unallocated-payments', label: 'Payments allocated to invoices', count: 0, passed: true },
+          { key: 'live-no-beds', label: 'Live listings have >= 1 bed', count: 0, passed: true },
+          { key: 'bed-count-drift', label: 'Property bed counts match records', count: 0, passed: true },
+          { key: 'orphaned-holds', label: 'No orphaned bed holds', count: 0, passed: true },
+        ],
+      },
     });
   }
 
@@ -1718,11 +1776,15 @@ export async function standaloneDemoAdapter(config) {
       const orgComms = db.commissions.filter((c) => c.organization === org._id).reduce((s, c) => s + c.netCommissionPaise, 0);
       return {
         _id: org._id,
+        organizationId: org._id,
         organizationName: org.name,
-        city: org.city,
+        city: org.city || 'India',
+        propertiesCount: db.properties.filter((p) => p.organization === org._id).length,
+        planLabel: sub ? (db.plans.find((p) => p._id === sub.plan)?.name || 'Trial') : 'Trial',
         subscriptionPaise: subPaid,
         commissionPaise: orgComms,
         totalPlatformRevenuePaise: subPaid + orgComms,
+        autopayStatus: sub?.status === 'GRACE_PERIOD' ? 'FAILED' : sub?.autoRenew === false ? 'MISSING' : 'SET_UP',
         status: org.status,
       };
     });
@@ -1732,11 +1794,23 @@ export async function standaloneDemoAdapter(config) {
         totalPlatformRevenuePaise: subRev + comRev,
         subscriptionRevenuePaise: subRev,
         commissionRevenuePaise: comRev,
+        committedMonthlyPaise: subRev,
         pendingCommissionsPaise: pendingComms,
         completedCollectionsPaise: completedSettlements + subRev,
         refundAdjustmentsPaise: refundTotal,
         ownerCollectedRentNotePaise: ownerRentTotal,
+        paidOwnersCount: db.subscriptions.filter((s) => s.status === 'ACTIVE').length,
+        autopayActiveCount: db.subscriptions.filter((s) => s.status === 'ACTIVE' && s.autoRenew !== false).length,
+        autopayFailedCount: db.subscriptions.filter((s) => s.status === 'GRACE_PERIOD').length,
       },
+      planMix: [
+        { tier: 'Free', count: 0, monthlyPaise: 0 },
+        { tier: 'Basic', count: db.subscriptions.length, monthlyPaise: subRev },
+        { tier: 'Premium', count: 0, monthlyPaise: 0 },
+        { tier: 'Diamond', count: 0, monthlyPaise: 0 },
+      ],
+      needsAttention: [],
+      cities: Array.from(new Set(db.properties.map((p) => p.city).filter(Boolean))),
       series: [
         { period: 'Sep', subscriptionRupees: 14000, commissionRupees: 9500 },
         { period: 'Oct', subscriptionRupees: 17500, commissionRupees: 12000 },
@@ -1824,16 +1898,41 @@ export async function standaloneDemoAdapter(config) {
     const id = path.split('/')[3];
     const v = db.verifications.find((x) => x._id === id);
     if (v) {
-      v.status = body.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-      const prop = db.properties.find((p) => p._id === v.property);
-      if (prop) {
-        prop.verificationStatus = v.status;
-        prop.isVerified = body.decision === 'APPROVE';
-        prop.isPublished = body.decision === 'APPROVE';
+      if (body.decision === 'REQUEST_INFO') {
+        v.status = 'INFO_REQUESTED';
+        v.infoRequestReason = body.reason || '';
+        v.infoRequestMessage = body.message || '';
+      } else {
+        v.status = body.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+        const prop = db.properties.find((p) => p._id === v.property);
+        if (prop) {
+          prop.verificationStatus = v.status;
+          prop.isVerified = body.decision === 'APPROVE';
+          prop.isPublished = body.decision === 'APPROVE';
+        }
       }
+      if (Array.isArray(body.checklist)) v.checklist = body.checklist;
       saveStandaloneDb(db);
     }
     return ok(config, { verification: v });
+  }
+
+  if (method === 'POST' && /^\/admin\/users\/[^/]+\/reset-sessions$/.test(path)) {
+    return ok(config, { revokedCount: 1 });
+  }
+
+  if (method === 'POST' && path === '/admin/notify') {
+    const entry = { _id: uid('ndisp'), title: body.title || 'Admin notice', audience: 'DIRECT', channel: 'IN_APP', recipientCount: 1, status: 'SENT', createdAt: new Date().toISOString() };
+    db.dispatchedNotifications = db.dispatchedNotifications || [];
+    db.dispatchedNotifications.unshift(entry);
+    saveStandaloneDb(db);
+    return ok(config, { notification: entry }, { status: 201 });
+  }
+
+  if (method === 'POST' && path === '/admin/audit-action') {
+    db.auditLogs.unshift({ _id: uid('aud'), action: body.action || 'ADMIN_ACTION', resourceType: body.resourceType || 'AdminAction', description: body.description || '', actorEmail: user?.email || 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: new Date().toISOString() });
+    saveStandaloneDb(db);
+    return ok(config, { logged: true });
   }
 
   if (method === 'PATCH' && /^\/admin\/properties\/[^/]+$/.test(path)) {
@@ -1894,6 +1993,9 @@ export async function standaloneDemoAdapter(config) {
     if (sub) {
       if (body.sendReminder) {
         db.dispatchedNotifications.unshift({ _id: uid('ndisp'), title: `Renewal reminder sent to Org ${sub.organization}`, audience: 'OWNERS', channel: 'IN_APP', recipientCount: 1, status: 'SENT', createdAt: new Date().toISOString() });
+      } else if (body.extendDays) {
+        const base = sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : new Date();
+        sub.currentPeriodEnd = new Date(base.getTime() + Number(body.extendDays) * 24 * 60 * 60 * 1000).toISOString();
       } else {
         Object.assign(sub, body);
       }
