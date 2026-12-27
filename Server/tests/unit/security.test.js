@@ -61,17 +61,38 @@ describe('Environment & Money & Security Utilities', () => {
   });
 
   it('verifies Razorpay payment & webhook HMAC signatures accurately', () => {
-    process.env.RAZORPAY_KEY_SECRET = 'test_rzp_secret';
-    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_wh_secret';
+    const prevKeySecret = env.RAZORPAY_KEY_SECRET;
+    const prevWebhookSecret = env.RAZORPAY_WEBHOOK_SECRET;
+    env.RAZORPAY_KEY_SECRET = 'test_rzp_secret';
+    env.RAZORPAY_WEBHOOK_SECRET = 'test_wh_secret';
 
-    const orderId = 'order_123';
-    const paymentId = 'pay_456';
-    const sig = crypto.createHmac('sha256', 'test_rzp_secret').update(`${orderId}|${paymentId}`).digest('hex');
+    try {
+      const orderId = 'order_123';
+      const paymentId = 'pay_456';
+      const validSig = crypto
+        .createHmac('sha256', 'test_rzp_secret')
+        .update(`${orderId}|${paymentId}`)
+        .digest('hex');
+      const wrongSameLenSig = 'a'.repeat(validSig.length);
 
-    // Note config module loaded initial env; verify helper handles direct process check or test hmac directly
-    expect(sig).toHaveLength(64);
-    expect(typeof verifyRazorpaySignature).toBe('function');
-    expect(typeof verifyRazorpayWebhookSignature).toBe('function');
+      expect(verifyRazorpaySignature({ orderId, paymentId, signature: validSig })).toBe(true);
+      expect(verifyRazorpaySignature({ orderId, paymentId, signature: wrongSameLenSig })).toBe(false);
+      expect(verifyRazorpaySignature({ orderId, paymentId, signature: '' })).toBe(false);
+      expect(verifyRazorpaySignature({ orderId, paymentId, signature: 'short' })).toBe(false);
+
+      const rawBody = JSON.stringify({ event: 'payment.captured' });
+      const validWhSig = crypto
+        .createHmac('sha256', 'test_wh_secret')
+        .update(rawBody)
+        .digest('hex');
+      expect(verifyRazorpayWebhookSignature(rawBody, validWhSig)).toBe(true);
+      expect(verifyRazorpayWebhookSignature(rawBody, 'b'.repeat(validWhSig.length))).toBe(false);
+      expect(verifyRazorpayWebhookSignature(rawBody, '')).toBe(false);
+      expect(verifyRazorpayWebhookSignature(rawBody, 'short')).toBe(false);
+    } finally {
+      env.RAZORPAY_KEY_SECRET = prevKeySecret;
+      env.RAZORPAY_WEBHOOK_SECRET = prevWebhookSecret;
+    }
   });
 
   it('enables AWS S3 & SES SMTP integrations and resolves MAIL_FROM fallback cleanly', () => {

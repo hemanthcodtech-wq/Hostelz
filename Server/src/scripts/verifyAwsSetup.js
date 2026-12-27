@@ -4,6 +4,7 @@ import { connectDatabase, disconnectDatabase } from '../config/database.js';
 import { checkS3BucketAccess } from '../config/s3.js';
 import { verifyMailConnection } from '../config/mail.js';
 import { checkMapboxAccess } from '../config/maps.js';
+import { checkRazorpayAccess } from '../config/razorpay.js';
 
 const results = [];
 
@@ -110,6 +111,26 @@ async function runPreflight() {
     }
   } catch (err) {
     record('FAIL', 'Mapbox Maps', `Mapbox verification failed: ${err.message}`);
+  }
+
+  // 6. Razorpay Payments
+  try {
+    const rzpResult = await checkRazorpayAccess();
+    if (rzpResult.ok) {
+      record(
+        'PASS',
+        'Razorpay Payments',
+        `Connected (mode=${rzpResult.mode}, webhook=${rzpResult.webhookConfigured ? 'configured' : 'missing'})`
+      );
+    } else {
+      record('WARN', 'Razorpay Payments', `${rzpResult.reason} (optional; online checkout disabled)`);
+    }
+  } catch (err) {
+    record(
+      'FAIL',
+      'Razorpay Payments',
+      `Razorpay API verification failed: ${err?.message || err?.error?.description || 'Invalid credentials'}`
+    );
   }
 
   console.log('------------------------------------------------------------');

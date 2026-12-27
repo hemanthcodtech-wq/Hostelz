@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { bookingService } from '../../services/booking.service';
 import { paymentService } from '../../services/payment.service';
 import { propertyService } from '../../services/property.service';
+import { useAuthStore } from '../../store/useAuthStore';
+import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
 import { ErrorState, IntegrationNotice, PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
 
@@ -13,6 +15,7 @@ export default function BookingDetailPage() {
   const { bookingId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
   const [gatewayMessage, setGatewayMessage] = useState('');
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -40,15 +43,17 @@ export default function BookingDetailPage() {
         queryClient.invalidateQueries({ queryKey: ['bookings'] });
         return;
       }
-      if (window.Razorpay) {
-        const rzp = new window.Razorpay({
-          key: order.keyId,
-          amount: order.amountPaise,
-          currency: order.currency,
-          order_id: order.orderId,
-          name: 'Hostelzzz',
-          description: 'Booking Advance Payment',
-          handler: async (response) => {
+      await openRazorpayCheckout({
+        order,
+        name: 'Hostelzzz',
+        description: 'Booking Advance Payment',
+        prefill: {
+          name: user?.fullName || '',
+          email: user?.email || '',
+          contact: user?.phone || '',
+        },
+        onVerify: async (response) => {
+          try {
             await paymentService.verifyOrder({
               orderId: response.razorpay_order_id,
               paymentId: response.razorpay_payment_id,
@@ -56,12 +61,15 @@ export default function BookingDetailPage() {
             });
             toast.success('Payment verified and booking confirmed!');
             queryClient.invalidateQueries({ queryKey: ['bookings', bookingId] });
-          },
-        });
-        rzp.open();
-      } else {
-        toast.info('Razorpay Checkout script not loaded in browser.');
-      }
+            queryClient.invalidateQueries({ queryKey: ['bookings'] });
+          } catch (verifyErr) {
+            toast.error(getErrorMessage(verifyErr, 'Payment verification failed.'));
+          }
+        },
+        onFailure: (message) => {
+          toast.error(message);
+        },
+      });
     },
     onError: (err) => {
       const msg = getErrorMessage(err);

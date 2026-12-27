@@ -3,11 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CreditCard, Download, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { paymentService } from '../../services/payment.service';
+import { useAuthStore } from '../../store/useAuthStore';
+import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
 import { IntegrationNotice, PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
 
 export default function ResidentPaymentsPage() {
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
   const [gatewayMsg, setGatewayMsg] = useState('');
   const q = useQuery({ queryKey: ['rent-account'], queryFn: paymentService.getMyRentAccount });
 
@@ -26,14 +29,17 @@ export default function ResidentPaymentsPage() {
         queryClient.invalidateQueries({ queryKey: ['my-stay'] });
         return;
       }
-      if (window.Razorpay) {
-        const rzp = new window.Razorpay({
-          key: order.keyId,
-          amount: order.amountPaise,
-          currency: order.currency,
-          order_id: order.orderId,
-          name: 'Hostelzzz Rent',
-          handler: async (res) => {
+      await openRazorpayCheckout({
+        order,
+        name: 'Hostelzzz Rent',
+        description: 'Monthly Rent Payment',
+        prefill: {
+          name: user?.fullName || '',
+          email: user?.email || '',
+          contact: user?.phone || '',
+        },
+        onVerify: async (res) => {
+          try {
             await paymentService.verifyOrder({
               orderId: res.razorpay_order_id,
               paymentId: res.razorpay_payment_id,
@@ -41,12 +47,15 @@ export default function ResidentPaymentsPage() {
             });
             toast.success('Rent payment confirmed!');
             queryClient.invalidateQueries({ queryKey: ['rent-account'] });
-          },
-        });
-        rzp.open();
-      } else {
-        toast.info('Razorpay Checkout SDK not loaded in browser.');
-      }
+            queryClient.invalidateQueries({ queryKey: ['my-stay'] });
+          } catch (verifyErr) {
+            toast.error(getErrorMessage(verifyErr, 'Payment verification failed.'));
+          }
+        },
+        onFailure: (message) => {
+          toast.error(message);
+        },
+      });
     },
     onError: (err) => {
       const msg = getErrorMessage(err);

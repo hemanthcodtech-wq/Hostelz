@@ -39,9 +39,9 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
   GOOGLE_CALLBACK_URL: z.string().optional().default(''),
 
-  RAZORPAY_KEY_ID: z.string().optional().default(''),
-  RAZORPAY_KEY_SECRET: z.string().optional().default(''),
-  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(''),
+  RAZORPAY_KEY_ID: z.string().optional().default('').transform((v) => v.trim()),
+  RAZORPAY_KEY_SECRET: z.string().optional().default('').transform((v) => v.trim()),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default('').transform((v) => v.trim()),
 
   AWS_REGION: z.string().default('ap-south-1'),
   AWS_S3_BUCKET: z.string().optional().default(''),
