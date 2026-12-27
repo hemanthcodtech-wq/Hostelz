@@ -20,6 +20,15 @@
   --hz-outline: #81958E;
   --hz-outline-variant: #D2E7DF;
   --hz-error: #BA1A1A;
+  --hz-page-bg: #F8FAF9;
+  --hz-neutral-border: #DEE5E1;
+  --hz-forest-elevated: #153D32;
+  --hz-forest-border: #31574B;
+  --hz-warning: #B45309;
+  --hz-warning-container: #FFF4DB;
+  --hz-on-warning-container: #79510E;
+  --hz-error-container: #FCEDEA;
+  --hz-on-error-container: #B42318;
 
   /* Backward-compatible semantic aliases */
   --color-primary-dark: #06281F;

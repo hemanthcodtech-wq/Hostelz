@@ -1,7 +1,15 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, Building2, Plus } from 'lucide-react';
+import {
+  BadgeCheck,
+  BedDouble,
+  Building2,
+  MoreVertical,
+  Plus,
+  Share2,
+  Wifi,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -9,6 +17,49 @@ import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatINR, getErrorMessage, resolveMediaUrl } from '../../utils/format';
 import LocationPickerMap from '../../components/maps/LocationPickerMap';
 import PropertyPhotoUploader from '../../components/common/PropertyPhotoUploader';
+import {
+  OwnerConfirmDialog,
+  OwnerFilterTabs,
+  OwnerSheet,
+  OwnerStatusBadge,
+} from '../../components/owner/OwnerStitchUI';
+
+const PROPERTY_STATUS_META = {
+  live: { label: 'Live', tone: 'mint', dot: true },
+  'under-review': { label: 'Under review', tone: 'warning', dot: false },
+  unpublished: { label: 'Unpublished', tone: 'neutral', dot: false },
+  draft: { label: 'Draft', tone: 'neutral', dot: false },
+};
+
+function classifyPropertyStatus(p) {
+  if (p.isVerified && p.isPublished) return 'live';
+  if (!p.isVerified && p.verificationStatus === 'PENDING') return 'under-review';
+  if (p.isVerified && !p.isPublished) return 'unpublished';
+  return 'draft';
+}
+
+function formatPropertyType(type) {
+  if (type === 'CO_LIVING') return 'Co-living';
+  if (type === 'LONG_STAY') return 'Long stay';
+  if (type === 'HOSTEL') return 'Hostel';
+  return type || 'PG';
+}
+
+const EMPTY_CREATE_FORM = {
+  name: '',
+  propertyType: 'PG',
+  genderEligibility: 'UNISEX',
+  city: 'Hyderabad',
+  locality: '',
+  addressLine: '',
+  pincode: '',
+  coordinates: null,
+  images: [],
+  startingRentRupees: 8500,
+  hasFood: true,
+  hasWifi: true,
+  hasAc: true,
+};
 
 export function OwnerBrandsPage() {
   const queryClient = useQueryClient();
@@ -35,86 +86,172 @@ export function OwnerBrandsPage() {
       setEditingBrand(null);
       queryClient.invalidateQueries({ queryKey: ['owner', 'brands'] });
     },
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   if (q.isLoading) return <PageSkeleton rows={3} />;
   const brands = q.data?.brands || [];
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Hospitality Brands</h1>
-        <p className="text-xs text-[#64748B]">Manage multiple hostel & PG brands, occupancy & brand-wise monthly revenue</p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="font-heading text-xl md:text-2xl font-semibold text-[#06281F]">
+            Hospitality brands
+          </h1>
+          <p className="text-xs text-[#52655F] mt-0.5">
+            Group multiple hostels, PGs &amp; co-livings under separate brands
+          </p>
+        </div>
+        <span className="text-xs text-[#52655F] tabular-nums">
+          {brands.length} brand{brands.length === 1 ? '' : 's'}
+        </span>
       </div>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
           createMut.mutate({ name, tagline });
         }}
-        className="hz-card p-4 flex flex-wrap gap-3 items-center"
+        className="bg-white rounded-xl border border-[#DEE5E1] p-4 flex flex-wrap gap-3 items-center"
       >
-        <input required placeholder="Brand Name" value={name} onChange={(e) => setName(e.target.value)} className="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-        <input placeholder="Tagline" value={tagline} onChange={(e) => setTagline(e.target.value)} className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-        <button type="submit" className="px-4 py-2.5 rounded-xl hz-primary-gradient text-white text-xs font-bold cursor-pointer">
-          + Add Brand
+        <input
+          required
+          placeholder="Brand name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="flex-1 min-w-[180px] min-h-[44px] px-3.5 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] placeholder:text-[#52655F] focus:outline-none focus:border-[#006A62]"
+        />
+        <input
+          placeholder="Tagline (optional)"
+          value={tagline}
+          onChange={(e) => setTagline(e.target.value)}
+          className="flex-1 min-w-[200px] min-h-[44px] px-3.5 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] placeholder:text-[#52655F] focus:outline-none focus:border-[#006A62]"
+        />
+        <button
+          type="submit"
+          disabled={createMut.isPending}
+          className="min-h-[44px] px-4 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+        >
+          <Plus className="w-4 h-4" />
+          Add brand
         </button>
       </form>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {brands.map((b) => (
-          <div key={b._id} className="hz-card p-4 space-y-3 text-xs">
+          <article
+            key={b._id}
+            className="bg-white rounded-xl border border-[#DEE5E1] p-4 flex flex-col gap-3"
+          >
             {editingBrand?._id === b._id ? (
-              <div className="space-y-2">
-                <input value={editingBrand.name} onChange={(e) => setEditingBrand({ ...editingBrand, name: e.target.value })} className="w-full px-3 py-1.5 rounded-lg border border-slate-200 font-bold" />
-                <input value={editingBrand.tagline || ''} onChange={(e) => setEditingBrand({ ...editingBrand, tagline: e.target.value })} className="w-full px-3 py-1.5 rounded-lg border border-slate-200" />
+              <div className="space-y-2.5">
+                <input
+                  value={editingBrand.name}
+                  onChange={(e) => setEditingBrand({ ...editingBrand, name: e.target.value })}
+                  className="w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm font-semibold text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                />
+                <input
+                  value={editingBrand.tagline || ''}
+                  onChange={(e) => setEditingBrand({ ...editingBrand, tagline: e.target.value })}
+                  className="w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-xs text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                />
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => updateMut.mutate({ id: b._id, payload: { name: editingBrand.name, tagline: editingBrand.tagline } })} className="px-3 py-1 rounded-lg bg-[#006A62] text-white font-bold cursor-pointer">Save</button>
-                  <button type="button" onClick={() => setEditingBrand(null)} className="px-3 py-1 rounded-lg border font-bold cursor-pointer">Cancel</button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateMut.mutate({
+                        id: b._id,
+                        payload: { name: editingBrand.name, tagline: editingBrand.tagline },
+                      })
+                    }
+                    className="min-h-[40px] px-4 rounded-lg bg-[#006A62] text-white text-xs font-medium cursor-pointer"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingBrand(null)}
+                    className="min-h-[40px] px-4 rounded-lg border border-[#DEE5E1] text-[#06281F] text-xs font-medium cursor-pointer"
+                  >
+                    Cancel
+                  </button>
                 </div>
               </div>
             ) : (
               <>
                 <div>
-                  <h3 className="font-heading font-bold text-base text-[#06281F]">{b.name}</h3>
-                  <p className="text-xs text-[#64748B] mt-1">{b.tagline || 'Active hospitality brand'}</p>
+                  <h3 className="font-heading text-base font-semibold text-[#06281F]">
+                    {b.name}
+                  </h3>
+                  <p className="text-xs text-[#52655F] mt-0.5">
+                    {b.tagline || 'Active hospitality brand'}
+                  </p>
                 </div>
-                <div className="grid grid-cols-3 gap-2 bg-[#F3FFF9] p-2.5 rounded-xl text-center">
-                  <div><div className="font-bold text-[#06281F]">{b.propertiesCount ?? 0}</div><div className="text-[10px] text-[#64748B]">Props</div></div>
-                  <div><div className="font-bold text-[#006A62]">{b.occupancyPercent ?? 0}%</div><div className="text-[10px] text-[#64748B]">Occ</div></div>
-                  <div><div className="font-bold text-[#008B80]">{formatINR(b.monthlyRevenuePaise || 0)}</div><div className="text-[10px] text-[#64748B]">Rev/mo</div></div>
+                <div className="grid grid-cols-3 gap-2 bg-[#E6F7F2] p-3 rounded-lg text-center">
+                  <div>
+                    <div className="font-heading text-sm font-semibold text-[#06281F] tabular-nums">
+                      {b.propertiesCount ?? 0}
+                    </div>
+                    <div className="text-[11px] text-[#52655F]">Props</div>
+                  </div>
+                  <div>
+                    <div className="font-heading text-sm font-semibold text-[#006A62] tabular-nums">
+                      {b.occupancyPercent ?? 0}%
+                    </div>
+                    <div className="text-[11px] text-[#52655F]">Occ</div>
+                  </div>
+                  <div>
+                    <div className="font-heading text-sm font-semibold text-[#06281F] tabular-nums truncate">
+                      {formatINR(b.monthlyRevenuePaise || 0)}
+                    </div>
+                    <div className="text-[11px] text-[#52655F]">Rev/mo</div>
+                  </div>
                 </div>
                 <div className="flex justify-between items-center pt-1">
-                  <Link to="/owner/properties" className="font-bold text-[#008B80] hover:underline">View Properties →</Link>
-                  <button type="button" onClick={() => setEditingBrand(b)} className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold cursor-pointer">Edit Brand</button>
+                  <Link
+                    to="/owner/properties"
+                    className="text-xs font-medium text-[#006A62] hover:underline"
+                  >
+                    View properties →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setEditingBrand(b)}
+                    className="min-h-[38px] px-3 rounded-lg border border-[#DEE5E1] text-[#06281F] text-xs font-medium hover:bg-[#F8FAF9] cursor-pointer"
+                  >
+                    Edit brand
+                  </button>
                 </div>
               </>
             )}
-          </div>
+          </article>
         ))}
+
+        {brands.length === 0 && (
+          <div className="md:col-span-2 xl:col-span-3 bg-white rounded-xl border border-[#DEE5E1] p-8 text-center">
+            <p className="font-heading text-base font-semibold text-[#06281F]">No brands yet</p>
+            <p className="text-xs text-[#52655F] mt-1">
+              Create your first brand above to organize properties cleanly.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 export function OwnerPropertiesPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const activeOrganizationId = useAuthStore((s) => s.activeOrganizationId);
-  const [showForm, setShowForm] = useState(false);
+
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
-  const [form, setForm] = useState({
-    name: '',
-    propertyType: 'PG',
-    genderEligibility: 'UNISEX',
-    city: 'Hyderabad',
-    locality: '',
-    addressLine: '',
-    pincode: '',
-    coordinates: null,
-    images: [],
-    startingRentRupees: 8500,
-    hasFood: true,
-    hasWifi: true,
-    hasAc: true,
-  });
+  const [moreTarget, setMoreTarget] = useState(null);
+  const [unpublishTarget, setUnpublishTarget] = useState(null);
+  const [form, setForm] = useState(EMPTY_CREATE_FORM);
 
   const q = useQuery({
     queryKey: ['owner', 'properties', activeOrganizationId],
@@ -125,22 +262,8 @@ export function OwnerPropertiesPage() {
     mutationFn: (payload) => ownerService.createProperty(payload),
     onSuccess: () => {
       toast.success('Property created! Add rooms/beds and request verification to publish.');
-      setShowForm(false);
-      setForm({
-        name: '',
-        propertyType: 'PG',
-        genderEligibility: 'UNISEX',
-        city: 'Hyderabad',
-        locality: '',
-        addressLine: '',
-        pincode: '',
-        coordinates: null,
-        images: [],
-        startingRentRupees: 8500,
-        hasFood: true,
-        hasWifi: true,
-        hasAc: true,
-      });
+      setCreateOpen(false);
+      setForm(EMPTY_CREATE_FORM);
       queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -154,6 +277,7 @@ export function OwnerPropertiesPage() {
       }),
     onSuccess: () => {
       toast.success('Verification request sent to Hostelzzz Super Admin');
+      setMoreTarget(null);
       queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -163,6 +287,8 @@ export function OwnerPropertiesPage() {
     mutationFn: ({ id, isPublished }) => ownerService.updateProperty(id, { isPublished }),
     onSuccess: () => {
       toast.success('Listing visibility updated');
+      setUnpublishTarget(null);
+      setMoreTarget(null);
       queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -178,26 +304,260 @@ export function OwnerPropertiesPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
+  const openEditModal = (p) => {
+    setMoreTarget(null);
+    setEditTarget({
+      _id: p._id,
+      name: p.name,
+      tagline: p.tagline || '',
+      city: p.city || '',
+      locality: p.locality || '',
+      addressLine: p.addressLine || '',
+      pincode: p.pincode || '',
+      coordinates: Array.isArray(p.location?.coordinates) ? p.location.coordinates : null,
+      images: Array.isArray(p.images) ? p.images : [],
+      startingRentRupees: Math.round((p.startingRentPaise || 850000) / 100),
+      securityDepositRupees: Math.round((p.securityDepositPaise || 850000) / 100),
+      noticePeriodDays: p.noticePeriodDays ?? 30,
+      genderEligibility: p.genderEligibility || 'UNISEX',
+      hasFood: Boolean(p.hasFood),
+      hasWifi: Boolean(p.hasWifi),
+      hasAc: Boolean(p.hasAc),
+      hasLaundry: Boolean(p.hasLaundry),
+    });
+  };
+
+  const handleShareProperty = async (p) => {
+    const url = `${window.location.origin}/properties/${p.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Listing link copied to clipboard');
+    } catch {
+      toast.info(url);
+    }
+    setMoreTarget(null);
+  };
+
   if (q.isLoading) return <PageSkeleton rows={4} />;
   const properties = q.data?.properties || [];
 
+  const counts = properties.reduce(
+    (acc, p) => {
+      const st = classifyPropertyStatus(p);
+      acc[st] = (acc[st] || 0) + 1;
+      return acc;
+    },
+    { live: 0, 'under-review': 0, unpublished: 0, draft: 0 }
+  );
+
+  const filteredProperties =
+    statusFilter === 'all'
+      ? properties
+      : properties.filter((p) => classifyPropertyStatus(p) === statusFilter);
+
+  const filterTabs = [
+    { key: 'all', label: 'All', count: properties.length },
+    { key: 'live', label: 'Live', count: counts.live },
+    { key: 'under-review', label: 'Under review', count: counts['under-review'] },
+    { key: 'unpublished', label: 'Unpublished', count: counts.unpublished },
+    { key: 'draft', label: 'Draft', count: counts.draft },
+  ];
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-4">
+      {/* Desktop title row */}
+      <div className="hidden md:flex items-center justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#101820]">Properties & Branches</h1>
-          <p className="text-xs text-[#64748B]">Manage onboarding details, amenities, policies, verification & marketplace publishing</p>
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Properties</h1>
+          <p className="text-xs text-[#52655F] mt-0.5 tabular-nums">
+            {properties.length} properties · {counts.live} live · {counts['under-review']} under review
+          </p>
         </div>
         <button
           type="button"
-          onClick={() => setShowForm((s) => !s)}
-          className="px-4 py-2.5 rounded-xl hz-primary-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          onClick={() => setCreateOpen(true)}
+          className="min-h-[44px] px-4 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
         >
-          <Plus className="w-4 h-4" /> Add Property
+          <Plus className="w-4 h-4" />
+          Add property
         </button>
       </div>
 
-      {showForm && (
+      {/* Mobile summary row + Add property CTA */}
+      <div className="flex md:hidden items-center justify-between gap-3">
+        <p className="text-xs text-[#52655F] tabular-nums">
+          {properties.length} properties · {counts.live} live · {counts['under-review']} review
+        </p>
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="min-h-[42px] px-3.5 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Add property
+        </button>
+      </div>
+
+      {/* Status Filter Chips */}
+      <OwnerFilterTabs
+        items={filterTabs}
+        activeKey={statusFilter}
+        onChange={setStatusFilter}
+        ariaLabel="Filter properties by status"
+      />
+
+      {/* Property Cards Grid */}
+      {filteredProperties.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredProperties.map((p) => {
+            const stKey = classifyPropertyStatus(p);
+            const stMeta = PROPERTY_STATUS_META[stKey];
+            const totalBeds = p.totalBedsCount ?? p.totalBeds ?? 0;
+            const availBeds = p.availableBedsCount ?? p.availableBeds ?? 0;
+            const occupiedBeds = Math.max(0, totalBeds - availBeds);
+            const occPct = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+
+            return (
+              <article
+                key={p._id}
+                className="bg-white rounded-xl border border-[#DEE5E1] p-4 flex flex-col gap-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <img
+                      src={resolveMediaUrl(
+                        p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url
+                      )}
+                      alt={p.name}
+                      className="w-16 h-16 rounded-lg object-cover bg-[#E6F7F2] border border-[#DEE5E1] shrink-0"
+                    />
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-[11px] font-medium text-[#006A62]">
+                        {formatPropertyType(p.propertyType)} · {p.city}
+                      </span>
+                      <h2 className="font-heading text-base font-semibold text-[#06281F] leading-snug truncate">
+                        {p.name}
+                      </h2>
+                      <span className="text-xs text-[#52655F] truncate">{p.locality}</span>
+                    </div>
+                  </div>
+                  <OwnerStatusBadge tone={stMeta.tone} dot={stMeta.dot}>
+                    {stMeta.label}
+                  </OwnerStatusBadge>
+                </div>
+
+                {/* Metadata chip row */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 border border-[#DEE5E1] rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[#06281F]">
+                      {p.genderEligibility || 'UNISEX'}
+                    </span>
+                    {p.brand?.name && (
+                      <span className="inline-flex items-center gap-1 border border-[#DEE5E1] rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[#52655F]">
+                        {p.brand.name}
+                      </span>
+                    )}
+                  </div>
+                  {stKey === 'under-review' && (
+                    <span className="text-[11px] text-[#52655F] tabular-nums">
+                      {occupiedBeds}/{totalBeds} beds · from {formatINR(p.startingRentPaise)}/mo
+                    </span>
+                  )}
+                </div>
+
+                {/* Amber Verification Panel vs Soft Mint Stats Strip */}
+                {stKey === 'under-review' ? (
+                  <div className="bg-[#FFF4DB] rounded-lg p-3 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#79510E] tabular-nums">
+                        Verification submitted
+                      </span>
+                      <span className="text-[11px] text-[#79510E]">Pending review</span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-white overflow-hidden" aria-hidden="true">
+                      <div className="h-full bg-[#79510E] rounded-full" style={{ width: '75%' }} />
+                    </div>
+                    <span className="text-[11px] text-[#79510E]">
+                      Awaiting Hostelzzz Super Admin approval to go live
+                    </span>
+                  </div>
+                ) : (
+                  <div className="bg-[#E6F7F2] rounded-lg p-3 grid grid-cols-3 gap-2 items-center">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] text-[#52655F]">Occupancy</span>
+                      <span className="text-xs font-medium text-[#06281F] tabular-nums">
+                        {occupiedBeds}/{totalBeds} beds
+                      </span>
+                      <div className="w-full h-1 rounded-full bg-white overflow-hidden" aria-hidden="true">
+                        <div
+                          className="h-full bg-[#008B80] rounded-full"
+                          style={{ width: `${occPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[11px] text-[#52655F]">Rent</span>
+                      <span className="text-xs font-medium text-[#06281F] tabular-nums truncate">
+                        {formatINR(p.startingRentPaise)}/mo
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[11px] text-[#52655F]">Available</span>
+                      <span className="text-xs font-medium text-[#006A62] tabular-nums">
+                        {availBeds} free{p.ratingAvg ? ` · ${p.ratingAvg}★` : ''}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(p)}
+                    className="flex-1 min-h-[44px] rounded-lg border border-[#006A62] text-[#006A62] text-xs font-medium inline-flex items-center justify-center hover:bg-[#E6F7F2] transition-colors cursor-pointer"
+                  >
+                    Manage
+                  </button>
+                  <Link
+                    to={`/owner/inventory?propertyId=${p._id}`}
+                    className="flex-1 min-h-[44px] rounded-lg bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#D2E7DF] transition-colors"
+                  >
+                    <BedDouble className="w-4 h-4" />
+                    Beds
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setMoreTarget(p)}
+                    aria-label={`More options for ${p.name}`}
+                    className="w-11 h-11 rounded-lg border border-[#DEE5E1] text-[#52655F] inline-flex items-center justify-center shrink-0 hover:bg-[#F8FAF9] cursor-pointer"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="bg-white rounded-xl border border-[#DEE5E1] p-8 text-center">
+          <p className="font-heading text-base font-semibold text-[#06281F]">
+            No properties in this view
+          </p>
+          <p className="text-xs text-[#52655F] mt-1">
+            Try switching filters or add a new hostel, PG, or co-living property.
+          </p>
+        </div>
+      )}
+
+      {/* Add Property Sheet */}
+      <OwnerSheet
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Add property"
+        subtitle="Add location, photos, and base pricing — you can configure rooms & beds next"
+        maxWidth="max-w-xl"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -214,26 +574,94 @@ export function OwnerPropertiesPage() {
             }
             createMut.mutate(payload);
           }}
-          className="hz-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
         >
-          <input required placeholder="Property Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <select value={form.propertyType} onChange={(e) => setForm({ ...form, propertyType: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm">
-            <option value="HOSTEL">Hostel</option>
-            <option value="PG">PG</option>
-            <option value="CO_LIVING">Co-Living</option>
-            <option value="LONG_STAY">Long Stay</option>
-          </select>
-          <select value={form.genderEligibility} onChange={(e) => setForm({ ...form, genderEligibility: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm">
-            <option value="UNISEX">Unisex</option>
-            <option value="BOYS">Boys Only</option>
-            <option value="GIRLS">Girls Only</option>
-          </select>
-          <input required placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <input required placeholder="Locality (e.g. Madhapur)" value={form.locality} onChange={(e) => setForm({ ...form, locality: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <input required type="number" placeholder="Starting Rent (INR)" value={form.startingRentRupees} onChange={(e) => setForm({ ...form, startingRentRupees: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <input required placeholder="Full Street Address" value={form.addressLine} onChange={(e) => setForm({ ...form, addressLine: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <input placeholder="Pincode" value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <div className="sm:col-span-3 pt-1">
+          <label className="sm:col-span-2 flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">Property name</span>
+            <input
+              required
+              placeholder="e.g. Lakeview Hostel"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">Property type</span>
+            <select
+              value={form.propertyType}
+              onChange={(e) => setForm({ ...form, propertyType: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] bg-white focus:outline-none focus:border-[#006A62]"
+            >
+              <option value="HOSTEL">Hostel</option>
+              <option value="PG">PG</option>
+              <option value="CO_LIVING">Co-Living</option>
+              <option value="LONG_STAY">Long Stay</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">Gender eligibility</span>
+            <select
+              value={form.genderEligibility}
+              onChange={(e) => setForm({ ...form, genderEligibility: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] bg-white focus:outline-none focus:border-[#006A62]"
+            >
+              <option value="UNISEX">Unisex</option>
+              <option value="BOYS">Boys Only</option>
+              <option value="GIRLS">Girls Only</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">City</span>
+            <input
+              required
+              placeholder="City"
+              value={form.city}
+              onChange={(e) => setForm({ ...form, city: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">Locality</span>
+            <input
+              required
+              placeholder="e.g. Madhapur"
+              value={form.locality}
+              onChange={(e) => setForm({ ...form, locality: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">Starting rent (₹/mo)</span>
+            <input
+              required
+              type="number"
+              value={form.startingRentRupees}
+              onChange={(e) => setForm({ ...form, startingRentRupees: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">Pincode</span>
+            <input
+              placeholder="e.g. 500081"
+              value={form.pincode}
+              onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
+            />
+          </label>
+          <label className="sm:col-span-2 flex flex-col gap-1">
+            <span className="text-[#52655F] font-medium">Full street address</span>
+            <input
+              required
+              placeholder="Street, building, landmark"
+              value={form.addressLine}
+              onChange={(e) => setForm({ ...form, addressLine: e.target.value })}
+              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+            />
+          </label>
+
+          <div className="sm:col-span-2 pt-1">
             <LocationPickerMap
               coordinates={form.coordinates}
               onCoordinatesChange={(coords) => setForm((prev) => ({ ...prev, coordinates: coords }))}
@@ -249,98 +677,42 @@ export function OwnerPropertiesPage() {
               }
             />
           </div>
-          <div className="sm:col-span-3 pt-1">
+
+          <div className="sm:col-span-2 pt-1">
             <PropertyPhotoUploader
               images={form.images}
               onChange={(imgs) => setForm((prev) => ({ ...prev, images: imgs }))}
             />
           </div>
-          <div className="sm:col-span-3 flex justify-end">
-            <button type="submit" className="px-5 py-2.5 rounded-xl bg-[#06281F] text-white text-xs font-bold cursor-pointer">
-              Create Property
+
+          <div className="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-[#DEE5E1]">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="min-h-[44px] px-4 rounded-lg border border-[#DEE5E1] text-[#06281F] font-medium cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={createMut.isPending}
+              className="min-h-[44px] px-5 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white font-medium cursor-pointer disabled:opacity-60"
+            >
+              {createMut.isPending ? 'Creating...' : 'Create property'}
             </button>
           </div>
         </form>
-      )}
+      </OwnerSheet>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {properties.map((p) => (
-          <div key={p._id} className="hz-card p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <img
-                src={resolveMediaUrl(p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url)}
-                alt={p.name}
-                className="w-16 h-14 rounded-xl object-cover bg-[#E6F7F2] border border-slate-200 shrink-0"
-              />
-              <div className="flex-1 min-w-0">
-                <span className="text-[11px] font-bold text-[#008B80]">{p.propertyType} • {p.city}</span>
-                <h3 className="font-heading font-bold text-base text-[#101820] truncate">{p.name}</h3>
-                <p className="text-xs text-[#64748B] truncate">{p.locality}</p>
-              </div>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${p.isVerified ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-amber-100 text-amber-800'}`}>
-                {p.verificationStatus}
-              </span>
-            </div>
-
-            <div className="flex justify-between text-xs bg-[#F3FFF9] p-3 rounded-xl">
-              <span>
-                Beds: <strong>{p.availableBedsCount ?? p.availableBeds ?? 0}/{p.totalBedsCount ?? p.totalBeds ?? 0} Free</strong>
-              </span>
-              <span className="font-bold text-[#006A62]">{formatINR(p.startingRentPaise)}/mo</span>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Link to={`/owner/inventory?propertyId=${p._id}`} className="px-3 py-1.5 rounded-lg bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5" /> Inventory
-              </Link>
-              <button
-                type="button"
-                onClick={() =>
-                  setEditTarget({
-                    _id: p._id,
-                    name: p.name,
-                    tagline: p.tagline || '',
-                    city: p.city || '',
-                    locality: p.locality || '',
-                    addressLine: p.addressLine || '',
-                    pincode: p.pincode || '',
-                    coordinates: Array.isArray(p.location?.coordinates) ? p.location.coordinates : null,
-                    images: Array.isArray(p.images) ? p.images : [],
-                    startingRentRupees: Math.round((p.startingRentPaise || 850000) / 100),
-                    securityDepositRupees: Math.round((p.securityDepositPaise || 850000) / 100),
-                    noticePeriodDays: p.noticePeriodDays ?? 30,
-                    genderEligibility: p.genderEligibility || 'UNISEX',
-                    hasFood: Boolean(p.hasFood),
-                    hasWifi: Boolean(p.hasWifi),
-                    hasAc: Boolean(p.hasAc),
-                    hasLaundry: Boolean(p.hasLaundry),
-                  })
-                }
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-slate-50 cursor-pointer"
-              >
-                Edit Policies
-              </button>
-              {!p.isVerified && p.verificationStatus !== 'PENDING' && (
-                <button type="button" onClick={() => verifyMut.mutate(p._id)} className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
-                  <BadgeCheck className="w-3.5 h-3.5" /> Request Verification
-                </button>
-              )}
-              {p.isVerified && (
-                <button
-                  type="button"
-                  onClick={() => togglePublishMut.mutate({ id: p._id, isPublished: !p.isPublished })}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold cursor-pointer"
-                >
-                  {p.isPublished ? 'Unpublish' : 'Publish to Marketplace'}
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {editTarget && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+      {/* Edit Property / Policies Sheet */}
+      <OwnerSheet
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={editTarget ? `Configure ${editTarget.name}` : 'Configure property'}
+        subtitle="Update listing details, map pin, S3 photos, pricing & amenities"
+        maxWidth="max-w-xl"
+      >
+        {editTarget && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -365,33 +737,81 @@ export function OwnerPropertiesPage() {
               }
               updatePropMut.mutate({ id: editTarget._id, payload });
             }}
-            className="bg-white rounded-[24px] p-5 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 shadow-2xl text-xs"
+            className="space-y-3 text-xs"
           >
-            <h3 className="font-heading font-bold text-lg text-[#101820]">Configure {editTarget.name}</h3>
-            <input placeholder="Tagline" value={editTarget.tagline} onChange={(e) => setEditTarget({ ...editTarget, tagline: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            <label className="flex flex-col gap-1">
+              <span className="text-[#52655F] font-medium">Tagline</span>
+              <input
+                placeholder="Tagline"
+                value={editTarget.tagline}
+                onChange={(e) => setEditTarget({ ...editTarget, tagline: e.target.value })}
+                className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+              />
+            </label>
+
             <div className="grid grid-cols-3 gap-2">
               <label className="block">
-                <span className="text-[#64748B]">Rent (INR)</span>
-                <input type="number" value={editTarget.startingRentRupees} onChange={(e) => setEditTarget({ ...editTarget, startingRentRupees: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" />
+                <span className="text-[#52655F]">Rent (₹)</span>
+                <input
+                  type="number"
+                  value={editTarget.startingRentRupees}
+                  onChange={(e) =>
+                    setEditTarget({ ...editTarget, startingRentRupees: e.target.value })
+                  }
+                  className="w-full min-h-[42px] mt-1 px-2.5 rounded-lg border border-[#DEE5E1] tabular-nums focus:outline-none focus:border-[#006A62]"
+                />
               </label>
               <label className="block">
-                <span className="text-[#64748B]">Deposit (INR)</span>
-                <input type="number" value={editTarget.securityDepositRupees} onChange={(e) => setEditTarget({ ...editTarget, securityDepositRupees: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" />
+                <span className="text-[#52655F]">Deposit (₹)</span>
+                <input
+                  type="number"
+                  value={editTarget.securityDepositRupees}
+                  onChange={(e) =>
+                    setEditTarget({ ...editTarget, securityDepositRupees: e.target.value })
+                  }
+                  className="w-full min-h-[42px] mt-1 px-2.5 rounded-lg border border-[#DEE5E1] tabular-nums focus:outline-none focus:border-[#006A62]"
+                />
               </label>
               <label className="block">
-                <span className="text-[#64748B]">Notice Days</span>
-                <input type="number" value={editTarget.noticePeriodDays} onChange={(e) => setEditTarget({ ...editTarget, noticePeriodDays: e.target.value })} className="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-200" />
+                <span className="text-[#52655F]">Notice days</span>
+                <input
+                  type="number"
+                  value={editTarget.noticePeriodDays}
+                  onChange={(e) =>
+                    setEditTarget({ ...editTarget, noticePeriodDays: e.target.value })
+                  }
+                  className="w-full min-h-[42px] mt-1 px-2.5 rounded-lg border border-[#DEE5E1] tabular-nums focus:outline-none focus:border-[#006A62]"
+                />
               </label>
             </div>
+
             <div className="grid grid-cols-2 gap-2">
-              <input placeholder="City" value={editTarget.city} onChange={(e) => setEditTarget({ ...editTarget, city: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200" />
-              <input placeholder="Locality" value={editTarget.locality} onChange={(e) => setEditTarget({ ...editTarget, locality: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200" />
-              <input placeholder="Street Address" value={editTarget.addressLine} onChange={(e) => setEditTarget({ ...editTarget, addressLine: e.target.value })} className="col-span-2 px-3 py-2 rounded-xl border border-slate-200" />
+              <input
+                placeholder="City"
+                value={editTarget.city}
+                onChange={(e) => setEditTarget({ ...editTarget, city: e.target.value })}
+                className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] focus:outline-none focus:border-[#006A62]"
+              />
+              <input
+                placeholder="Locality"
+                value={editTarget.locality}
+                onChange={(e) => setEditTarget({ ...editTarget, locality: e.target.value })}
+                className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] focus:outline-none focus:border-[#006A62]"
+              />
+              <input
+                placeholder="Street Address"
+                value={editTarget.addressLine}
+                onChange={(e) => setEditTarget({ ...editTarget, addressLine: e.target.value })}
+                className="col-span-2 min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] focus:outline-none focus:border-[#006A62]"
+              />
             </div>
+
             <LocationPickerMap
               coordinates={editTarget.coordinates}
               height={200}
-              onCoordinatesChange={(coords) => setEditTarget((prev) => (prev ? { ...prev, coordinates: coords } : prev))}
+              onCoordinatesChange={(coords) =>
+                setEditTarget((prev) => (prev ? { ...prev, coordinates: coords } : prev))
+              }
               onPlaceSelected={(place) =>
                 setEditTarget((prev) =>
                   prev
@@ -407,31 +827,167 @@ export function OwnerPropertiesPage() {
                 )
               }
             />
+
             <PropertyPhotoUploader
               images={editTarget.images || []}
               propertyId={editTarget._id}
-              onChange={(imgs) => setEditTarget((prev) => (prev ? { ...prev, images: imgs } : prev))}
+              onChange={(imgs) =>
+                setEditTarget((prev) => (prev ? { ...prev, images: imgs } : prev))
+              }
             />
+
             <div className="flex flex-wrap gap-3 pt-1">
               {[
-                { key: 'hasFood', label: 'Food Included' },
+                { key: 'hasFood', label: 'Food included' },
                 { key: 'hasWifi', label: 'Wi-Fi' },
                 { key: 'hasAc', label: 'AC' },
                 { key: 'hasLaundry', label: 'Laundry' },
               ].map((flag) => (
-                <label key={flag.key} className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
-                  <input type="checkbox" checked={editTarget[flag.key]} onChange={(e) => setEditTarget({ ...editTarget, [flag.key]: e.target.checked })} />
+                <label
+                  key={flag.key}
+                  className="inline-flex items-center gap-1.5 font-medium text-[#06281F] cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={editTarget[flag.key]}
+                    onChange={(e) =>
+                      setEditTarget({ ...editTarget, [flag.key]: e.target.checked })
+                    }
+                  />
                   {flag.label}
                 </label>
               ))}
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditTarget(null)} className="px-4 py-2 rounded-xl border font-bold cursor-pointer">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-xl hz-primary-gradient text-white font-bold cursor-pointer">Save Settings</button>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#DEE5E1]">
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="min-h-[44px] px-4 rounded-lg border border-[#DEE5E1] text-[#06281F] font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updatePropMut.isPending}
+                className="min-h-[44px] px-5 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white font-medium cursor-pointer disabled:opacity-60"
+              >
+                {updatePropMut.isPending ? 'Saving...' : 'Save settings'}
+              </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </OwnerSheet>
+
+      {/* Overflow Action Sheet (OW-PROP-01) */}
+      <OwnerSheet
+        open={Boolean(moreTarget)}
+        onClose={() => setMoreTarget(null)}
+        title={moreTarget?.name || 'Property options'}
+        maxWidth="max-w-sm"
+      >
+        {moreTarget && (() => {
+          const stKey = classifyPropertyStatus(moreTarget);
+          return (
+            <div className="flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => openEditModal(moreTarget)}
+                className="min-h-[48px] px-3 rounded-lg hover:bg-[#F8FAF9] text-sm text-[#06281F] flex items-center gap-3 text-left cursor-pointer"
+              >
+                <Building2 className="w-4 h-4 text-[#008B80]" />
+                Edit listing, photos &amp; policies
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = moreTarget._id;
+                  setMoreTarget(null);
+                  navigate(`/owner/inventory?propertyId=${id}`);
+                }}
+                className="min-h-[48px] px-3 rounded-lg hover:bg-[#F8FAF9] text-sm text-[#06281F] flex items-center gap-3 text-left cursor-pointer"
+              >
+                <BedDouble className="w-4 h-4 text-[#008B80]" />
+                Manage rooms &amp; beds
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreTarget(null);
+                  navigate('/owner/property-services');
+                }}
+                className="min-h-[48px] px-3 rounded-lg hover:bg-[#F8FAF9] text-sm text-[#06281F] flex items-center gap-3 text-left cursor-pointer"
+              >
+                <Wifi className="w-4 h-4 text-[#008B80]" />
+                Wi-Fi &amp; property info
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShareProperty(moreTarget)}
+                className="min-h-[48px] px-3 rounded-lg hover:bg-[#F8FAF9] text-sm text-[#06281F] flex items-center gap-3 text-left cursor-pointer"
+              >
+                <Share2 className="w-4 h-4 text-[#008B80]" />
+                Share listing link
+              </button>
+
+              {stKey === 'draft' && (
+                <button
+                  type="button"
+                  onClick={() => verifyMut.mutate(moreTarget._id)}
+                  disabled={verifyMut.isPending}
+                  className="min-h-[48px] px-3 mt-1 rounded-lg bg-[#06281F] text-white text-sm font-medium flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <BadgeCheck className="w-4 h-4 text-[#02D8B4]" />
+                  Request verification
+                </button>
+              )}
+
+              {stKey === 'unpublished' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    togglePublishMut.mutate({ id: moreTarget._id, isPublished: true })
+                  }
+                  disabled={togglePublishMut.isPending}
+                  className="min-h-[48px] px-3 mt-1 rounded-lg bg-[#006A62] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+                >
+                  Publish to marketplace
+                </button>
+              )}
+
+              {stKey === 'live' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = moreTarget;
+                    setMoreTarget(null);
+                    setUnpublishTarget(target);
+                  }}
+                  className="min-h-[48px] px-3 mt-1 rounded-lg hover:bg-[#FCEDEA] text-sm font-medium text-[#B42318] text-left cursor-pointer"
+                >
+                  Unpublish
+                </button>
+              )}
+            </div>
+          );
+        })()}
+      </OwnerSheet>
+
+      {/* Unpublish Confirmation Dialog (OW-PROP-01) */}
+      <OwnerConfirmDialog
+        open={Boolean(unpublishTarget)}
+        onClose={() => setUnpublishTarget(null)}
+        title={`Unpublish ${unpublishTarget?.name || 'property'}?`}
+        message="It will be hidden from Explore and new requests stop. Current residents are not affected."
+        confirmLabel="Unpublish"
+        destructive
+        loading={togglePublishMut.isPending}
+        onConfirm={() => {
+          if (unpublishTarget) {
+            togglePublishMut.mutate({ id: unpublishTarget._id, isPublished: false });
+          }
+        }}
+      />
     </div>
   );
 }
