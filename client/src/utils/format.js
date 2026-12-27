@@ -42,11 +42,16 @@ export function resolveMediaUrl(url, fallback = '/images/room-lakeview.jpg') {
 
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
   if (!error) return fallback;
-  return (
-    error.response?.data?.message ||
-    error.message ||
-    fallback
-  );
+  if (error.response?.data?.message) {
+    return error.response.data.message;
+  }
+  if (error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''))) {
+    return 'Request timed out — the server took too long to respond. Please check your connection and try again.';
+  }
+  if (error.code === 'ERR_NETWORK') {
+    return 'Cannot reach the server right now. Please check your connection or make sure the backend is running.';
+  }
+  return error.message || fallback;
 }
 
 export function getInitials(name, fallback = 'HZ') {
