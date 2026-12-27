@@ -6,14 +6,14 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "hostelz-seven.vercel.app"
         }
       ],
-      "destination": "https://hostelzzz.in/:path*",
+      "destination": "https://hostelzzz.in/$1",
       "permanent": true
     }
   ],
