@@ -701,3 +701,80 @@ export async function confirmAdminMfa(userId, code) {
   await user.save();
   return { mfaEnabled: true };
 }
+
+export async function loginOrRegisterWithGoogle(
+  { googleId, email, fullName, avatarUrl, portal = 'CUSTOMER' },
+  req
+) {
+  const cleanEmail = String(email || '').toLowerCase().trim();
+  if (!googleId || !cleanEmail) {
+    throw badRequest('Google profile information is incomplete', 'INVALID_GOOGLE_PROFILE');
+  }
+
+  let user = await User.findOne({ $or: [{ googleId }, { email: cleanEmail }] });
+  let isNewUser = false;
+
+  if (user) {
+    if (user.status !== 'ACTIVE') {
+      throw forbidden(`Account is ${user.status.toLowerCase()}`, 'ACCOUNT_INACTIVE');
+    }
+    if (portal === 'ADMIN') {
+      const isAdminUser = user.roles.some(
+        (r) => r === ROLES.SUPER_ADMIN || r.startsWith('PLATFORM_')
+      );
+      if (!isAdminUser) {
+        throw forbidden('Platform admin privileges required', 'ADMIN_ACCESS_REQUIRED');
+      }
+    }
+    if (!user.googleId) user.googleId = googleId;
+    user.isEmailVerified = true;
+    if (!user.avatarUrl && avatarUrl) user.avatarUrl = avatarUrl;
+    user.lastLoginAt = new Date();
+    await user.save();
+  } else {
+    if (portal === 'ADMIN' || portal === 'OWNER') {
+      throw forbidden(
+        'No registered portal account found for this Google email. Please register first.',
+        'PORTAL_ACCOUNT_NOT_FOUND'
+      );
+    }
+    isNewUser = true;
+    const trimmedName = String(fullName || '').trim();
+    const displayName =
+      trimmedName.length >= 2 ? trimmedName.slice(0, 100) : deriveNameFromEmail(cleanEmail);
+    user = await User.create({
+      fullName: displayName,
+      email: cleanEmail,
+      googleId,
+      avatarUrl: avatarUrl || '',
+      isEmailVerified: true,
+      roles: [ROLES.CUSTOMER],
+      preferredCity: 'Hyderabad',
+      preferredLanguage: 'en',
+      referralCode: createReferralCode('HZU'),
+      lastLoginAt: new Date(),
+    });
+  }
+
+  const { accessToken, refreshToken } = await createSessionTokens(user, req);
+  const memberships = await OrganizationMembership.find({ user: user._id, status: 'ACTIVE' })
+    .populate('organization', 'name slug verificationStatus status')
+    .lean();
+
+  await recordAudit({
+    req,
+    actorId: user._id,
+    actorRoles: user.roles,
+    action: isNewUser ? 'AUTH_GOOGLE_REGISTER' : 'AUTH_GOOGLE_LOGIN',
+    resourceType: 'User',
+    resourceId: user._id,
+  });
+
+  return {
+    user: sanitizeUser(user),
+    memberships,
+    accessToken,
+    refreshToken,
+    isNewUser,
+  };
+}

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   confirmMfaCtrl,
   forgotPasswordCtrl,
-  googleAuthStatusCtrl,
+  googleAuthCallbackCtrl,
   integrationCapabilitiesCtrl,
   loginCtrl,
   logoutCtrl,
@@ -14,6 +14,7 @@ import {
   resetPasswordCtrl,
   sessionCtrl,
   setupMfaCtrl,
+  startGoogleAuthCtrl,
   verifyOtpCtrl,
 } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
@@ -45,7 +46,8 @@ router.post('/otp/request', otpLimiter, validate({ body: otpRequestSchema }), re
 router.post('/otp/verify', otpLimiter, validate({ body: otpVerifySchema }), verifyOtpCtrl);
 router.post('/forgot-password', authLimiter, forgotPasswordCtrl);
 router.post('/reset-password', authLimiter, resetPasswordCtrl);
-router.get('/google', googleAuthStatusCtrl);
+router.get('/google', authLimiter, startGoogleAuthCtrl);
+router.get('/google/callback', authLimiter, googleAuthCallbackCtrl);
 router.post('/mfa/setup', requireAuth, setupMfaCtrl);
 router.post('/mfa/confirm', requireAuth, confirmMfaCtrl);
 

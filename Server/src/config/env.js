@@ -35,9 +35,9 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
 
-  GOOGLE_CLIENT_ID: z.string().optional().default(''),
-  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
-  GOOGLE_CALLBACK_URL: z.string().optional().default(''),
+  GOOGLE_CLIENT_ID: z.string().optional().default('').transform((v) => v.trim()),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default('').transform((v) => v.trim()),
+  GOOGLE_CALLBACK_URL: z.string().optional().default('').transform((v) => v.trim()),
 
   RAZORPAY_KEY_ID: z.string().optional().default('').transform((v) => v.trim()),
   RAZORPAY_KEY_SECRET: z.string().optional().default('').transform((v) => v.trim()),

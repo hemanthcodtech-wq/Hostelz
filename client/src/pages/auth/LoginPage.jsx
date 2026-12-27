@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { authService } from '../../services/auth.service';
+import { appEnv } from '../../config/env';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
 import HostelzzzLogo from '../../components/common/HostelzzzLogo';
@@ -40,6 +41,17 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
     queryFn: authService.getCapabilities,
     staleTime: 60000,
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const authError = params.get('authError');
+    if (authError) {
+      toast.error(authError);
+      params.delete('authError');
+      const nextSearch = params.toString();
+      navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true });
+    }
+  }, [location.pathname, location.search, navigate]);
 
   const {
     register,
@@ -101,7 +113,7 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
       );
       return;
     }
-    window.location.href = `${import.meta.env.VITE_API_BASE_URL}/auth/google`;
+    window.location.href = `${appEnv.apiBaseUrl}/auth/google?portal=${portal}`;
   };
 
   const fillDemo = (email, password) => {

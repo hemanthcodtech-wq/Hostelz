@@ -25,6 +25,8 @@ const options = {
       '/auth/owner/register': { post: { summary: 'Register owner organization & brand', responses: { 201: { description: 'Owner registered' } } } },
       '/auth/login': { post: { summary: 'Login with email/phone & password', responses: { 200: { description: 'Authenticated' } } } },
       '/auth/refresh': { post: { summary: 'Rotate refresh token & issue new access token', responses: { 200: { description: 'Refreshed' } } } },
+      '/auth/google': { get: { summary: 'Redirect to Google OAuth 2.0 consent screen', responses: { 302: { description: 'Redirect to Google' } } } },
+      '/auth/google/callback': { get: { summary: 'Handle Google OAuth 2.0 callback & set session cookie', responses: { 302: { description: 'Redirect to frontend callback' } } } },
       '/properties/home': { get: { summary: 'Get marketplace home payload', responses: { 200: { description: 'Home sections' } } } },
       '/properties': { get: { summary: 'Search and filter marketplace properties', responses: { 200: { description: 'Paginated properties' } } } },
       '/properties/{slugOrId}': { get: { summary: 'Get property details and live bed inventory', responses: { 200: { description: 'Property details' } } } },

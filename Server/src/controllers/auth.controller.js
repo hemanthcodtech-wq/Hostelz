@@ -1,8 +1,17 @@
 import env from '../config/env.js';
 import {
+  buildGoogleAuthorizeUrl,
+  createOAuthState,
+  exchangeGoogleAuthCode,
+  isGoogleOAuthConfigured,
+  resolveGoogleCallbackUrl,
+  verifyOAuthState,
+} from '../config/googleAuth.js';
+import {
   confirmAdminMfa,
   forgotPassword,
   getUserAuthContext,
+  loginOrRegisterWithGoogle,
   loginWithPassword,
   logoutSession,
   refreshSession,
@@ -177,20 +186,80 @@ export const resetPasswordCtrl = asyncHandler(async (req, res) => {
   return sendResponse(res, { message: 'Password updated successfully', data: result });
 });
 
-export const googleAuthStatusCtrl = asyncHandler(async (req, res) => {
-  if (!env.integrations.googleOAuth) {
+function getOAuthStateCookieOptions(req) {
+  return {
+    httpOnly: true,
+    secure: getRefreshCookieOptions(req).secure,
+    sameSite: 'lax',
+    path: '/api/v1/auth',
+  };
+}
+
+export const startGoogleAuthCtrl = asyncHandler(async (req, res) => {
+  if (!isGoogleOAuthConfigured()) {
     throw serviceUnavailable(
       'Google OAuth is not configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing)',
       'GOOGLE_OAUTH_DISABLED'
     );
   }
-  return sendResponse(res, {
-    data: {
-      enabled: true,
-      clientId: env.GOOGLE_CLIENT_ID,
-      callbackUrl: env.GOOGLE_CALLBACK_URL,
-    },
+  const state = createOAuthState({ portal: req.query.portal });
+  res.cookie('hz_oauth_state', state, {
+    ...getOAuthStateCookieOptions(req),
+    maxAge: 10 * 60 * 1000,
   });
+  const authorizeUrl = buildGoogleAuthorizeUrl({
+    state,
+    redirectUri: resolveGoogleCallbackUrl(req),
+  });
+  return res.redirect(302, authorizeUrl);
+});
+
+export const googleAuthStatusCtrl = startGoogleAuthCtrl;
+
+export const googleAuthCallbackCtrl = asyncHandler(async (req, res) => {
+  const frontendBase = env.FRONTEND_URL.replace(/\/+$/, '');
+  const redirectError = (message, portal = 'CUSTOMER') => {
+    res.clearCookie('hz_oauth_state', getOAuthStateCookieOptions(req));
+    const loginPath =
+      portal === 'ADMIN' ? '/admin/login' : portal === 'OWNER' ? '/owner/login' : '/login';
+    return res.redirect(302, `${frontendBase}${loginPath}?authError=${encodeURIComponent(message)}`);
+  };
+
+  if (!isGoogleOAuthConfigured()) {
+    return redirectError('Google login is not configured on this server.');
+  }
+  if (req.query.error) {
+    return redirectError(
+      req.query.error === 'access_denied' ? 'Google sign-in was cancelled.' : 'Google sign-in failed.'
+    );
+  }
+
+  const rawState = String(req.query.state || '');
+  const cookieState = String(req.cookies?.hz_oauth_state || '');
+  const stateData = verifyOAuthState(rawState);
+  res.clearCookie('hz_oauth_state', getOAuthStateCookieOptions(req));
+
+  if (!stateData || !cookieState || cookieState !== rawState) {
+    return redirectError('Your Google sign-in session expired. Please try again.');
+  }
+
+  try {
+    const googleProfile = await exchangeGoogleAuthCode({
+      code: req.query.code,
+      redirectUri: resolveGoogleCallbackUrl(req),
+    });
+    const result = await loginOrRegisterWithGoogle(
+      { ...googleProfile, portal: stateData.portal },
+      req
+    );
+    setRefreshCookie(res, result.refreshToken, req);
+    return res.redirect(
+      302,
+      `${frontendBase}/auth/google/callback?portal=${encodeURIComponent(stateData.portal)}&new=${result.isNewUser ? '1' : '0'}`
+    );
+  } catch (err) {
+    return redirectError(err?.message || 'Google sign-in failed.', stateData.portal);
+  }
 });
 
 export const setupMfaCtrl = asyncHandler(async (req, res) => {

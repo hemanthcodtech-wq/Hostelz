@@ -15,6 +15,7 @@ const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('../pages/auth/RegisterPage'));
 const OwnerRegisterPage = lazy(() => import('../pages/auth/OwnerRegisterPage'));
 const VerifyOtpPage = lazy(() => import('../pages/auth/VerifyOtpPage'));
+const GoogleCallbackPage = lazy(() => import('../pages/auth/GoogleCallbackPage'));
 const ForgotPasswordPage = lazy(() =>
   import('../pages/auth/ForgotResetPages').then((m) => ({ default: m.ForgotPasswordPage }))
 );
@@ -242,6 +243,7 @@ export default function AppRoutes() {
     <Suspense fallback={<div className="max-w-5xl mx-auto p-6"><PageSkeleton rows={4} /></div>}>
       <Routes>
         <Route path="/splash" element={<SplashRouteView />} />
+        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
 
         {/* Auth Routes */}
         <Route element={<AuthLayout />}>

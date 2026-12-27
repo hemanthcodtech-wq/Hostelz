@@ -133,6 +133,21 @@ async function runPreflight() {
     );
   }
 
+  // 7. Google OAuth
+  if (env.integrations.googleOAuth) {
+    record(
+      'PASS',
+      'Google OAuth',
+      `Configured (callback=${env.GOOGLE_CALLBACK_URL || 'auto-detected from request host'})`
+    );
+  } else {
+    record(
+      'WARN',
+      'Google OAuth',
+      'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET not set (optional; Continue with Google disabled)'
+    );
+  }
+
   console.log('------------------------------------------------------------');
   const failCount = results.filter((r) => r.status === 'FAIL').length;
   const warnCount = results.filter((r) => r.status === 'WARN').length;
