@@ -34,3 +34,9 @@ export async function uploadMediaFile(file, { folder = 'properties', propertyId 
     originalName: asset?.originalName || file.name,
   };
 }
+
+export async function getProtectedAssetUrl(assetId) {
+  if (!assetId) return '';
+  const res = await api.get(`/uploads/${assetId}/url`);
+  return res.data?.data?.url || '';
+}

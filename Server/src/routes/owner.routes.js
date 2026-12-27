@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   addOwnerComplaintCommentCtrl,
+  adjustRentInvoiceCtrl,
   changeSubscriptionPlanCtrl,
   checkInBookingCtrl,
   completeCheckoutCtrl,
@@ -15,12 +16,16 @@ import {
   createStaffCtrl,
   decideExtensionCtrl,
   decideOwnerBookingCtrl,
+  decideOwnerCommunityReportCtrl,
+  deleteAnnouncementCtrl,
   exportOwnerReportCtrl,
   generateRentInvoicesCtrl,
   getInventoryTreeCtrl,
   getOwnerComplaintDetailCtrl,
+  getOwnerSettingsCtrl,
   listAnnouncementsCtrl,
   listBrandsCtrl,
+  listDepositsCtrl,
   listExpensesCtrl,
   listOwnerBookingsCtrl,
   listOwnerComplaintsCtrl,
@@ -29,19 +34,31 @@ import {
   listPropertiesCtrl,
   listRentAndCollectionsCtrl,
   listStaffCtrl,
+  listStaffRolesCtrl,
   markAttendanceCtrl,
+  ownerCommunityCtrl,
   ownerDashboardCtrl,
+  ownerFinanceCtrl,
   ownerFoodDashboardCtrl,
   ownerSubscriptionCtrl,
+  ownerVacancyCtrl,
+  postOwnerCommunityMessageCtrl,
   recordMealProductionCtrl,
   recordSalaryCtrl,
+  remindRentInvoiceCtrl,
+  settleDepositRefundCtrl,
   submitVerificationCtrl,
   transferResidentCtrl,
+  updateAnnouncementCtrl,
   updateBedCtrl,
   updateOwnerComplaintCtrl,
+  updateOwnerOfferCtrl,
+  updateOwnerSettingsCtrl,
   updatePropertyCtrl,
   updateServiceRequestCtrl,
+  updateStaffCtrl,
   upsertFoodMenuCtrl,
+  upsertStaffRoleCtrl,
   walkInResidentCtrl,
 } from '../controllers/owner.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
@@ -81,7 +98,9 @@ router.post(
   createPropertyCtrl
 );
 router.patch('/owner/properties/:propertyId', ...withTenant, requirePermission('owner:properties'), updatePropertyCtrl);
+router.patch('/owner/properties/:propertyId/services', ...withTenant, requirePermission('owner:properties'), updatePropertyCtrl);
 router.post('/owner/properties/:propertyId/verify', ...withTenant, requirePermission('owner:properties'), submitVerificationCtrl);
+router.get('/owner/vacancy', ...withTenant, requirePermission('owner:inventory'), ownerVacancyCtrl);
 
 router.get('/owner/properties/:propertyId/inventory', ...withTenant, requirePermission('owner:inventory'), getInventoryTreeCtrl);
 router.post('/buildings/:propertyId', ...withTenant, requirePermission('owner:inventory'), createBuildingCtrl);
@@ -114,6 +133,11 @@ router.post(
   requireSubscriptionEntitlement('automatedRent'),
   generateRentInvoicesCtrl
 );
+router.patch('/owner/rent/:invoiceId', ...withTenant, requirePermission('owner:rent'), adjustRentInvoiceCtrl);
+router.post('/owner/rent/:invoiceId/remind', ...withTenant, requirePermission('owner:rent'), remindRentInvoiceCtrl);
+router.get('/owner/deposits', ...withTenant, requirePermission('owner:rent'), listDepositsCtrl);
+router.post('/owner/deposits/:depositId/refund', ...withTenant, requirePermission('owner:rent'), settleDepositRefundCtrl);
+router.get('/owner/finance', ...withTenant, requirePermission('owner:rent'), ownerFinanceCtrl);
 
 router.get(
   '/owner/food',
@@ -160,8 +184,11 @@ router.post(
   validate({ body: createStaffSchema }),
   createStaffCtrl
 );
+router.patch('/staff/:staffId', ...withTenant, requirePermission('owner:staff'), updateStaffCtrl);
 router.post('/staff/attendance', ...withTenant, requirePermission('owner:staff'), markAttendanceCtrl);
 router.post('/staff/salaries', ...withTenant, requirePermission('owner:staff'), recordSalaryCtrl);
+router.get('/owner/roles', ...withTenant, requirePermission('owner:staff'), listStaffRolesCtrl);
+router.post('/owner/roles', ...withTenant, requirePermission('owner:staff'), upsertStaffRoleCtrl);
 
 router.get('/expenses', ...withTenant, requirePermission('owner:expenses'), listExpensesCtrl);
 router.post('/expenses', ...withTenant, requirePermission('owner:expenses'), validate({ body: createExpenseSchema }), createExpenseCtrl);
@@ -174,9 +201,17 @@ router.post(
   requireSubscriptionEntitlement('customOffers'),
   createOwnerOfferCtrl
 );
+router.patch('/owner/offers/:offerId', ...withTenant, requirePermission('owner:offers'), updateOwnerOfferCtrl);
 
 router.get('/owner/announcements', ...withTenant, requirePermission('owner:announcements'), listAnnouncementsCtrl);
 router.post('/owner/announcements', ...withTenant, requirePermission('owner:announcements'), createAnnouncementCtrl);
+router.patch('/owner/announcements/:announcementId', ...withTenant, requirePermission('owner:announcements'), updateAnnouncementCtrl);
+router.delete('/owner/announcements/:announcementId', ...withTenant, requirePermission('owner:announcements'), deleteAnnouncementCtrl);
+router.get('/owner/settings', ...withTenant, requirePermission('owner:dashboard'), getOwnerSettingsCtrl);
+router.patch('/owner/settings', ...withTenant, requirePermission('owner:properties'), updateOwnerSettingsCtrl);
+router.get('/owner/community', ...withTenant, requirePermission('owner:announcements'), ownerCommunityCtrl);
+router.post('/owner/community/message', ...withTenant, requirePermission('owner:announcements'), postOwnerCommunityMessageCtrl);
+router.patch('/owner/community/reports/:reportId', ...withTenant, requirePermission('owner:announcements'), decideOwnerCommunityReportCtrl);
 
 router.get('/subscriptions', ...withTenant, requirePermission('owner:subscription'), ownerSubscriptionCtrl);
 router.post('/subscriptions/change', ...withTenant, requirePermission('owner:subscription'), changeSubscriptionPlanCtrl);

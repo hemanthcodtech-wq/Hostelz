@@ -1,394 +1,602 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertCircle,
   BedDouble,
   CalendarCheck2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FileSpreadsheet,
-  IndianRupee,
+  List,
+  Lock,
   Receipt,
   Search,
-  UserCheck,
+  ShieldCheck,
+  Users,
+  Wallet,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
+import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, formatINR } from '../../utils/format';
+import { OwnerSheet, OwnerStatusBadge } from '../../components/owner/OwnerStitchUI';
 
-const REPORT_TABS = [
-  { key: 'residents', exportKey: 'residents', label: 'Residents & Stays', icon: UserCheck },
-  { key: 'rent', exportKey: 'rent-collection', label: 'Rent & Collections', icon: IndianRupee },
-  { key: 'bookings', exportKey: 'bookings', label: 'Bookings Ledger', icon: CalendarCheck2 },
-  { key: 'occupancy', exportKey: 'occupancy', label: 'Property Occupancy', icon: BedDouble },
-  { key: 'expenses', exportKey: 'expenses', label: 'Operating Expenses', icon: Receipt },
-  { key: 'commissions', exportKey: 'commissions', label: 'Commissions', icon: FileSpreadsheet },
-];
+const PERIOD_TABS = ['Month', 'Quarter', 'Year', 'Custom'];
+
+function formatPeriodLabel(tab, offset) {
+  const now = new Date();
+  if (tab === 'Quarter') {
+    const baseQ = Math.floor(now.getMonth() / 3) + offset;
+    const year = now.getFullYear() + Math.floor(baseQ / 4);
+    const q = ((baseQ % 4) + 4) % 4;
+    const months = ['Jan – Mar', 'Apr – Jun', 'Jul – Sep', 'Oct – Dec'];
+    return `Q${q + 1} ${year} (${months[q]})`;
+  }
+  if (tab === 'Year') return String(now.getFullYear() + offset);
+  if (tab === 'Custom') return 'Current portfolio ledger';
+  const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
 
 export default function OwnerReportsView() {
+  const { activeOrganizationId, activePropertyId } = useAuthStore();
+  const [periodTab, setPeriodTab] = useState('Month');
+  const [periodOffset, setPeriodOffset] = useState(0);
   const [activeTab, setActiveTab] = useState('residents');
   const [searchText, setSearchText] = useState('');
 
+  const [downloadTarget, setDownloadTarget] = useState(null);
+  const [format, setFormat] = useState('xlsx');
+  const [includePhones, setIncludePhones] = useState(false);
+  const [recentDownloads, setRecentDownloads] = useState([]);
+
   const residentsQ = useQuery({
-    queryKey: ['owner', 'residents', 'report'],
+    queryKey: ['owner', 'residents', activeOrganizationId, 'report'],
     queryFn: () => ownerService.listResidents(),
-    enabled: activeTab === 'residents',
+    enabled: Boolean(activeOrganizationId),
   });
   const rentQ = useQuery({
-    queryKey: ['owner', 'rent', 'report'],
+    queryKey: ['owner', 'rent', activeOrganizationId, 'report'],
     queryFn: () => ownerService.listRentAndCollections(),
-    enabled: activeTab === 'rent',
+    enabled: Boolean(activeOrganizationId),
   });
   const bookingsQ = useQuery({
-    queryKey: ['owner', 'bookings', 'report'],
+    queryKey: ['owner', 'bookings', activeOrganizationId, 'report'],
     queryFn: () => ownerService.listBookings(),
-    enabled: activeTab === 'bookings',
+    enabled: Boolean(activeOrganizationId),
   });
   const propsQ = useQuery({
-    queryKey: ['owner', 'properties', 'report'],
+    queryKey: ['owner', 'properties', activeOrganizationId, 'report'],
     queryFn: ownerService.listProperties,
-    enabled: activeTab === 'occupancy',
+    enabled: Boolean(activeOrganizationId),
   });
   const expensesQ = useQuery({
-    queryKey: ['owner', 'expenses', 'report'],
+    queryKey: ['owner', 'expenses', activeOrganizationId, 'report'],
     queryFn: ownerService.listExpenses,
-    enabled: activeTab === 'expenses',
+    enabled: Boolean(activeOrganizationId),
+  });
+  const depositsQ = useQuery({
+    queryKey: ['owner', 'deposits', activeOrganizationId, 'report'],
+    queryFn: ownerService.listDeposits,
+    enabled: Boolean(activeOrganizationId),
   });
   const commQ = useQuery({
-    queryKey: ['owner', 'subscription', 'report'],
+    queryKey: ['owner', 'subscription', activeOrganizationId, 'report'],
     queryFn: ownerService.getSubscriptionAndCommissions,
-    enabled: activeTab === 'commissions',
+    enabled: Boolean(activeOrganizationId),
   });
 
-  const currentTabMeta = REPORT_TABS.find((t) => t.key === activeTab) || REPORT_TABS[0];
-  const isLoading =
-    (activeTab === 'residents' && residentsQ.isLoading) ||
-    (activeTab === 'rent' && rentQ.isLoading) ||
-    (activeTab === 'bookings' && bookingsQ.isLoading) ||
-    (activeTab === 'occupancy' && propsQ.isLoading) ||
-    (activeTab === 'expenses' && expensesQ.isLoading) ||
-    (activeTab === 'commissions' && commQ.isLoading);
+  const propMatch = (item) =>
+    !activePropertyId || (item.property?._id || item.property) === activePropertyId;
+
+  const stays = (residentsQ.data?.stays || []).filter(propMatch);
+  const invoices = (rentQ.data?.invoices || []).filter(propMatch);
+  const payments = (rentQ.data?.payments || []).filter(propMatch);
+  const bookings = (bookingsQ.data?.bookings || []).filter(propMatch);
+  const props = (propsQ.data?.properties || []).filter(
+    (p) => !activePropertyId || p._id === activePropertyId
+  );
+  const expenses = (expensesQ.data?.expenses || []).filter(propMatch);
+  const deposits = (depositsQ.data?.deposits || []).filter(propMatch);
+  const comms = (commQ.data?.commissions || []).filter(propMatch);
+
+  const activeStaysCount = stays.filter((s) => s.status === 'ACTIVE').length;
+  const checkedOutCount = stays.filter((s) => s.status === 'COMPLETED').length;
+  const totalBilled = invoices.reduce((a, b) => a + (b.totalAmountPaise || 0), 0);
+  const totalCollected = invoices.reduce((a, b) => a + (b.paidAmountPaise || 0), 0);
+  const totalDue = invoices.reduce((a, b) => a + (b.balanceAmountPaise || 0), 0);
+  const dueCount = invoices.filter((i) => (i.balanceAmountPaise || 0) > 0).length;
+  const totalDepositsHeld = deposits
+    .filter((d) => d.status === 'HELD')
+    .reduce((a, d) => a + (d.amountHeldPaise || 0), 0);
+  const totalSpend = expenses.reduce((a, e) => a + (e.amountPaise || 0), 0);
+  const expenseCats = new Set(expenses.map((e) => e.category)).size;
+  const totalBeds = props.reduce((a, p) => a + (p.totalBedsCount ?? p.totalBeds ?? 0), 0);
+  const freeBeds = props.reduce((a, p) => a + (p.availableBedsCount ?? p.availableBeds ?? 0), 0);
+  const occBeds = Math.max(0, totalBeds - freeBeds);
+  const occPct = totalBeds ? Math.round((occBeds / totalBeds) * 100) : 0;
+  const totalPayIn = payments
+    .filter((p) => p.status !== 'REFUNDED')
+    .reduce((a, p) => a + (p.amountPaise || 0), 0);
+
+  const catalogue = [
+    {
+      key: 'residents',
+      exportKey: 'residents',
+      title: 'Resident register',
+      subtitle: 'Stay dates, bed, rent and status',
+      metric: `${activeStaysCount} active · ${checkedOutCount} checked out`,
+      icon: Users,
+      personalData: true,
+    },
+    {
+      key: 'rent',
+      exportKey: 'rent-collection',
+      title: 'Rent collection',
+      subtitle: 'Monthly billed vs collected rent',
+      metric: `Billed ${formatINR(totalBilled)} · Collected ${formatINR(totalCollected)}`,
+      icon: Wallet,
+      personalData: false,
+    },
+    {
+      key: 'dues',
+      exportKey: 'outstanding-rent',
+      title: 'Dues & overdue',
+      subtitle: 'Pending invoices and overdue balances',
+      metric: `${formatINR(totalDue)} due · ${dueCount} invoice${dueCount === 1 ? '' : 's'}`,
+      icon: AlertCircle,
+      personalData: false,
+    },
+    {
+      key: 'deposits',
+      exportKey: 'deposits',
+      title: 'Security deposits',
+      subtitle: 'Refundable deposits held in trust',
+      metric: `${formatINR(totalDepositsHeld)} held`,
+      icon: ShieldCheck,
+      personalData: false,
+    },
+    {
+      key: 'expenses',
+      exportKey: 'expenses',
+      title: 'Expenses',
+      subtitle: 'Property expenses by category',
+      metric: `${formatINR(totalSpend)} · ${expenseCats} categor${expenseCats === 1 ? 'y' : 'ies'}`,
+      icon: Receipt,
+      personalData: false,
+    },
+    {
+      key: 'occupancy',
+      exportKey: 'occupancy',
+      title: 'Occupancy',
+      subtitle: 'Bed occupancy across properties',
+      metric: `${occBeds}/${totalBeds} beds · ${occPct}%`,
+      icon: BedDouble,
+      personalData: false,
+    },
+    {
+      key: 'payments',
+      exportKey: 'payments',
+      title: 'Payments ledger',
+      subtitle: 'All recorded rent and deposit entries',
+      metric: `${payments.length} payment${payments.length === 1 ? '' : 's'} · In ${formatINR(totalPayIn)}`,
+      icon: List,
+      personalData: false,
+    },
+    {
+      key: 'bookings',
+      exportKey: 'bookings',
+      title: 'Bookings ledger',
+      subtitle: 'Marketplace requests, holds & check-ins',
+      metric: `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`,
+      icon: CalendarCheck2,
+      personalData: false,
+    },
+    {
+      key: 'commissions',
+      exportKey: 'commissions',
+      title: 'Commissions',
+      subtitle: 'First-month rent marketplace commissions',
+      metric: `${comms.length} record${comms.length === 1 ? '' : 's'}`,
+      icon: FileSpreadsheet,
+      personalData: false,
+    },
+  ];
+
+  const triggerDownload = (report, chosenFormat, withPhones) => {
+    const extra =
+      report.exportKey === 'residents' && !withPhones ? '&includePhones=false' : '';
+    const url = ownerService.getExportUrl(report.exportKey, chosenFormat, extra);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setRecentDownloads((prev) => [
+      {
+        id: `${Date.now()}`,
+        title: report.title,
+        format: chosenFormat.toUpperCase(),
+        period: formatPeriodLabel(periodTab, periodOffset),
+        url,
+        at: new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }),
+      },
+      ...prev.slice(0, 4),
+    ]);
+    toast.success(`${report.title} (${chosenFormat.toUpperCase()}) download started`);
+    setDownloadTarget(null);
+  };
 
   const needle = searchText.trim().toLowerCase();
-  const matches = (vals) => !needle || vals.some((v) => String(v || '').toLowerCase().includes(needle));
+  const matches = (vals) =>
+    !needle || vals.some((v) => String(v || '').toLowerCase().includes(needle));
 
-  let rows;
-  let summaryCards;
-
+  let previewRows = [];
   if (activeTab === 'residents') {
-    const stays = residentsQ.data?.stays || [];
-    const filtered = stays.filter((s) =>
-      matches([s.stayNumber, s.resident?.fullName, s.resident?.phone, s.property?.name, s.bed?.bedNumber, s.status])
-    );
-    summaryCards = [
-      { label: 'Stay Records', value: stays.length },
-      { label: 'Active Residents', value: stays.filter((s) => s.status === 'ACTIVE').length },
-      { label: 'Monthly Rent Roll', value: formatINR(stays.filter((s) => s.status === 'ACTIVE').reduce((a, b) => a + (b.monthlyRentPaise || 0), 0)) },
-      { label: 'Deposits Held', value: formatINR(stays.filter((s) => s.status === 'ACTIVE').reduce((a, b) => a + (b.securityDepositPaise || 0), 0)) },
-    ];
-    rows = filtered.map((s) => ({
-      id: s._id,
-      col1Title: s.resident?.fullName || 'Resident',
-      col1Sub: `${s.stayNumber} • ${s.resident?.residentCode || 'RES'}`,
-      col2Title: s.property?.name || 'Property',
-      col2Sub: `Room ${s.room?.roomNumber || '—'} • Bed ${s.bed?.bedNumber || '—'}`,
-      col3Title: s.resident?.phone || '—',
-      col3Sub: s.resident?.occupation || s.resident?.kycStatus || 'VERIFIED KYC',
-      metric: `${formatINR(s.monthlyRentPaise)}/mo`,
-      status: s.status,
-      date: formatDateIN(s.checkInDate),
-    }));
-  } else if (activeTab === 'rent') {
-    const invoices = rentQ.data?.invoices || [];
-    const filtered = invoices.filter((i) =>
-      matches([i.invoiceNumber, i.resident?.fullName, i.property?.name, i.billingMonth, i.status])
-    );
-    const totalBilled = invoices.reduce((a, b) => a + (b.totalAmountPaise || 0), 0);
-    const totalCollected = invoices.reduce((a, b) => a + (b.paidAmountPaise || 0), 0);
-    const totalBalance = invoices.reduce((a, b) => a + (b.balanceAmountPaise || 0), 0);
-    summaryCards = [
-      { label: 'Total Invoices', value: invoices.length },
-      { label: 'Total Billed', value: formatINR(totalBilled) },
-      { label: 'Collected', value: formatINR(totalCollected) },
-      { label: 'Outstanding Dues', value: formatINR(totalBalance) },
-    ];
-    rows = filtered.map((i) => ({
-      id: i._id,
-      col1Title: i.invoiceNumber,
-      col1Sub: `Billing ${i.billingMonth}`,
-      col2Title: i.resident?.fullName || 'Resident',
-      col2Sub: i.property?.name || 'Property',
-      col3Title: `Paid: ${formatINR(i.paidAmountPaise || 0)}`,
-      col3Sub: `Balance: ${formatINR(i.balanceAmountPaise || 0)}`,
-      metric: formatINR(i.totalAmountPaise),
-      status: i.status,
-      date: formatDateIN(i.dueDate || i.createdAt),
-    }));
-  } else if (activeTab === 'bookings') {
-    const bookings = bookingsQ.data?.bookings || [];
-    const filtered = bookings.filter((b) =>
-      matches([b.bookingNumber, b.residentDetails?.fullName, b.residentDetails?.phone, b.property?.name, b.status])
-    );
-    summaryCards = [
-      { label: 'Total Bookings', value: bookings.length },
-      { label: 'Checked-In', value: bookings.filter((b) => b.status === 'CHECKED_IN').length },
-      { label: 'Upcoming Confirmed', value: bookings.filter((b) => ['CONFIRMED', 'APPROVED'].includes(b.status)).length },
-      { label: 'Monthly Rent Value', value: formatINR(bookings.reduce((a, b) => a + (b.pricing?.monthlyRentPaise || 0), 0)) },
-    ];
-    rows = filtered.map((b) => ({
-      id: b._id,
-      col1Title: b.bookingNumber,
-      col1Sub: `Move-in ${formatDateIN(b.moveInDate)}`,
-      col2Title: b.residentDetails?.fullName || 'Guest',
-      col2Sub: b.residentDetails?.phone || '',
-      col3Title: b.property?.name || 'Property',
-      col3Sub: `Room ${b.room?.roomNumber || '—'} • Bed ${b.bed?.bedNumber || '—'}`,
-      metric: formatINR(b.pricing?.monthlyRentPaise),
-      status: `${b.status} • ${b.paymentStatus}`,
-      date: formatDateIN(b.createdAt),
-    }));
-  } else if (activeTab === 'occupancy') {
-    const props = propsQ.data?.properties || [];
-    const filtered = props.filter((p) => matches([p.name, p.city, p.locality, p.propertyType]));
-    const totalBeds = props.reduce((a, p) => a + (p.totalBedsCount ?? p.totalBeds ?? 0), 0);
-    const freeBeds = props.reduce((a, p) => a + (p.availableBedsCount ?? p.availableBeds ?? 0), 0);
-    summaryCards = [
-      { label: 'Properties', value: props.length },
-      { label: 'Total Beds', value: totalBeds },
-      { label: 'Occupied Beds', value: Math.max(0, totalBeds - freeBeds) },
-      { label: 'Available Beds', value: freeBeds },
-    ];
-    rows = filtered.map((p) => {
-      const tb = p.totalBedsCount ?? p.totalBeds ?? 0;
-      const ab = p.availableBedsCount ?? p.availableBeds ?? 0;
-      const occPct = tb ? Math.round(((tb - ab) / tb) * 100) : 0;
-      return {
-        id: p._id,
-        col1Title: p.name,
-        col1Sub: `${p.locality}, ${p.city}`,
-        col2Title: p.propertyType,
-        col2Sub: p.genderEligibility,
-        col3Title: `${tb - ab}/${tb} Occupied`,
-        col3Sub: `${occPct}% Occupancy`,
-        metric: `${formatINR(p.startingRentPaise)}/mo`,
-        status: p.isVerified ? 'VERIFIED' : p.verificationStatus,
-        date: formatDateIN(p.createdAt),
-      };
-    });
+    previewRows = stays
+      .filter((s) => matches([s.stayNumber, s.resident?.fullName, s.property?.name, s.bed?.bedNumber, s.status]))
+      .map((s) => ({
+        id: s._id,
+        title: s.resident?.fullName || 'Resident',
+        sub: `${s.stayNumber} · ${s.property?.name || ''}`,
+        metric: `${formatINR(s.monthlyRentPaise)}/mo`,
+        status: s.status,
+        date: formatDateIN(s.checkInDate),
+      }));
+  } else if (activeTab === 'rent' || activeTab === 'dues') {
+    const src = activeTab === 'dues' ? invoices.filter((i) => (i.balanceAmountPaise || 0) > 0) : invoices;
+    previewRows = src
+      .filter((i) => matches([i.invoiceNumber, i.resident?.fullName, i.property?.name, i.billingMonth, i.status]))
+      .map((i) => ({
+        id: i._id,
+        title: i.invoiceNumber,
+        sub: `${i.resident?.fullName || 'Resident'} · ${i.billingMonth}`,
+        metric: `Bal ${formatINR(i.balanceAmountPaise)}`,
+        status: i.status,
+        date: formatDateIN(i.dueDate),
+      }));
+  } else if (activeTab === 'deposits') {
+    previewRows = deposits
+      .filter((d) => matches([d.resident?.fullName, d.property?.name, d.status]))
+      .map((d) => ({
+        id: d._id,
+        title: d.resident?.fullName || 'Resident',
+        sub: `${d.property?.name || 'Property'} · ${d.stay?.stayNumber || ''}`,
+        metric: formatINR(d.amountHeldPaise),
+        status: d.status,
+        date: formatDateIN(d.createdAt),
+      }));
   } else if (activeTab === 'expenses') {
-    const expenses = expensesQ.data?.expenses || [];
-    const filtered = expenses.filter((e) => matches([e.title, e.category, e.paymentMethod]));
-    summaryCards = [
-      { label: 'Expense Entries', value: expenses.length },
-      { label: 'Total Spend', value: formatINR(expenses.reduce((a, e) => a + (e.amountPaise || 0), 0)) },
-      { label: 'Top Category', value: expenses[0]?.category || '—' },
-      { label: 'Avg Expense', value: expenses.length ? formatINR(Math.round(expenses.reduce((a, e) => a + (e.amountPaise || 0), 0) / expenses.length)) : '₹0' },
-    ];
-    rows = filtered.map((e) => ({
-      id: e._id,
-      col1Title: e.title,
-      col1Sub: e.category,
-      col2Title: e.paymentMethod || 'UPI',
-      col2Sub: e.property?.name || 'Organization-wide',
-      col3Title: 'Recorded Expense',
-      col3Sub: e.notes || 'Approved ledger entry',
-      metric: formatINR(e.amountPaise),
-      status: 'RECORDED',
-      date: formatDateIN(e.expenseDate || e.createdAt),
-    }));
+    previewRows = expenses
+      .filter((e) => matches([e.title, e.category, e.property?.name]))
+      .map((e) => ({
+        id: e._id,
+        title: e.title,
+        sub: `${e.category} · ${e.property?.name || 'Property'}`,
+        metric: formatINR(e.amountPaise),
+        status: e.paymentMethod,
+        date: formatDateIN(e.expenseDate || e.createdAt),
+      }));
+  } else if (activeTab === 'occupancy') {
+    previewRows = props
+      .filter((p) => matches([p.name, p.city, p.locality]))
+      .map((p) => {
+        const tb = p.totalBedsCount ?? p.totalBeds ?? 0;
+        const ab = p.availableBedsCount ?? p.availableBeds ?? 0;
+        return {
+          id: p._id,
+          title: p.name,
+          sub: `${p.locality}, ${p.city}`,
+          metric: `${tb - ab}/${tb} beds`,
+          status: p.isVerified ? 'VERIFIED' : p.verificationStatus,
+          date: formatDateIN(p.createdAt),
+        };
+      });
+  } else if (activeTab === 'payments') {
+    previewRows = payments
+      .filter((p) => matches([p.paymentReference, p.resident?.fullName, p.user?.fullName, p.method]))
+      .map((p) => ({
+        id: p._id,
+        title: p.paymentReference || p._id,
+        sub: `${p.resident?.fullName || p.user?.fullName || 'Resident'} · ${p.method}`,
+        metric: formatINR(p.amountPaise),
+        status: p.status,
+        date: formatDateIN(p.paidAt || p.createdAt),
+      }));
+  } else if (activeTab === 'bookings') {
+    previewRows = bookings
+      .filter((b) => matches([b.bookingNumber, b.residentDetails?.fullName, b.property?.name, b.status]))
+      .map((b) => ({
+        id: b._id,
+        title: b.bookingNumber,
+        sub: `${b.residentDetails?.fullName || 'Guest'} · ${b.property?.name || ''}`,
+        metric: formatINR(b.pricing?.monthlyRentPaise),
+        status: b.status,
+        date: formatDateIN(b.moveInDate),
+      }));
   } else {
-    const comms = commQ.data?.commissions || [];
-    const filtered = comms.filter((c) => matches([c.commissionNumber, c.property?.name, c.status]));
-    summaryCards = [
-      { label: 'Commission Records', value: comms.length },
-      { label: 'Total Commission', value: formatINR(comms.reduce((a, c) => a + (c.netCommissionPaise || 0), 0)) },
-      { label: 'Invoiced', value: comms.filter((c) => c.status === 'INVOICED').length },
-      { label: 'Accrued Pending', value: comms.filter((c) => c.status === 'ACCRUED').length },
-    ];
-    rows = filtered.map((c) => ({
-      id: c._id,
-      col1Title: c.commissionNumber,
-      col1Sub: c.property?.name || 'Property',
-      col2Title: `Booking ${c.booking?.bookingNumber || '—'}`,
-      col2Sub: `Base ${formatINR(c.baseAmountPaise)} @ ${c.commissionRatePercent}%`,
-      col3Title: 'First-month commission',
-      col3Sub: 'Recurring rent exempt',
-      metric: formatINR(c.netCommissionPaise),
-      status: c.status,
-      date: formatDateIN(c.createdAt),
-    }));
+    previewRows = comms
+      .filter((c) => matches([c.commissionNumber, c.property?.name, c.status]))
+      .map((c) => ({
+        id: c._id,
+        title: c.commissionNumber,
+        sub: `${c.property?.name || 'Property'} · ${c.commissionRatePercent}%`,
+        metric: formatINR(c.netCommissionPaise),
+        status: c.status,
+        date: formatDateIN(c.createdAt),
+      }));
   }
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#101820]">
-            Operations Reports & Resident Records
-          </h1>
-          <p className="text-xs text-[#64748B]">
-            Inspect live resident, booking, rent collection & expense ledgers or download CSV/Excel sheets
-          </p>
-        </div>
+  const initialLoading = residentsQ.isLoading && rentQ.isLoading && propsQ.isLoading;
+  if (initialLoading) return <PageSkeleton rows={4} />;
 
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={ownerService.getExportUrl(currentTabMeta.exportKey, 'csv')}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-[#E6F7F2] text-[#06281F] text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" /> Export CSV
-          </a>
-          <a
-            href={ownerService.getExportUrl(currentTabMeta.exportKey, 'xlsx')}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl hz-primary-gradient text-white text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" /> Export Excel
-          </a>
-        </div>
+  const activeMeta = catalogue.find((c) => c.key === activeTab) || catalogue[0];
+
+  return (
+    <div className="flex flex-col gap-4 max-w-5xl">
+      <div className="hidden md:block">
+        <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Reports &amp; downloads</h1>
+        <p className="text-xs text-[#52655F] mt-0.5">
+          Preview live records and download Excel or CSV ledgers across your properties
+        </p>
       </div>
 
-      {/* Interactive Report Selector Pills */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-        {REPORT_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.key;
+      {/* A) Period Selector Card */}
+      <section className="bg-white rounded-2xl border border-[#DEE5E1] p-3 flex flex-col gap-2.5 max-w-xl">
+        <div
+          role="tablist"
+          aria-label="Report period"
+          className="bg-[#F8FAF9] rounded-xl border border-[#DEE5E1] p-1 grid grid-cols-4 gap-1"
+        >
+          {PERIOD_TABS.map((t) => {
+            const active = periodTab === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setPeriodTab(t);
+                  setPeriodOffset(0);
+                }}
+                className={`min-h-[38px] rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                  active ? 'bg-[#006A62] text-white' : 'text-[#06281F] hover:bg-white'
+                }`}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-1">
+          <button
+            type="button"
+            disabled={periodTab === 'Custom'}
+            aria-label="Previous period"
+            onClick={() => setPeriodOffset((o) => o - 1)}
+            className="w-10 h-10 rounded-xl border border-[#DEE5E1] inline-flex items-center justify-center text-[#06281F] hover:bg-[#F8FAF9] disabled:opacity-40 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <span className="font-heading text-sm font-semibold text-[#06281F] tabular-nums">
+            {formatPeriodLabel(periodTab, periodOffset)}
+          </span>
+          <button
+            type="button"
+            disabled={periodTab === 'Custom'}
+            aria-label="Next period"
+            onClick={() => setPeriodOffset((o) => o + 1)}
+            className="w-10 h-10 rounded-xl border border-[#DEE5E1] inline-flex items-center justify-center text-[#06281F] hover:bg-[#F8FAF9] disabled:opacity-40 cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </section>
+
+      {/* B) Report Catalogue */}
+      <section aria-label="Available reports" className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {catalogue.map((rep) => {
+          const Icon = rep.icon;
+          const selected = activeTab === rep.key;
           return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
-                active
-                  ? 'bg-[#06281F] text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-[#64748B] hover:border-[#008B80]'
+            <article
+              key={rep.key}
+              className={`bg-white rounded-2xl p-4 flex flex-col gap-3 transition-colors ${
+                selected ? 'border-2 border-[#006A62]' : 'border border-[#DEE5E1]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
-            </button>
+              <div className="flex items-start gap-3">
+                <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] inline-flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5" />
+                </span>
+                <div className="min-w-0 flex-1 flex flex-col gap-1">
+                  <h2 className="font-heading text-sm font-semibold text-[#06281F]">
+                    {rep.title}
+                  </h2>
+                  <p className="text-xs text-[#52655F]">{rep.subtitle}</p>
+                  {rep.personalData && (
+                    <span className="w-fit inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF4DB] text-[#79510E] text-[11px] font-medium mt-0.5">
+                      <Lock className="w-3 h-3" />
+                      Contains personal data
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#DEE5E1]">
+                <span className="text-xs font-semibold text-[#06281F] tabular-nums">
+                  {rep.metric}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(rep.key)}
+                    className="min-h-[40px] px-3 rounded-xl border border-[#DEE5E1] text-[#06281F] hover:bg-[#F8FAF9] text-xs font-medium cursor-pointer"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDownloadTarget(rep);
+                      setFormat('xlsx');
+                      setIncludePhones(false);
+                    }}
+                    className="min-h-[40px] px-3 rounded-xl bg-white border border-[#006A62] text-[#006A62] hover:bg-[#E6F7F2] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download
+                  </button>
+                </div>
+              </div>
+            </article>
           );
         })}
-      </div>
+      </section>
 
-      {isLoading ? (
-        <PageSkeleton rows={4} />
-      ) : (
-        <>
-          {/* Summary Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {summaryCards.map((c) => (
-              <div key={c.label} className="hz-card p-4">
-                <div className="text-[11px] font-semibold text-[#64748B]">{c.label}</div>
-                <div className="font-heading text-xl font-extrabold text-[#101820] mt-1">{c.value}</div>
+      {/* C) Recent Downloads Card */}
+      {recentDownloads.length > 0 && (
+        <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-2">
+          <h2 className="font-heading text-sm font-semibold text-[#06281F]">Recent downloads</h2>
+          <div className="divide-y divide-[#DEE5E1]">
+            {recentDownloads.map((dl) => (
+              <div key={dl.id} className="py-2.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-[#E6F7F2] text-[#006A62] inline-flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#06281F] truncate">
+                      {dl.title} · {dl.period}
+                    </p>
+                    <p className="text-[11px] text-[#52655F] tabular-nums">
+                      {dl.format} · {dl.at}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={dl.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Re-download ${dl.title}`}
+                  className="w-9 h-9 rounded-xl border border-[#DEE5E1] text-[#006A62] inline-flex items-center justify-center hover:bg-[#E6F7F2] shrink-0"
+                >
+                  <Download className="w-4 h-4" />
+                </a>
               </div>
             ))}
           </div>
+        </section>
+      )}
 
-          {/* Search Bar */}
-          <div className="hz-card p-3 flex items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* D) Live Inline Preview */}
+      <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-base font-semibold text-[#06281F]">
+            Preview: {activeMeta.title}
+          </h2>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#52655F] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                placeholder={`Filter ${currentTabMeta.label.toLowerCase()} records...`}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F3FFF9]"
+                placeholder="Filter rows..."
+                className="pl-8 pr-3 h-9 rounded-xl border border-[#DEE5E1] bg-[#F8FAF9] text-xs focus:outline-none focus:border-[#006A62]"
               />
             </div>
-            <span className="text-xs font-semibold text-[#64748B]">
-              {rows.length} record{rows.length === 1 ? '' : 's'}
-            </span>
+            <span className="text-xs text-[#52655F] tabular-nums">{previewRows.length} rows</span>
           </div>
+        </div>
 
-          {/* Desktop Structured Table */}
-          <div className="hidden md:block hz-card overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[#64748B] uppercase">
-                <tr>
-                  <th className="p-3.5">Record</th>
-                  <th className="p-3.5">Property / Resident</th>
-                  <th className="p-3.5">Details</th>
-                  <th className="p-3.5">Amount / Rate</th>
-                  <th className="p-3.5">Status</th>
-                  <th className="p-3.5 text-right">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70">
-                    <td className="p-3.5">
-                      <div className="font-bold text-[#06281F]">{r.col1Title}</div>
-                      <div className="text-[11px] text-[#64748B]">{r.col1Sub}</div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="font-semibold text-[#101820]">{r.col2Title}</div>
-                      <div className="text-[11px] text-[#64748B]">{r.col2Sub}</div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="text-[#101820]">{r.col3Title}</div>
-                      <div className="text-[11px] text-[#64748B]">{r.col3Sub}</div>
-                    </td>
-                    <td className="p-3.5 font-bold text-[#006A62]">{r.metric}</td>
-                    <td className="p-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[11px] font-bold">
-                        {r.status}
-                      </span>
-                    </td>
-                    <td className="p-3.5 text-right text-[#64748B]">{r.date}</td>
-                  </tr>
-                ))}
-                {rows.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="p-6 text-center text-[#64748B]">
-                      No matching records found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile Card List */}
-          <div className="md:hidden space-y-3">
-            {rows.map((r) => (
-              <div key={r.id} className="hz-card p-4 space-y-2 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-bold text-sm text-[#06281F]">{r.col1Title}</div>
-                    <div className="text-[11px] text-[#64748B]">{r.col1Sub}</div>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#06281F] text-[10px] font-bold shrink-0">
-                    {r.status}
+        {previewRows.length > 0 ? (
+          <div className="divide-y divide-[#DEE5E1] border-t border-[#DEE5E1]">
+            {previewRows.slice(0, 20).map((row) => (
+              <div key={row.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-semibold text-[#06281F] truncate">{row.title}</p>
+                  <p className="text-[#52655F] truncate">{row.sub}</p>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="font-semibold text-[#006A62] tabular-nums">{row.metric}</span>
+                  <OwnerStatusBadge tone="mint">{row.status}</OwnerStatusBadge>
+                  <span className="hidden sm:inline text-[#52655F] tabular-nums w-24 text-right">
+                    {row.date}
                   </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                  <div>
-                    <div className="text-[10px] text-[#64748B] uppercase">Entity</div>
-                    <div className="font-semibold text-[#101820]">{r.col2Title}</div>
-                    <div className="text-[11px] text-[#64748B]">{r.col2Sub}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[10px] text-[#64748B] uppercase">Metric</div>
-                    <div className="font-bold text-[#006A62]">{r.metric}</div>
-                    <div className="text-[11px] text-[#64748B]">{r.date}</div>
-                  </div>
-                </div>
-                <div className="text-[11px] text-[#64748B]">
-                  {r.col3Title} {r.col3Sub ? `• ${r.col3Sub}` : ''}
                 </div>
               </div>
             ))}
-            {rows.length === 0 && (
-              <div className="hz-card p-6 text-center text-xs text-[#64748B]">
-                No matching records found.
+          </div>
+        ) : (
+          <p className="text-xs text-[#52655F] py-4 text-center">No matching records found.</p>
+        )}
+      </section>
+
+      {/* Download Format Sheet */}
+      <OwnerSheet
+        open={Boolean(downloadTarget)}
+        onClose={() => setDownloadTarget(null)}
+        title={downloadTarget?.title || 'Download report'}
+        subtitle={formatPeriodLabel(periodTab, periodOffset)}
+        maxWidth="max-w-sm"
+      >
+        {downloadTarget && (
+          <div className="flex flex-col gap-3.5 text-xs">
+            <div className="flex flex-col gap-2">
+              <span className="font-medium text-[#06281F]">Format</span>
+              {[
+                { key: 'xlsx', label: 'Excel (.xlsx)' },
+                { key: 'csv', label: 'CSV (.csv)' },
+              ].map((opt) => (
+                <label
+                  key={opt.key}
+                  className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border cursor-pointer ${
+                    format === opt.key
+                      ? 'border-[#006A62] bg-[#E6F7F2]'
+                      : 'border-[#DEE5E1] bg-white'
+                  }`}
+                >
+                  <span className="font-medium text-[#06281F]">{opt.label}</span>
+                  <input
+                    type="radio"
+                    name="export-format"
+                    value={opt.key}
+                    checked={format === opt.key}
+                    onChange={() => setFormat(opt.key)}
+                    className="w-4 h-4 accent-[#006A62]"
+                  />
+                </label>
+              ))}
+            </div>
+
+            {downloadTarget.personalData && (
+              <div className="flex flex-col gap-1.5 pt-1">
+                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#DEE5E1] bg-[#F8FAF9] cursor-pointer">
+                  <span className="font-medium text-[#06281F]">Include phone numbers</span>
+                  <input
+                    type="checkbox"
+                    checked={includePhones}
+                    onChange={(e) => setIncludePhones(e.target.checked)}
+                    className="w-4 h-4 accent-[#006A62]"
+                  />
+                </label>
+                <p className="text-[11px] text-[#52655F]">
+                  KYC documents are never included in exports.
+                </p>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => triggerDownload(downloadTarget, format, includePhones)}
+              className="w-full min-h-[48px] rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium cursor-pointer"
+            >
+              Download {format.toUpperCase()}
+            </button>
           </div>
-        </>
-      )}
+        )}
+      </OwnerSheet>
     </div>
   );
 }

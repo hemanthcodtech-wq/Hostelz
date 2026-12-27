@@ -1,7 +1,9 @@
 import Announcement from '../models/Announcement.js';
 import Offer from '../models/Offer.js';
 import Coupon from '../models/Coupon.js';
+import Property from '../models/Property.js';
 import ServiceRequest from '../models/ServiceRequest.js';
+import Staff from '../models/Staff.js';
 import StaffAttendance from '../models/StaffAttendance.js';
 import StaffSalary from '../models/StaffSalary.js';
 import StayExtension from '../models/StayExtension.js';
@@ -15,6 +17,7 @@ import {
   updateBedDetails,
 } from '../services/inventory.service.js';
 import {
+  adjustOwnerRentInvoice,
   approveAndCompleteCheckout,
   changeOwnerSubscriptionPlan,
   createOwnerBrand,
@@ -22,24 +25,37 @@ import {
   createOwnerProperty,
   createOwnerStaffMember,
   createWalkInResident,
+  decideOwnerCommunityReport,
   generateMonthlyRentInvoices,
+  getOwnerCommunityOverview,
   getOwnerDashboardAnalytics,
+  getOwnerFinanceOverview,
   getOwnerFoodDashboard,
+  getOwnerSettings,
+  getOwnerVacancyOverview,
   listOwnerBookings,
   listOwnerBrands,
   listOwnerComplaintsAndServices,
+  listOwnerDeposits,
   listOwnerExpenses,
   listOwnerProperties,
   listOwnerRentAndCollections,
   listOwnerResidents,
   listOwnerStaff,
+  listOwnerStaffRoles,
   listOwnerSubscriptionAndPlans,
+  postOwnerCommunityMessage,
   recordMealProductionStats,
+  remindOwnerRentInvoice,
+  settleOwnerDepositRefund,
   submitPropertyVerification,
   transferResidentBed,
   updateOwnerComplaint,
   updateOwnerProperty,
+  updateOwnerSettings,
+  updateOwnerStaffMember,
   upsertFoodMenu,
+  upsertOwnerStaffRole,
 } from '../services/owner.service.js';
 import { addComplaintComment, getComplaintWithComments } from '../services/resident.service.js';
 import {
@@ -293,13 +309,38 @@ export const createStaffCtrl = asyncHandler(async (req, res) => {
 });
 
 export const markAttendanceCtrl = asyncHandler(async (req, res) => {
+  let propertyId = req.body.propertyId || req.tenant.propertyId || null;
+  if (!propertyId) {
+    const staffDoc = await Staff.findOne({
+      _id: req.body.staffId,
+      organization: req.tenant.organizationId,
+    })
+      .select('assignedProperties')
+      .lean();
+    propertyId = staffDoc?.assignedProperties?.[0] || null;
+  }
+  if (!propertyId) {
+    const firstProp = await Property.findOne({ organization: req.tenant.organizationId })
+      .select('_id')
+      .lean();
+    propertyId = firstProp?._id || null;
+  }
+  if (!propertyId) {
+    return sendResponse(res, {
+      statusCode: 400,
+      success: false,
+      message: 'Assign a property before marking attendance',
+    });
+  }
+
   const record = await StaffAttendance.findOneAndUpdate(
     { staff: req.body.staffId, date: req.body.date },
     {
       $set: {
         organization: req.tenant.organizationId,
-        property: req.body.propertyId,
+        property: propertyId,
         status: req.body.status,
+        checkInAt: req.body.status === 'PRESENT' ? new Date() : null,
         notes: req.body.notes || '',
         markedBy: req.user._id,
       },
@@ -310,18 +351,25 @@ export const markAttendanceCtrl = asyncHandler(async (req, res) => {
 });
 
 export const recordSalaryCtrl = asyncHandler(async (req, res) => {
-  const netPayablePaise = Math.max(0, (req.body.baseSalaryPaise || 0) + (req.body.bonusPaise || 0) - (req.body.deductionsPaise || 0));
+  const baseSalaryPaise = Math.max(
+    0,
+    Math.round(Number(req.body.baseSalaryPaise ?? req.body.amountPaise ?? 0))
+  );
+  const bonusPaise = Math.max(0, Math.round(Number(req.body.bonusPaise || 0)));
+  const deductionsPaise = Math.max(0, Math.round(Number(req.body.deductionsPaise || 0)));
+  const netPayablePaise = Math.max(0, baseSalaryPaise + bonusPaise - deductionsPaise);
   const salary = await StaffSalary.findOneAndUpdate(
     { staff: req.body.staffId, month: req.body.month },
     {
       $set: {
         organization: req.tenant.organizationId,
-        baseSalaryPaise: req.body.baseSalaryPaise,
-        bonusPaise: req.body.bonusPaise || 0,
-        deductionsPaise: req.body.deductionsPaise || 0,
+        property: req.body.propertyId || req.tenant.propertyId || null,
+        baseSalaryPaise,
+        bonusPaise,
+        deductionsPaise,
         netPayablePaise,
         status: req.body.status || 'PAID',
-        paidAt: req.body.status === 'PAID' ? new Date() : null,
+        paidAt: (req.body.status || 'PAID') === 'PAID' ? new Date() : null,
         paymentMethod: req.body.paymentMethod || 'BANK_TRANSFER',
         reference: req.body.reference || '',
         processedBy: req.user._id,
@@ -330,6 +378,28 @@ export const recordSalaryCtrl = asyncHandler(async (req, res) => {
     { upsert: true, new: true }
   );
   return sendResponse(res, { message: 'Salary record updated', data: { salary } });
+});
+
+export const updateStaffCtrl = asyncHandler(async (req, res) => {
+  const staff = await updateOwnerStaffMember({
+    organizationId: req.tenant.organizationId,
+    staffId: req.params.staffId,
+    updates: req.body,
+  });
+  return sendResponse(res, { message: 'Staff member updated', data: { staff } });
+});
+
+export const listStaffRolesCtrl = asyncHandler(async (req, res) => {
+  const data = await listOwnerStaffRoles(req.tenant.organizationId);
+  return sendResponse(res, { data });
+});
+
+export const upsertStaffRoleCtrl = asyncHandler(async (req, res) => {
+  const data = await upsertOwnerStaffRole({
+    organizationId: req.tenant.organizationId,
+    payload: req.body,
+  });
+  return sendResponse(res, { message: 'Staff role saved', data });
 });
 
 export const listExpensesCtrl = asyncHandler(async (req, res) => {
@@ -348,57 +418,159 @@ export const createExpenseCtrl = asyncHandler(async (req, res) => {
 });
 
 export const listOwnerOffersCtrl = asyncHandler(async (req, res) => {
-  const [offers, coupons] = await Promise.all([
+  const [offers, coupons, platformOffers] = await Promise.all([
     Offer.find({ organization: req.tenant.organizationId }).sort({ createdAt: -1 }).lean(),
     Coupon.find({ organization: req.tenant.organizationId }).sort({ createdAt: -1 }).lean(),
+    Offer.find({ scope: 'PLATFORM', isActive: true }).sort({ createdAt: -1 }).lean(),
   ]);
-  return sendResponse(res, { data: { offers, coupons } });
+  return sendResponse(res, { data: { offers, coupons, platformOffers } });
 });
 
 export const createOwnerOfferCtrl = asyncHandler(async (req, res) => {
+  const validFrom = req.body.validFrom ? new Date(req.body.validFrom) : new Date();
+  const validUntil = req.body.validUntil
+    ? new Date(req.body.validUntil)
+    : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+  const couponCode = String(req.body.couponCode || req.body.badgeText || '').trim().toUpperCase();
+
   const offer = await Offer.create({
-    ...req.body,
+    title: req.body.title,
+    subtitle: req.body.subtitle || '',
+    badgeText: couponCode || req.body.badgeText || 'Offer',
+    discountType: req.body.discountType || 'FLAT_PAISE',
+    discountValue: Math.max(1, Number(req.body.discountValue || 50000)),
+    maxDiscountPaise: Math.max(0, Number(req.body.maxDiscountPaise || 0)),
+    newUsersOnly: Boolean(req.body.newUsersOnly),
+    property: req.body.property || req.body.propertyId || null,
+    validFrom,
+    validUntil,
+    isActive: req.body.isActive !== false,
     scope: 'ORGANIZATION',
     organization: req.tenant.organizationId,
     createdBy: req.user._id,
   });
-  if (req.body.couponCode) {
-    await Coupon.create({
-      code: req.body.couponCode.toUpperCase(),
-      offer: offer._id,
-      scope: 'ORGANIZATION',
-      organization: req.tenant.organizationId,
-      property: req.body.property || null,
-      discountType: offer.discountType,
-      discountValue: offer.discountValue,
-      maxDiscountPaise: offer.maxDiscountPaise,
-      validFrom: offer.validFrom,
-      validUntil: offer.validUntil,
-    });
+
+  if (couponCode) {
+    const existingCode = await Coupon.findOne({ code: couponCode }).lean();
+    if (!existingCode) {
+      await Coupon.create({
+        code: couponCode,
+        offer: offer._id,
+        scope: 'ORGANIZATION',
+        organization: req.tenant.organizationId,
+        property: offer.property || null,
+        discountType: offer.discountType,
+        discountValue: offer.discountValue,
+        maxDiscountPaise: offer.maxDiscountPaise,
+        minBookingAmountPaise: Math.max(0, Number(req.body.minRentPaise || 0)),
+        validFrom: offer.validFrom,
+        validUntil: offer.validUntil,
+      });
+    }
   }
   return sendResponse(res, { statusCode: 201, message: 'Offer created', data: { offer } });
+});
+
+export const updateOwnerOfferCtrl = asyncHandler(async (req, res) => {
+  const offer = await Offer.findOne({
+    _id: req.params.offerId,
+    organization: req.tenant.organizationId,
+  });
+  if (!offer) {
+    return sendResponse(res, { statusCode: 404, success: false, message: 'Offer not found' });
+  }
+  const allowed = [
+    'title',
+    'subtitle',
+    'badgeText',
+    'discountType',
+    'discountValue',
+    'maxDiscountPaise',
+    'validFrom',
+    'validUntil',
+    'property',
+    'isActive',
+  ];
+  for (const field of allowed) {
+    if (req.body[field] !== undefined) offer[field] = req.body[field];
+  }
+  await offer.save();
+  await Coupon.updateMany({ offer: offer._id }, { $set: { isActive: offer.isActive } });
+  return sendResponse(res, { message: 'Offer updated', data: { offer } });
 });
 
 export const listAnnouncementsCtrl = asyncHandler(async (req, res) => {
   const announcements = await Announcement.find({ organization: req.tenant.organizationId })
     .populate('property', 'name')
-    .sort({ createdAt: -1 })
+    .sort({ isPinned: -1, createdAt: -1 })
     .lean();
   return sendResponse(res, { data: { announcements } });
 });
 
 export const createAnnouncementCtrl = asyncHandler(async (req, res) => {
+  const status = ['SENT', 'SCHEDULED', 'DRAFT'].includes(req.body.status)
+    ? req.body.status
+    : 'SENT';
   const announcement = await Announcement.create({
     organization: req.tenant.organizationId,
     property: req.body.propertyId || null,
     title: req.body.title,
     body: req.body.body,
     priority: req.body.priority || 'NORMAL',
+    category: req.body.category || 'GENERAL',
+    status,
+    scheduledFor: req.body.scheduledFor ? new Date(req.body.scheduledFor) : null,
     audience: req.body.audience || 'RESIDENTS',
     isPinned: Boolean(req.body.isPinned),
     createdBy: req.user._id,
   });
-  return sendResponse(res, { statusCode: 201, message: 'Announcement published', data: { announcement } });
+  return sendResponse(res, { statusCode: 201, message: 'Announcement saved', data: { announcement } });
+});
+
+export const updateAnnouncementCtrl = asyncHandler(async (req, res) => {
+  const allowed = {};
+  for (const field of ['title', 'body', 'priority', 'category', 'status', 'scheduledFor', 'isPinned']) {
+    if (req.body[field] !== undefined) allowed[field] = req.body[field];
+  }
+  const announcement = await Announcement.findOneAndUpdate(
+    { _id: req.params.announcementId, organization: req.tenant.organizationId },
+    { $set: allowed },
+    { new: true }
+  );
+  if (!announcement) {
+    return sendResponse(res, { statusCode: 404, success: false, message: 'Announcement not found' });
+  }
+  return sendResponse(res, { message: 'Announcement updated', data: { announcement } });
+});
+
+export const deleteAnnouncementCtrl = asyncHandler(async (req, res) => {
+  const deleted = await Announcement.findOneAndDelete({
+    _id: req.params.announcementId,
+    organization: req.tenant.organizationId,
+  });
+  if (!deleted) {
+    return sendResponse(res, { statusCode: 404, success: false, message: 'Announcement not found' });
+  }
+  return sendResponse(res, { message: 'Announcement deleted', data: { deleted: true } });
+});
+
+export const getOwnerSettingsCtrl = asyncHandler(async (req, res) => {
+  const propertyId = req.query.propertyId || null;
+  const data = await getOwnerSettings({
+    organizationId: req.tenant.organizationId,
+    propertyId,
+  });
+  return sendResponse(res, { data });
+});
+
+export const updateOwnerSettingsCtrl = asyncHandler(async (req, res) => {
+  const propertyId = req.body.propertyId || null;
+  const data = await updateOwnerSettings({
+    organizationId: req.tenant.organizationId,
+    propertyId,
+    payload: req.body,
+  });
+  return sendResponse(res, { message: 'Settings saved', data });
 });
 
 export const ownerSubscriptionCtrl = asyncHandler(async (req, res) => {
@@ -417,7 +589,9 @@ export const changeSubscriptionPlanCtrl = asyncHandler(async (req, res) => {
 
 export const exportOwnerReportCtrl = asyncHandler(async (req, res) => {
   const format = (req.query.format || 'csv').toLowerCase();
-  const rows = await getOwnerReportRows(req.tenant, req.params.reportType);
+  const rows = await getOwnerReportRows(req.tenant, req.params.reportType, {
+    includePhones: req.query.includePhones !== 'false',
+  });
   if (format === 'xlsx') {
     const buffer = await exportRowsToExcelBuffer(rows, req.params.reportType);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -428,4 +602,76 @@ export const exportOwnerReportCtrl = asyncHandler(async (req, res) => {
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', `attachment; filename="hostelzzz-${req.params.reportType}.csv"`);
   return res.send(csv);
+});
+
+export const ownerVacancyCtrl = asyncHandler(async (req, res) => {
+  const data = await getOwnerVacancyOverview(req.tenant);
+  return sendResponse(res, { data });
+});
+
+export const ownerCommunityCtrl = asyncHandler(async (req, res) => {
+  const data = await getOwnerCommunityOverview(req.tenant);
+  return sendResponse(res, { data });
+});
+
+export const postOwnerCommunityMessageCtrl = asyncHandler(async (req, res) => {
+  const data = await postOwnerCommunityMessage({
+    organizationId: req.tenant.organizationId,
+    propertyId: req.body.propertyId,
+    actorId: req.user._id,
+    text: req.body.text,
+  });
+  return sendResponse(res, { statusCode: 201, message: 'Host message posted', data });
+});
+
+export const decideOwnerCommunityReportCtrl = asyncHandler(async (req, res) => {
+  const data = await decideOwnerCommunityReport({
+    organizationId: req.tenant.organizationId,
+    reportId: req.params.reportId,
+    actorId: req.user._id,
+    action: req.body.action,
+    reason: req.body.reason,
+  });
+  return sendResponse(res, { message: 'Moderation action recorded', data });
+});
+
+export const adjustRentInvoiceCtrl = asyncHandler(async (req, res) => {
+  const invoice = await adjustOwnerRentInvoice({
+    organizationId: req.tenant.organizationId,
+    invoiceId: req.params.invoiceId,
+    adjustmentPaise: req.body.adjustmentPaise,
+    label: req.body.label || req.body.note || '',
+    type: req.body.type || 'OTHER',
+  });
+  return sendResponse(res, { message: 'Rent invoice adjusted', data: { invoice } });
+});
+
+export const remindRentInvoiceCtrl = asyncHandler(async (req, res) => {
+  const invoice = await remindOwnerRentInvoice({
+    organizationId: req.tenant.organizationId,
+    invoiceId: req.params.invoiceId,
+  });
+  return sendResponse(res, { message: 'Rent reminder sent', data: { invoice } });
+});
+
+export const listDepositsCtrl = asyncHandler(async (req, res) => {
+  const data = await listOwnerDeposits(req.tenant);
+  return sendResponse(res, { data });
+});
+
+export const settleDepositRefundCtrl = asyncHandler(async (req, res) => {
+  const deposit = await settleOwnerDepositRefund({
+    organizationId: req.tenant.organizationId,
+    depositId: req.params.depositId,
+    actorId: req.user._id,
+    deductionsPaise: req.body.deductionsPaise,
+    reference: req.body.reference,
+    notes: req.body.notes,
+  });
+  return sendResponse(res, { message: 'Deposit refund settled', data: { deposit } });
+});
+
+export const ownerFinanceCtrl = asyncHandler(async (req, res) => {
+  const data = await getOwnerFinanceOverview(req.tenant, req.query);
+  return sendResponse(res, { data });
 });

@@ -69,6 +69,13 @@ const propertySchema = new mongoose.Schema(
         phone: String,
       },
     ],
+    importantTimings: [
+      {
+        label: String,
+        value: String,
+      },
+    ],
+    communityEnabled: { type: Boolean, default: true },
     totalBedsCount: { type: Number, default: 0, min: 0 },
     availableBedsCount: { type: Number, default: 0, min: 0 },
     isVerified: { type: Boolean, default: false, index: true },

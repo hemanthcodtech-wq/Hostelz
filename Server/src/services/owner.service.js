@@ -16,6 +16,7 @@ import CheckoutNotice from '../models/CheckoutNotice.js';
 import Deposit from '../models/Deposit.js';
 import RentInvoice from '../models/RentInvoice.js';
 import Payment from '../models/Payment.js';
+import Receipt from '../models/Receipt.js';
 import Expense from '../models/Expense.js';
 import FoodMenu from '../models/FoodMenu.js';
 import MealRSVP from '../models/MealRSVP.js';
@@ -24,6 +25,9 @@ import FoodExpense from '../models/FoodExpense.js';
 import Complaint from '../models/Complaint.js';
 import ServiceRequest from '../models/ServiceRequest.js';
 import Announcement from '../models/Announcement.js';
+import Conversation from '../models/Conversation.js';
+import Message from '../models/Message.js';
+import MessageReport from '../models/MessageReport.js';
 import Staff from '../models/Staff.js';
 import StaffAttendance from '../models/StaffAttendance.js';
 import StaffSalary from '../models/StaffSalary.js';
@@ -292,7 +296,11 @@ export async function createOwnerBrand(organizationId, payload) {
 export async function listOwnerProperties(tenant) {
   const filter = { organization: tenant.organizationId };
   if (tenant.allowedPropertyIds) filter._id = { $in: tenant.allowedPropertyIds };
-  return Property.find(filter).populate('brand', 'name').sort({ createdAt: -1 }).lean();
+  return Property.find(filter)
+    .select('+wifiDetails.password')
+    .populate('brand', 'name')
+    .sort({ createdAt: -1 })
+    .lean();
 }
 
 export async function createOwnerProperty(organizationId, payload) {
@@ -381,6 +389,9 @@ export async function updateOwnerProperty(organizationId, propertyId, updates) {
     'noticePeriodDays',
     'houseRules',
     'securityFeatures',
+    'emergencyContacts',
+    'importantTimings',
+    'communityEnabled',
     'reviewsEnabled',
   ];
 
@@ -467,6 +478,7 @@ export async function listOwnerResidents(tenant, query = {}) {
       .populate('stay', 'stayNumber expectedCheckoutDate')
       .lean(),
     CheckoutNotice.find(buildPropertyScopeFilter(tenant))
+      .populate('property', 'name')
       .populate('resident', 'fullName phone')
       .populate('stay', 'stayNumber')
       .sort({ createdAt: -1 })
@@ -801,18 +813,430 @@ export async function listOwnerRentAndCollections(tenant, query = {}) {
     RentInvoice.find(filter)
       .populate('property', 'name')
       .populate('resident', 'fullName phone residentCode')
+      .populate({
+        path: 'stay',
+        select: 'stayNumber bed room',
+        populate: [
+          { path: 'bed', select: 'bedNumber' },
+          { path: 'room', select: 'roomNumber' },
+        ],
+      })
       .sort({ dueDate: -1 })
       .limit(100)
       .lean(),
-    Payment.find(buildPropertyScopeFilter(tenant, { status: PAYMENT_STATUS.PAID }))
+    Payment.find(
+      buildPropertyScopeFilter(tenant, {
+        status: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED] },
+      })
+    )
       .populate('property', 'name')
+      .populate('resident', 'fullName phone')
+      .populate('user', 'fullName')
+      .populate('rentInvoice', 'invoiceNumber billingMonth')
+      .populate('booking', 'bookingNumber')
       .populate('recordedBy', 'fullName')
       .sort({ paidAt: -1 })
       .limit(100)
       .lean(),
   ]);
 
-  return { invoices, payments };
+  const paymentIds = payments.map((p) => p._id);
+  const receipts = paymentIds.length
+    ? await Receipt.find({ payment: { $in: paymentIds } })
+        .select('_id receiptNumber payment')
+        .lean()
+    : [];
+  const receiptByPayment = new Map(receipts.map((r) => [String(r.payment), r]));
+
+  const enrichedPayments = payments.map((p) => {
+    const receipt = receiptByPayment.get(String(p._id));
+    return {
+      ...p,
+      receiptId: receipt?._id || null,
+      receiptNumber: receipt?.receiptNumber || '',
+    };
+  });
+
+  return { invoices, payments: enrichedPayments };
+}
+
+export async function adjustOwnerRentInvoice({
+  organizationId,
+  invoiceId,
+  adjustmentPaise = 0,
+  label = '',
+  type = 'OTHER',
+}) {
+  const invoice = await RentInvoice.findOne({ _id: invoiceId, organization: organizationId });
+  if (!invoice) throw notFound('Rent invoice not found');
+
+  const delta = Math.round(Number(adjustmentPaise));
+  if (!Number.isFinite(delta) || delta === 0) {
+    throw badRequest('Non-zero adjustment amount is required');
+  }
+
+  const allowedTypes = ['LATE_FEE', 'CONCESSION', 'CREDIT', 'MAINTENANCE', 'ELECTRICITY', 'OTHER'];
+  const safeType = allowedTypes.includes(String(type).toUpperCase())
+    ? String(type).toUpperCase()
+    : 'OTHER';
+
+  const prevBalance = invoice.balanceAmountPaise;
+  invoice.lineItems.push({
+    label: String(label || (delta > 0 ? 'Adjustment' : 'Concession')).trim(),
+    type: safeType,
+    amountPaise: delta,
+  });
+
+  if (safeType === 'LATE_FEE' && delta > 0) {
+    invoice.lateFeePaise += delta;
+  }
+  if (delta < 0) {
+    invoice.concessionPaise += Math.abs(delta);
+  }
+
+  invoice.totalAmountPaise = Math.max(0, invoice.totalAmountPaise + delta);
+  invoice.balanceAmountPaise = Math.max(0, invoice.totalAmountPaise - invoice.paidAmountPaise);
+  invoice.status =
+    invoice.balanceAmountPaise === 0
+      ? PAYMENT_STATUS.PAID
+      : invoice.paidAmountPaise > 0
+        ? PAYMENT_STATUS.PARTIALLY_PAID
+        : 'ISSUED';
+
+  await invoice.save();
+
+  await Stay.findByIdAndUpdate(invoice.stay, {
+    $inc: { outstandingDuesPaise: invoice.balanceAmountPaise - prevBalance },
+  });
+
+  return invoice;
+}
+
+export async function remindOwnerRentInvoice({ organizationId, invoiceId }) {
+  const invoice = await RentInvoice.findOne({ _id: invoiceId, organization: organizationId });
+  if (!invoice) throw notFound('Rent invoice not found');
+
+  invoice.reminderSentAt = new Date();
+  await invoice.save();
+
+  if (invoice.user) {
+    await notifyUser({
+      userId: invoice.user,
+      organizationId,
+      propertyId: invoice.property,
+      type: 'RENT',
+      title: `Rent Reminder (${invoice.billingMonth})`,
+      message: `Reminder: Rent invoice ${invoice.invoiceNumber} has a pending balance.`,
+      actionUrl: '/my-stay/payments',
+    });
+  }
+
+  return invoice;
+}
+
+export async function listOwnerDeposits(tenant) {
+  const scopeFilter = buildPropertyScopeFilter(tenant);
+  const [deposits, openNotices, candidateBookings] = await Promise.all([
+    Deposit.find(scopeFilter)
+      .populate('resident', 'fullName phone residentCode')
+      .populate('property', 'name city locality')
+      .populate('stay', 'stayNumber checkInDate expectedCheckoutDate actualCheckoutDate status')
+      .sort({ createdAt: -1 })
+      .lean(),
+    CheckoutNotice.find({ ...scopeFilter, status: { $ne: 'COMPLETED' } })
+      .select('stay requestedCheckoutDate status')
+      .lean(),
+    Booking.find({
+      ...scopeFilter,
+      status: { $in: [BOOKING_STATUS.APPROVED, BOOKING_STATUS.CONFIRMED] },
+    })
+      .populate('property', 'name')
+      .populate('bed', 'bedNumber')
+      .sort({ createdAt: -1 })
+      .lean(),
+  ]);
+
+  const openNoticeByStay = new Map(openNotices.map((n) => [String(n.stay), n]));
+
+  const mappedDeposits = deposits.map((d) => {
+    const stayId = String(d.stay?._id || d.stay || '');
+    const openNotice = openNoticeByStay.get(stayId) || null;
+    const inSettlement = Boolean(d.status === 'HELD' && openNotice);
+    return {
+      ...d,
+      inSettlement,
+      checkoutNoticeId: openNotice?._id || null,
+      moveOutDate: openNotice?.requestedCheckoutDate || d.stay?.expectedCheckoutDate || null,
+    };
+  });
+
+  const dueBookings = candidateBookings
+    .filter((b) => {
+      const depPaise = b.pricing?.securityDepositPaise || 0;
+      const rentPaise = b.pricing?.monthlyRentPaise || 0;
+      const paidPaise = b.pricing?.paidPaise || 0;
+      return depPaise > 0 && paidPaise < depPaise + rentPaise;
+    })
+    .map((b) => ({
+      _id: b._id,
+      bookingNumber: b.bookingNumber,
+      residentName: b.residentDetails?.fullName || 'Applicant',
+      property: b.property?._id || b.property,
+      propertyName: b.property?.name || 'Property',
+      bedNumber: b.bed?.bedNumber || '—',
+      amountPaise: b.pricing?.securityDepositPaise || 0,
+      moveInDate: b.moveInDate,
+    }));
+
+  const summary = {
+    totalHeldPaise: mappedDeposits
+      .filter((d) => d.status === 'HELD')
+      .reduce((s, d) => s + (d.amountHeldPaise || 0), 0),
+    heldCount: mappedDeposits.filter((d) => d.status === 'HELD').length,
+    inSettlementCount: mappedDeposits.filter((d) => d.inSettlement).length,
+    refundedTotalPaise: mappedDeposits.reduce((s, d) => s + (d.refundedPaise || 0), 0),
+    dueCount: dueBookings.length,
+  };
+
+  return { deposits: mappedDeposits, dueBookings, summary };
+}
+
+export async function settleOwnerDepositRefund({
+  organizationId,
+  depositId,
+  actorId,
+  deductionsPaise = 0,
+  reference = '',
+  notes = '',
+}) {
+  const deposit = await Deposit.findOne({ _id: depositId, organization: organizationId });
+  if (!deposit) throw notFound('Deposit not found');
+  if (['REFUNDED', 'FORFEITED'].includes(deposit.status)) {
+    throw conflict('Deposit has already been settled');
+  }
+
+  const safeDeductions = Math.max(
+    0,
+    Math.min(deposit.amountHeldPaise, Math.round(Number(deductionsPaise || 0)))
+  );
+  const refundedPaise = deposit.amountHeldPaise - safeDeductions;
+
+  deposit.deductionsPaise = safeDeductions;
+  deposit.refundedPaise = refundedPaise;
+  deposit.status = refundedPaise > 0 ? 'REFUNDED' : 'FORFEITED';
+  deposit.notes = [
+    String(notes || '').trim(),
+    reference ? `Ref: ${String(reference).trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join(' • ');
+  await deposit.save();
+
+  if (refundedPaise > 0) {
+    await appendLedgerEntry({
+      organizationId,
+      propertyId: deposit.property,
+      entryType: 'DEBIT',
+      accountHead: 'DEPOSIT_REFUND',
+      amountPaise: refundedPaise,
+      referenceModel: 'Deposit',
+      referenceId: deposit._id,
+      description: `Security deposit refund${reference ? ` (${reference})` : ''}`,
+      createdBy: actorId,
+    });
+  }
+
+  return deposit;
+}
+
+const EXPENSE_LABELS = {
+  Food: 'Food & groceries',
+  Electricity: 'Electricity',
+  Water: 'Water',
+  'Property Rent': 'Property rent',
+  Internet: 'Internet',
+  'Staff Salaries': 'Staff salaries',
+  Maintenance: 'Maintenance',
+  Cleaning: 'Cleaning',
+  Other: 'Other',
+};
+
+export async function getOwnerFinanceOverview(tenant, query = {}) {
+  const rawPeriod = String(query.period || '').toUpperCase();
+  const period = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(rawPeriod)
+    ? rawPeriod
+    : 'MONTHLY';
+
+  const parsedAnchor = query.date
+    ? new Date(`${String(query.date).slice(0, 10)}T00:00:00`)
+    : query.month
+      ? new Date(`${String(query.month).slice(0, 7)}-01T00:00:00`)
+      : new Date();
+  const anchor = Number.isNaN(parsedAnchor.getTime()) ? new Date() : parsedAnchor;
+
+  const fmtYM = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  let start;
+  let end;
+  let label;
+  let billingMonthFilter;
+
+  if (period === 'DAILY') {
+    start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+    end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+    label = start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    billingMonthFilter = fmtYM(start);
+  } else if (period === 'WEEKLY') {
+    const dayOfWeek = (anchor.getDay() + 6) % 7; // Monday = 0
+    start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - dayOfWeek);
+    end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+    const weekEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    label = `${start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} – ${weekEnd.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+    const startYM = fmtYM(start);
+    const endYM = fmtYM(weekEnd);
+    billingMonthFilter = startYM === endYM ? startYM : { $in: [startYM, endYM] };
+  } else if (period === 'YEARLY') {
+    start = new Date(anchor.getFullYear(), 0, 1);
+    end = new Date(anchor.getFullYear() + 1, 0, 1);
+    label = String(anchor.getFullYear());
+    billingMonthFilter = new RegExp(`^${anchor.getFullYear()}-`);
+  } else {
+    start = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+    end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1);
+    label = start.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    billingMonthFilter = fmtYM(start);
+  }
+
+  const propFilter = { organization: tenant.organizationId, status: { $ne: 'INACTIVE' } };
+  if (tenant.propertyId) propFilter._id = tenant.propertyId;
+  else if (tenant.allowedPropertyIds) propFilter._id = { $in: tenant.allowedPropertyIds };
+
+  const properties = await Property.find(propFilter).sort({ createdAt: -1 }).lean();
+  const propertyIds = properties.map((p) => p._id);
+
+  const [beds, invoices, payments, expenses, deposits, commissions] = await Promise.all([
+    Bed.find({ property: { $in: propertyIds } }).select('property status').lean(),
+    RentInvoice.find({
+      property: { $in: propertyIds },
+      billingMonth: billingMonthFilter,
+      status: { $ne: 'VOID' },
+    })
+      .select('property resident totalAmountPaise paidAmountPaise balanceAmountPaise status')
+      .lean(),
+    Payment.find({
+      property: { $in: propertyIds },
+      status: PAYMENT_STATUS.PAID,
+      paidAt: { $gte: start, $lt: end },
+    })
+      .select('property amountPaise')
+      .lean(),
+    Expense.find({
+      property: { $in: propertyIds },
+      expenseDate: { $gte: start, $lt: end },
+    })
+      .select('property category amountPaise')
+      .lean(),
+    Deposit.find({ property: { $in: propertyIds }, status: 'HELD' })
+      .select('amountHeldPaise')
+      .lean(),
+    Commission.find({ organization: tenant.organizationId, status: { $ne: 'SETTLED' } })
+      .select('netCommissionPaise')
+      .lean(),
+  ]);
+
+  const rentBilledPaise = invoices.reduce((s, i) => s + (i.totalAmountPaise || 0), 0);
+  const rentCollectedPaise = payments.reduce((s, p) => s + (p.amountPaise || 0), 0);
+  const collectionPercent =
+    rentBilledPaise > 0 ? Math.min(100, Math.round((rentCollectedPaise / rentBilledPaise) * 100)) : 0;
+  const outstandingRentPaise = invoices.reduce((s, i) => s + (i.balanceAmountPaise || 0), 0);
+  const outstandingResidentsCount = new Set(
+    invoices.filter((i) => (i.balanceAmountPaise || 0) > 0).map((i) => String(i.resident))
+  ).size;
+
+  const operatingExpensesPaise = expenses.reduce((s, e) => s + (e.amountPaise || 0), 0);
+  const foodExpenditurePaise = expenses
+    .filter((e) => e.category === 'Food')
+    .reduce((s, e) => s + (e.amountPaise || 0), 0);
+  const salaryExpenditurePaise = expenses
+    .filter((e) => e.category === 'Staff Salaries')
+    .reduce((s, e) => s + (e.amountPaise || 0), 0);
+
+  const depositsHeldPaise = deposits.reduce((s, d) => s + (d.amountHeldPaise || 0), 0);
+  const commissionLiabilityPaise = commissions.reduce(
+    (s, c) => s + (c.netCommissionPaise || 0),
+    0
+  );
+  const netOperatingSurplusPaise = rentCollectedPaise - operatingExpensesPaise;
+
+  const totalBeds = beds.length;
+  const occupiedBeds = beds.filter((b) =>
+    [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)
+  ).length;
+  const occupancyPercent = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+
+  const expByCategory = new Map();
+  for (const e of expenses) {
+    const key = e.category || 'Other';
+    expByCategory.set(key, (expByCategory.get(key) || 0) + (e.amountPaise || 0));
+  }
+  const expenseBreakdown = Array.from(expByCategory.entries())
+    .map(([category, amountPaise]) => ({
+      category,
+      label: EXPENSE_LABELS[category] || category,
+      amountPaise,
+      percent:
+        operatingExpensesPaise > 0 ? Math.round((amountPaise / operatingExpensesPaise) * 100) : 0,
+    }))
+    .sort((a, b) => b.amountPaise - a.amountPaise);
+
+  const propertyBreakdown = properties.map((p) => {
+    const pid = String(p._id);
+    const pBeds = beds.filter((b) => String(b.property) === pid);
+    const pOccupied = pBeds.filter((b) =>
+      [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)
+    ).length;
+    const pCollected = payments
+      .filter((pay) => String(pay.property) === pid)
+      .reduce((s, pay) => s + (pay.amountPaise || 0), 0);
+    const pExpenses = expenses
+      .filter((exp) => String(exp.property) === pid)
+      .reduce((s, exp) => s + (exp.amountPaise || 0), 0);
+    return {
+      _id: p._id,
+      name: p.name,
+      city: p.city,
+      locality: p.locality,
+      isLive: Boolean(p.isVerified && p.isPublished),
+      verificationStatus: p.verificationStatus,
+      occupiedBeds: pOccupied,
+      totalBeds: pBeds.length,
+      collectedPaise: pCollected,
+      expensesPaise: pExpenses,
+      surplusPaise: pCollected - pExpenses,
+    };
+  });
+
+  return {
+    period,
+    range: { start, end, label },
+    summary: {
+      rentBilledPaise,
+      rentCollectedPaise,
+      collectionPercent,
+      outstandingRentPaise,
+      outstandingResidentsCount,
+      operatingExpensesPaise,
+      foodExpenditurePaise,
+      salaryExpenditurePaise,
+      depositsHeldPaise,
+      commissionLiabilityPaise,
+      netOperatingSurplusPaise,
+      totalBeds,
+      occupiedBeds,
+      occupancyPercent,
+    },
+    expenseBreakdown,
+    propertyBreakdown,
+  };
 }
 
 export async function upsertFoodMenu({ organizationId, propertyId, actorId, payload }) {
@@ -995,6 +1419,7 @@ export async function createOwnerExpense({ organizationId, propertyId, actorId, 
     paymentMethod: payload.paymentMethod,
     vendorName: payload.vendorName || '',
     receiptUrl: payload.receiptUrl || '',
+    receiptKey: payload.receiptKey || '',
     recordedBy: actorId,
   });
 
@@ -1070,4 +1495,709 @@ export async function changeOwnerSubscriptionPlan({ organizationId, planId, bill
   });
 
   return { subscription, invoice };
+}
+
+export async function getOwnerVacancyOverview(tenant) {
+  const propFilter = { organization: tenant.organizationId, status: { $ne: 'INACTIVE' } };
+  if (tenant.propertyId) propFilter._id = tenant.propertyId;
+  else if (tenant.allowedPropertyIds) propFilter._id = { $in: tenant.allowedPropertyIds };
+
+  const properties = await Property.find(propFilter).sort({ createdAt: -1 }).lean();
+  const propertyIds = properties.map((p) => p._id);
+
+  const [rooms, beds] = await Promise.all([
+    Room.find({ property: { $in: propertyIds } }).lean(),
+    Bed.find({ property: { $in: propertyIds } }).lean(),
+  ]);
+
+  const roomMap = new Map(rooms.map((r) => [String(r._id), r]));
+  const blockedExcludedCount = beds.filter((b) =>
+    [BED_STATUS.MAINTENANCE, BED_STATUS.BLOCKED].includes(b.status)
+  ).length;
+
+  const excludedProperties = properties
+    .filter((p) => !(p.isVerified && p.isPublished))
+    .map((p) => ({
+      _id: p._id,
+      name: p.name,
+      verificationStatus: p.verificationStatus,
+      isPublished: p.isPublished,
+    }));
+
+  const propertyStats = properties.map((p) => {
+    const pBeds = beds.filter((b) => String(b.property) === String(p._id));
+    const occCount = pBeds.filter((b) =>
+      [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)
+    ).length;
+    const pVacantBeds = pBeds
+      .filter((b) => b.status === BED_STATUS.AVAILABLE)
+      .map((b) => ({
+        _id: b._id,
+        bedNumber: b.bedNumber,
+        roomNumber: roomMap.get(String(b.room))?.roomNumber || '—',
+        monthlyRentPaise: b.monthlyRentPaise,
+      }));
+    const potentialMonthlyPaise = pVacantBeds.reduce(
+      (sum, b) => sum + (b.monthlyRentPaise || 0),
+      0
+    );
+    return {
+      _id: p._id,
+      name: p.name,
+      slug: p.slug,
+      locality: p.locality,
+      city: p.city,
+      isLive: Boolean(p.isVerified && p.isPublished),
+      totalBeds: pBeds.length,
+      occupiedCount: occCount,
+      vacantCount: pVacantBeds.length,
+      occupancyPercent: pBeds.length ? Math.round((occCount / pBeds.length) * 100) : 0,
+      potentialMonthlyPaise,
+      vacantBeds: pVacantBeds,
+    };
+  });
+
+  const liveStats = propertyStats.filter((ps) => ps.isLive);
+  const effectiveForSummary = liveStats.length > 0 ? liveStats : propertyStats;
+  const vacantBeds = effectiveForSummary.flatMap((ps) =>
+    ps.vacantBeds.map((b) => ({
+      ...b,
+      propertyId: ps._id,
+      propertyName: ps.name,
+    }))
+  );
+  const totalRentableVacant = vacantBeds.length;
+  const totalPotentialMonthlyPaise = vacantBeds.reduce(
+    (sum, b) => sum + (b.monthlyRentPaise || 0),
+    0
+  );
+
+  return {
+    vacantBeds,
+    propertyStats,
+    excludedProperties,
+    totalRentableVacant,
+    totalPotentialMonthlyPaise,
+    blockedExcludedCount,
+    liveCount: liveStats.length,
+  };
+}
+
+export async function getOwnerCommunityOverview(tenant) {
+  const propFilter = { organization: tenant.organizationId, status: { $ne: 'INACTIVE' } };
+  if (tenant.propertyId) propFilter._id = tenant.propertyId;
+  else if (tenant.allowedPropertyIds) propFilter._id = { $in: tenant.allowedPropertyIds };
+
+  const properties = await Property.find(propFilter).sort({ createdAt: -1 }).lean();
+  const propertyIds = properties.map((p) => p._id);
+
+  const [activeStays, reports] = await Promise.all([
+    Stay.find({
+      property: { $in: propertyIds },
+      status: { $in: ['ACTIVE', 'NOTICE_PERIOD'] },
+    })
+      .select('property')
+      .lean(),
+    MessageReport.find({ property: { $in: propertyIds } })
+      .populate('property', 'name')
+      .populate('reportedBy', 'fullName')
+      .populate({
+        path: 'message',
+        select: 'body sender createdAt isHiddenByModeration',
+        populate: { path: 'sender', select: 'fullName' },
+      })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean(),
+  ]);
+
+  const stayCounts = new Map();
+  for (const s of activeStays) {
+    const key = String(s.property);
+    stayCounts.set(key, (stayCounts.get(key) || 0) + 1);
+  }
+
+  const openReportCounts = new Map();
+  for (const r of reports) {
+    if (r.status === 'OPEN') {
+      const key = String(r.property?._id || r.property);
+      openReportCounts.set(key, (openReportCounts.get(key) || 0) + 1);
+    }
+  }
+
+  const mappedProperties = properties.map((p) => ({
+    _id: p._id,
+    name: p.name,
+    communityEnabled: p.communityEnabled !== false,
+    isVerified: p.isVerified,
+    isPublished: p.isPublished,
+    verificationStatus: p.verificationStatus,
+    activeMembersCount: stayCounts.get(String(p._id)) || 0,
+    openReportsCount: openReportCounts.get(String(p._id)) || 0,
+  }));
+
+  const formattedReports = reports.map((r) => ({
+    _id: r._id,
+    propertyId: r.property?._id || r.property,
+    propertyName: r.property?.name || 'Property',
+    reportedByName: r.reportedBy?.fullName || 'Resident',
+    reportedUserName: r.message?.sender?.fullName || 'Member',
+    messageBody: r.message?.body || '',
+    isHiddenByModeration: Boolean(r.message?.isHiddenByModeration),
+    reason: r.reason,
+    status: r.status,
+    actionNotes: r.actionNotes || '',
+    createdAt: r.createdAt,
+  }));
+
+  return { properties: mappedProperties, reports: formattedReports };
+}
+
+export async function postOwnerCommunityMessage({ organizationId, propertyId, actorId, text }) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) throw badRequest('Message text is required');
+  const property = await Property.findOne({ _id: propertyId, organization: organizationId }).lean();
+  if (!property) throw notFound('Property not found');
+
+  const announcement = await Announcement.create({
+    organization: organizationId,
+    property: property._id,
+    title: 'Community host update',
+    body: cleanText,
+    priority: 'NORMAL',
+    audience: 'RESIDENTS',
+    createdBy: actorId,
+  });
+
+  const groupConv = await Conversation.findOne({
+    property: property._id,
+    type: 'PROPERTY_GROUP',
+    isActive: true,
+  });
+  if (groupConv) {
+    await Message.create({
+      conversation: groupConv._id,
+      property: property._id,
+      sender: actorId,
+      body: cleanText,
+      readBy: [actorId],
+    });
+    groupConv.lastMessageAt = new Date();
+    groupConv.lastMessagePreview = cleanText.slice(0, 120);
+    await groupConv.save();
+  }
+
+  return { announcement };
+}
+
+export async function decideOwnerCommunityReport({
+  organizationId,
+  reportId,
+  actorId,
+  action,
+  reason = '',
+}) {
+  const report = await MessageReport.findById(reportId);
+  if (!report) throw notFound('Report not found');
+
+  const property = await Property.findOne({
+    _id: report.property,
+    organization: organizationId,
+  }).lean();
+  if (!property) throw notFound('Report not found in your organization');
+
+  report.reviewedBy = actorId;
+  report.actionNotes = [action, String(reason || '').trim()].filter(Boolean).join(': ');
+  report.status = action === 'dismiss' ? 'DISMISSED' : 'ACTION_TAKEN';
+
+  if (action === 'remove_message' && report.message) {
+    await Message.findByIdAndUpdate(report.message, {
+      $set: { isHiddenByModeration: true, isFlagged: true },
+    });
+  }
+
+  await report.save();
+  return { report };
+}
+
+export async function updateOwnerStaffMember({ organizationId, staffId, updates = {} }) {
+  const staff = await Staff.findOne({ _id: staffId, organization: organizationId });
+  if (!staff) throw notFound('Staff member not found');
+
+  const allowedStatuses = ['ACTIVE', 'ON_LEAVE', 'INACTIVE'];
+  if (updates.status && allowedStatuses.includes(updates.status)) {
+    staff.status = updates.status;
+  }
+  const allowedRoles = [
+    ROLES.PROPERTY_MANAGER,
+    ROLES.WARDEN,
+    ROLES.ACCOUNTANT,
+    ROLES.KITCHEN_STAFF,
+    ROLES.HOUSEKEEPING_STAFF,
+    ROLES.MAINTENANCE_STAFF,
+  ];
+  if (updates.role && allowedRoles.includes(updates.role)) {
+    staff.role = updates.role;
+  }
+  if (updates.monthlySalaryPaise !== undefined) {
+    staff.monthlySalaryPaise = Math.max(0, Math.round(Number(updates.monthlySalaryPaise || 0)));
+  }
+  if (typeof updates.shiftTiming === 'string' && updates.shiftTiming.trim()) {
+    staff.shiftTiming = updates.shiftTiming.trim();
+  }
+  if (Array.isArray(updates.assignedProperties)) {
+    staff.assignedProperties = updates.assignedProperties;
+  }
+
+  await staff.save();
+
+  if (staff.membership) {
+    await OrganizationMembership.findByIdAndUpdate(staff.membership, {
+      $set: {
+        role: staff.role,
+        status: staff.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      },
+    });
+  }
+
+  return staff;
+}
+
+const BASELINE_OWNER_ROLES = [
+  {
+    key: 'OWNER',
+    label: 'Owner',
+    description: 'Full access across all properties, team, and billing',
+    locked: true,
+    financialAccess: true,
+    permissions: {
+      bookings: 'manage',
+      residents: 'manage',
+      inventory: 'manage',
+      rent: 'manage',
+      expenses: 'manage',
+      food: 'manage',
+      complaints: 'manage',
+      announcements: 'manage',
+    },
+  },
+  {
+    key: ROLES.PROPERTY_MANAGER,
+    label: 'Property manager',
+    description: 'Bookings, residents, beds, complaints & announcements; finance view-only',
+    locked: false,
+    financialAccess: true,
+    permissions: {
+      bookings: 'manage',
+      residents: 'manage',
+      inventory: 'manage',
+      rent: 'view',
+      expenses: 'view',
+      food: 'manage',
+      complaints: 'manage',
+      announcements: 'manage',
+    },
+  },
+  {
+    key: ROLES.ACCOUNTANT,
+    label: 'Accountant',
+    description: 'Rent, deposits, payments, expenses & financial reports',
+    locked: false,
+    financialAccess: true,
+    permissions: {
+      bookings: 'view',
+      residents: 'view',
+      inventory: 'view',
+      rent: 'manage',
+      expenses: 'manage',
+      food: 'none',
+      complaints: 'none',
+      announcements: 'none',
+    },
+  },
+  {
+    key: ROLES.WARDEN,
+    label: 'Warden',
+    description: 'Bookings, check-in, residents, beds & complaints (no financial edits)',
+    locked: false,
+    financialAccess: false,
+    permissions: {
+      bookings: 'manage',
+      residents: 'manage',
+      inventory: 'view',
+      rent: 'none',
+      expenses: 'none',
+      food: 'view',
+      complaints: 'manage',
+      announcements: 'manage',
+    },
+  },
+  {
+    key: ROLES.KITCHEN_STAFF,
+    label: 'Kitchen staff',
+    description: 'Food menu, meal RSVP counts & kitchen production logs',
+    locked: false,
+    financialAccess: false,
+    permissions: {
+      bookings: 'none',
+      residents: 'none',
+      inventory: 'none',
+      rent: 'none',
+      expenses: 'none',
+      food: 'manage',
+      complaints: 'none',
+      announcements: 'none',
+    },
+  },
+  {
+    key: ROLES.HOUSEKEEPING_STAFF,
+    label: 'Housekeeping staff',
+    description: 'Assigned housekeeping & cleanliness tickets',
+    locked: false,
+    financialAccess: false,
+    permissions: {
+      bookings: 'none',
+      residents: 'none',
+      inventory: 'view',
+      rent: 'none',
+      expenses: 'none',
+      food: 'none',
+      complaints: 'manage',
+      announcements: 'none',
+    },
+  },
+  {
+    key: ROLES.MAINTENANCE_STAFF,
+    label: 'Maintenance staff',
+    description: 'Assigned repair & maintenance tickets only',
+    locked: false,
+    financialAccess: false,
+    permissions: {
+      bookings: 'none',
+      residents: 'none',
+      inventory: 'view',
+      rent: 'none',
+      expenses: 'none',
+      food: 'none',
+      complaints: 'manage',
+      announcements: 'none',
+    },
+  },
+];
+
+const PERM_KEYS = [
+  'bookings',
+  'residents',
+  'inventory',
+  'rent',
+  'expenses',
+  'food',
+  'complaints',
+  'announcements',
+];
+
+function normalizePermissions(raw = {}) {
+  const out = {};
+  for (const k of PERM_KEYS) {
+    const val = raw[k];
+    if (val === 'manage' || val === 'view' || val === 'none') out[k] = val;
+    else if (val === true) out[k] = 'manage';
+    else out[k] = 'none';
+  }
+  return out;
+}
+
+export async function listOwnerStaffRoles(organizationId) {
+  const [org, memberships, staffMembers] = await Promise.all([
+    Organization.findById(organizationId).lean(),
+    OrganizationMembership.find({ organization: organizationId, status: 'ACTIVE' })
+      .populate('user', 'fullName')
+      .lean(),
+    Staff.find({ organization: organizationId, status: { $ne: 'INACTIVE' } })
+      .populate('user', 'fullName')
+      .lean(),
+  ]);
+
+  const savedRoles = Array.isArray(org?.customRoles) ? org.customRoles : [];
+  const savedByKey = new Map(savedRoles.map((r) => [String(r.key || r._id), r]));
+  const baselineKeys = new Set(BASELINE_OWNER_ROLES.map((r) => r.key));
+
+  const merged = BASELINE_OWNER_ROLES.map((tpl) => {
+    const override = savedByKey.get(tpl.key);
+    return {
+      ...tpl,
+      _id: tpl.key,
+      isCustom: false,
+      label: override?.label || tpl.label,
+      description: override?.description || tpl.description,
+      financialAccess: tpl.locked
+        ? true
+        : typeof override?.financialAccess === 'boolean'
+          ? override.financialAccess
+          : tpl.financialAccess,
+      permissions: tpl.locked
+        ? tpl.permissions
+        : normalizePermissions({ ...tpl.permissions, ...(override?.permissions || {}) }),
+    };
+  });
+
+  for (const sr of savedRoles) {
+    const k = String(sr.key || sr._id || '');
+    if (!k || baselineKeys.has(k)) continue;
+    merged.push({
+      _id: k,
+      key: k,
+      isCustom: true,
+      locked: false,
+      label: sr.label || 'Custom role',
+      description: sr.description || 'Custom team access role',
+      financialAccess: Boolean(sr.financialAccess),
+      permissions: normalizePermissions(sr.permissions),
+    });
+  }
+
+  const roles = merged.map((role) => {
+    const names = new Set();
+    for (const m of memberships) {
+      if (m.role === role.key && m.user?.fullName) names.add(m.user.fullName);
+    }
+    for (const s of staffMembers) {
+      if (s.role === role.key && s.user?.fullName) names.add(s.user.fullName);
+    }
+    const memberNames = Array.from(names);
+    return {
+      ...role,
+      memberCount: memberNames.length,
+      memberNames,
+    };
+  });
+
+  return { roles };
+}
+
+export async function upsertOwnerStaffRole({ organizationId, payload = {} }) {
+  const org = await Organization.findById(organizationId);
+  if (!org) throw notFound('Organization not found');
+
+  const incomingKey = String(payload.key || payload._id || '').trim();
+  if (incomingKey === 'OWNER') {
+    throw badRequest('Owner role permissions cannot be modified');
+  }
+
+  const label = String(payload.label || '').trim();
+  if (!label) throw badRequest('Role name is required');
+
+  const key = incomingKey || generateReference('ROLE');
+  const baselineKeys = new Set(BASELINE_OWNER_ROLES.map((r) => r.key));
+  const entry = {
+    _id: key,
+    key,
+    label,
+    description: String(payload.description || '').trim(),
+    financialAccess: Boolean(payload.financialAccess),
+    permissions: normalizePermissions(payload.permissions),
+    isCustom: !baselineKeys.has(key),
+  };
+
+  const list = Array.isArray(org.customRoles) ? [...org.customRoles] : [];
+  const idx = list.findIndex((r) => String(r.key || r._id) === key);
+  if (idx >= 0) list[idx] = { ...list[idx], ...entry };
+  else list.push(entry);
+
+  org.customRoles = list;
+  org.markModified('customRoles');
+  await org.save();
+
+  return listOwnerStaffRoles(organizationId);
+}
+
+export async function getOwnerSettings({ organizationId, propertyId = null }) {
+  const org = await Organization.findById(organizationId).lean();
+  if (!org) throw notFound('Organization not found');
+
+  const orgS = org.settings || {};
+  const defaults = {
+    noticePeriodDays: orgS.defaultNoticePeriodDays ?? 30,
+    allowHoldExtension: orgS.allowHoldExtension ?? true,
+    rentInvoiceDay: orgS.rentDueDayOfMonth ?? 1,
+    rentRemindersEnabled: orgS.rentRemindersEnabled ?? true,
+    remindDaysBeforeDue: orgS.remindDaysBeforeDue ?? 3,
+    lateFeeEnabled: orgS.lateFeeEnabled ?? false,
+    dailyLateFeePaise: orgS.dailyLateFeePaise ?? 10000,
+    lateFeeGraceDays: orgS.lateFeeGraceDays ?? 3,
+    mealCutoffTime: orgS.mealCutoffTime || '19:00',
+    mealGracePortions: orgS.mealGracePortions ?? 5,
+    complaintSlaHours: {
+      HIGH: orgS.complaintSlaHours?.HIGH ?? 24,
+      MEDIUM: orgS.complaintSlaHours?.MEDIUM ?? 48,
+      LOW: orgS.complaintSlaHours?.LOW ?? 72,
+    },
+  };
+
+  if (!propertyId) {
+    return {
+      scope: 'ORGANIZATION',
+      organizationName: org.name,
+      property: null,
+      settings: defaults,
+    };
+  }
+
+  const [property, policy] = await Promise.all([
+    Property.findOne({ _id: propertyId, organization: organizationId }).select('name noticePeriodDays').lean(),
+    PropertyPolicy.findOne({ property: propertyId, organization: organizationId }).lean(),
+  ]);
+  if (!property) throw notFound('Property not found');
+
+  const settings = {
+    noticePeriodDays:
+      typeof property.noticePeriodDays === 'number'
+        ? property.noticePeriodDays
+        : defaults.noticePeriodDays,
+    allowHoldExtension:
+      typeof policy?.allowHoldExtension === 'boolean'
+        ? policy.allowHoldExtension
+        : defaults.allowHoldExtension,
+    rentInvoiceDay: policy?.rentInvoiceDay ?? defaults.rentInvoiceDay,
+    rentRemindersEnabled:
+      typeof policy?.rentRemindersEnabled === 'boolean'
+        ? policy.rentRemindersEnabled
+        : defaults.rentRemindersEnabled,
+    remindDaysBeforeDue: policy?.remindDaysBeforeDue ?? defaults.remindDaysBeforeDue,
+    lateFeeEnabled:
+      typeof policy?.lateFeeEnabled === 'boolean'
+        ? policy.lateFeeEnabled
+        : defaults.lateFeeEnabled,
+    dailyLateFeePaise: policy?.lateFeePolicy?.dailyLateFeePaise ?? defaults.dailyLateFeePaise,
+    lateFeeGraceDays: policy?.lateFeePolicy?.graceDays ?? defaults.lateFeeGraceDays,
+    mealCutoffTime: policy?.mealCutoffTime || defaults.mealCutoffTime,
+    mealGracePortions: policy?.mealGracePortions ?? defaults.mealGracePortions,
+    complaintSlaHours: {
+      HIGH: policy?.complaintSlaHours?.HIGH ?? defaults.complaintSlaHours.HIGH,
+      MEDIUM: policy?.complaintSlaHours?.MEDIUM ?? defaults.complaintSlaHours.MEDIUM,
+      LOW: policy?.complaintSlaHours?.LOW ?? defaults.complaintSlaHours.LOW,
+    },
+  };
+
+  return {
+    scope: 'PROPERTY',
+    organizationName: org.name,
+    property: { _id: property._id, name: property.name },
+    settings,
+  };
+}
+
+export async function updateOwnerSettings({ organizationId, propertyId = null, payload = {} }) {
+  const incoming = payload.settings || payload;
+  if (incoming.noticePeriodDays !== undefined) {
+    const days = Number(incoming.noticePeriodDays);
+    if (!Number.isFinite(days) || days < 0 || days > 90) {
+      throw badRequest('Notice period must be between 0 and 90 days');
+    }
+  }
+
+  if (propertyId) {
+    const property = await Property.findOne({ _id: propertyId, organization: organizationId });
+    if (!property) throw notFound('Property not found');
+
+    if (incoming.noticePeriodDays !== undefined) {
+      property.noticePeriodDays = Math.round(Number(incoming.noticePeriodDays));
+      await property.save();
+    }
+
+    const policySet = {};
+    if (incoming.allowHoldExtension !== undefined) {
+      policySet.allowHoldExtension = Boolean(incoming.allowHoldExtension);
+    }
+    if (incoming.rentInvoiceDay !== undefined) {
+      policySet.rentInvoiceDay = Math.min(28, Math.max(1, Math.round(Number(incoming.rentInvoiceDay))));
+    }
+    if (incoming.rentRemindersEnabled !== undefined) {
+      policySet.rentRemindersEnabled = Boolean(incoming.rentRemindersEnabled);
+    }
+    if (incoming.remindDaysBeforeDue !== undefined) {
+      policySet.remindDaysBeforeDue = Math.min(14, Math.max(1, Math.round(Number(incoming.remindDaysBeforeDue))));
+    }
+    if (incoming.lateFeeEnabled !== undefined) {
+      policySet.lateFeeEnabled = Boolean(incoming.lateFeeEnabled);
+    }
+    if (incoming.dailyLateFeePaise !== undefined) {
+      policySet['lateFeePolicy.dailyLateFeePaise'] = Math.max(0, Math.round(Number(incoming.dailyLateFeePaise)));
+    }
+    if (incoming.lateFeeGraceDays !== undefined) {
+      policySet['lateFeePolicy.graceDays'] = Math.min(30, Math.max(0, Math.round(Number(incoming.lateFeeGraceDays))));
+    }
+    if (typeof incoming.mealCutoffTime === 'string' && incoming.mealCutoffTime.trim()) {
+      policySet.mealCutoffTime = incoming.mealCutoffTime.trim();
+    }
+    if (incoming.mealGracePortions !== undefined) {
+      policySet.mealGracePortions = Math.min(100, Math.max(0, Math.round(Number(incoming.mealGracePortions))));
+    }
+    if (incoming.complaintSlaHours) {
+      if (incoming.complaintSlaHours.HIGH !== undefined) {
+        policySet['complaintSlaHours.HIGH'] = Math.max(1, Math.round(Number(incoming.complaintSlaHours.HIGH)));
+      }
+      if (incoming.complaintSlaHours.MEDIUM !== undefined) {
+        policySet['complaintSlaHours.MEDIUM'] = Math.max(1, Math.round(Number(incoming.complaintSlaHours.MEDIUM)));
+      }
+      if (incoming.complaintSlaHours.LOW !== undefined) {
+        policySet['complaintSlaHours.LOW'] = Math.max(1, Math.round(Number(incoming.complaintSlaHours.LOW)));
+      }
+    }
+
+    await PropertyPolicy.findOneAndUpdate(
+      { property: propertyId, organization: organizationId },
+      { $set: policySet },
+      { upsert: true, new: true }
+    );
+
+    return getOwnerSettings({ organizationId, propertyId });
+  }
+
+  const org = await Organization.findById(organizationId);
+  if (!org) throw notFound('Organization not found');
+  org.settings = org.settings || {};
+
+  if (incoming.noticePeriodDays !== undefined) {
+    org.settings.defaultNoticePeriodDays = Math.round(Number(incoming.noticePeriodDays));
+  }
+  if (incoming.allowHoldExtension !== undefined) {
+    org.settings.allowHoldExtension = Boolean(incoming.allowHoldExtension);
+  }
+  if (incoming.rentInvoiceDay !== undefined) {
+    org.settings.rentDueDayOfMonth = Math.min(28, Math.max(1, Math.round(Number(incoming.rentInvoiceDay))));
+  }
+  if (incoming.rentRemindersEnabled !== undefined) {
+    org.settings.rentRemindersEnabled = Boolean(incoming.rentRemindersEnabled);
+  }
+  if (incoming.remindDaysBeforeDue !== undefined) {
+    org.settings.remindDaysBeforeDue = Math.min(14, Math.max(1, Math.round(Number(incoming.remindDaysBeforeDue))));
+  }
+  if (incoming.lateFeeEnabled !== undefined) {
+    org.settings.lateFeeEnabled = Boolean(incoming.lateFeeEnabled);
+  }
+  if (incoming.dailyLateFeePaise !== undefined) {
+    org.settings.dailyLateFeePaise = Math.max(0, Math.round(Number(incoming.dailyLateFeePaise)));
+  }
+  if (incoming.lateFeeGraceDays !== undefined) {
+    org.settings.lateFeeGraceDays = Math.min(30, Math.max(0, Math.round(Number(incoming.lateFeeGraceDays))));
+  }
+  if (typeof incoming.mealCutoffTime === 'string' && incoming.mealCutoffTime.trim()) {
+    org.settings.mealCutoffTime = incoming.mealCutoffTime.trim();
+  }
+  if (incoming.mealGracePortions !== undefined) {
+    org.settings.mealGracePortions = Math.min(100, Math.max(0, Math.round(Number(incoming.mealGracePortions))));
+  }
+  if (incoming.complaintSlaHours) {
+    org.settings.complaintSlaHours = {
+      HIGH: Math.max(1, Math.round(Number(incoming.complaintSlaHours.HIGH ?? org.settings.complaintSlaHours?.HIGH ?? 24))),
+      MEDIUM: Math.max(1, Math.round(Number(incoming.complaintSlaHours.MEDIUM ?? org.settings.complaintSlaHours?.MEDIUM ?? 48))),
+      LOW: Math.max(1, Math.round(Number(incoming.complaintSlaHours.LOW ?? org.settings.complaintSlaHours?.LOW ?? 72))),
+    };
+  }
+
+  org.markModified('settings');
+  await org.save();
+
+  return getOwnerSettings({ organizationId, propertyId: null });
 }

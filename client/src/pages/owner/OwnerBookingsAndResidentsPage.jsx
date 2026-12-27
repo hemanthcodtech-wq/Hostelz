@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRight,
   Building2,
   Calendar,
   Check,
@@ -10,11 +11,13 @@ import {
   MoreVertical,
   Phone,
   Search,
+  Timer,
   UserPlus,
-  X,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
+import { paymentService } from '../../services/payment.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
@@ -25,17 +28,54 @@ import {
   getInitials,
 } from '../../components/owner/OwnerStitchUI';
 
+function formatHoldRemaining(holdExpiresAt) {
+  if (!holdExpiresAt) return null;
+  const diffMs = new Date(holdExpiresAt).getTime() - Date.now();
+  if (diffMs <= 0) return { label: 'Hold expired', pct: 0 };
+  const mins = Math.round(diffMs / 60000);
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  const timeStr = new Date(holdExpiresAt).toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  const leftText = hrs > 0 ? `${hrs}h ${rem}m left` : `${mins}m left`;
+  return {
+    label: `Hold ends ${timeStr} · ${leftText}`,
+    pct: Math.max(8, Math.min(100, Math.round((diffMs / (24 * 60 * 60 * 1000)) * 100))),
+  };
+}
+
 export function OwnerBookingsPage() {
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const q = useQuery({ queryKey: ['owner', 'bookings'], queryFn: () => ownerService.listBookings() });
+  const { activeOrganizationId, activePropertyId } = useAuthStore();
+  const [mainTab, setMainTab] = useState('action');
+  const [actionFilter, setActionFilter] = useState('all');
+
+  const [payTarget, setPayTarget] = useState(null);
+  const [payAmountRupees, setPayAmountRupees] = useState('');
+  const [payMode, setPayMode] = useState('UPI');
+  const [payRef, setPayRef] = useState('');
+  const [payConfirmed, setPayConfirmed] = useState(true);
+
+  const q = useQuery({
+    queryKey: ['owner', 'bookings', activeOrganizationId],
+    queryFn: () => ownerService.listBookings(),
+    enabled: Boolean(activeOrganizationId),
+  });
+
+  const invalidateBookings = () => {
+    queryClient.invalidateQueries({ queryKey: ['owner', 'bookings'] });
+    queryClient.invalidateQueries({ queryKey: ['owner', 'residents'] });
+    queryClient.invalidateQueries({ queryKey: ['owner', 'inventory'] });
+    queryClient.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
+  };
 
   const decideMut = useMutation({
     mutationFn: ({ id, decision, reason }) => ownerService.decideBooking(id, { decision, reason }),
     onSuccess: () => {
       toast.success('Booking decision saved');
-      queryClient.invalidateQueries({ queryKey: ['owner', 'bookings'] });
-      queryClient.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
+      invalidateBookings();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -44,94 +84,244 @@ export function OwnerBookingsPage() {
     mutationFn: (id) => ownerService.checkInBooking(id),
     onSuccess: () => {
       toast.success('Resident checked in! My Stay activated & commission logged.');
-      queryClient.invalidateQueries({ queryKey: ['owner', 'bookings'] });
-      queryClient.invalidateQueries({ queryKey: ['owner', 'residents'] });
-      queryClient.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
+      invalidateBookings();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
+  const offlinePayMut = useMutation({
+    mutationFn: (payload) => paymentService.recordOffline(payload),
+    onSuccess: () => {
+      toast.success('Payment recorded & booking confirmed!');
+      setPayTarget(null);
+      setPayRef('');
+      invalidateBookings();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const openPaymentSheet = (booking) => {
+    const remaining = Math.max(
+      0,
+      (booking.pricing?.payableNowPaise || booking.pricing?.monthlyRentPaise || 0) -
+        (booking.pricing?.paidPaise || 0)
+    );
+    setPayTarget(booking);
+    setPayAmountRupees(String(Math.round(remaining / 100) || Math.round((booking.pricing?.monthlyRentPaise || 0) / 100)));
+    setPayMode('UPI');
+    setPayRef('');
+    setPayConfirmed(true);
+  };
+
   if (q.isLoading) return <PageSkeleton rows={4} />;
-  const allBookings = q.data?.bookings || [];
-  const bookings =
-    statusFilter === 'ALL' ? allBookings : allBookings.filter((b) => b.status === statusFilter);
+
+  const allBookings = (q.data?.bookings || []).filter((b) => {
+    if (!activePropertyId) return true;
+    return (b.property?._id || b.property) === activePropertyId;
+  });
+
+  const actionBookings = allBookings.filter((b) =>
+    ['HOLD', 'PENDING_APPROVAL', 'APPROVED'].includes(b.status)
+  );
+  const confirmedBookings = allBookings.filter((b) =>
+    ['CONFIRMED', 'CHECKED_IN'].includes(b.status)
+  );
+  const closedBookings = allBookings.filter(
+    (b) => !['HOLD', 'PENDING_APPROVAL', 'APPROVED', 'CONFIRMED', 'CHECKED_IN'].includes(b.status)
+  );
+
+  const visibleAction =
+    actionFilter === 'all'
+      ? actionBookings
+      : actionBookings.filter((b) => {
+          if (actionFilter === 'on_hold') return b.status === 'HOLD';
+          if (actionFilter === 'requested') return b.status === 'PENDING_APPROVAL';
+          if (actionFilter === 'accepted') return b.status === 'APPROVED';
+          return true;
+        });
+
+  const listToRender =
+    mainTab === 'action' ? visibleAction : mainTab === 'confirmed' ? confirmedBookings : closedBookings;
+
+  const statusBadge = (b) => {
+    if (b.status === 'HOLD') {
+      return (
+        <OwnerStatusBadge tone="warning">
+          <Timer className="w-3 h-3" /> On hold
+        </OwnerStatusBadge>
+      );
+    }
+    if (b.status === 'PENDING_APPROVAL') return <OwnerStatusBadge tone="mint">Requested</OwnerStatusBadge>;
+    if (b.status === 'APPROVED') return <OwnerStatusBadge tone="warning">Accepted · pay pending</OwnerStatusBadge>;
+    if (b.status === 'CONFIRMED') {
+      return (
+        <OwnerStatusBadge tone="mint">
+          <Check className="w-3 h-3" /> Confirmed
+        </OwnerStatusBadge>
+      );
+    }
+    if (b.status === 'CHECKED_IN') return <OwnerStatusBadge tone="mint">Checked in</OwnerStatusBadge>;
+    return <OwnerStatusBadge tone="neutral">{b.status.replace('_', ' ')}</OwnerStatusBadge>;
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-heading text-xl md:text-2xl font-semibold text-[#06281F]">
-          Bookings &amp; approvals
-        </h1>
-        <div className="flex flex-wrap gap-1.5">
-          {['ALL', 'PENDING_APPROVAL', 'CONFIRMED', 'APPROVED', 'CHECKED_IN', 'COMPLETED'].map(
-            (st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
-                  statusFilter === st
-                    ? 'bg-[#006A62] text-white'
-                    : 'bg-white border border-[#DEE5E1] text-[#52655F] hover:bg-[#E6F7F2]'
-                }`}
-              >
-                {st.replace('_', ' ')}
-              </button>
-            )
-          )}
+    <div className="flex flex-col gap-4">
+      <div className="hidden md:flex items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Booking requests</h1>
+          <p className="text-xs text-[#52655F] mt-0.5">
+            Review bed holds, approve new requests, confirm offline payments &amp; send guests to check-in
+          </p>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-[#DEE5E1] overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-[#F8FAF9] border-b border-[#DEE5E1] text-[#52655F] uppercase">
-            <tr>
-              <th className="p-3.5">Booking #</th>
-              <th className="p-3.5">Property / Bed</th>
-              <th className="p-3.5">Resident</th>
-              <th className="p-3.5">Move-In</th>
-              <th className="p-3.5">Rent</th>
-              <th className="p-3.5">Status</th>
-              <th className="p-3.5 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#DEE5E1]">
-            {bookings.map((b) => (
-              <tr key={b._id} className="hover:bg-[#F8FAF9]">
-                <td className="p-3.5 font-semibold text-[#06281F] tabular-nums">
-                  {b.bookingNumber}
-                </td>
-                <td className="p-3.5">
-                  <div className="font-medium text-[#06281F]">{b.property?.name}</div>
-                  <div className="text-[#52655F]">
-                    Room {b.room?.roomNumber} • Bed {b.bed?.bedNumber}
+      {/* A) Segmented Main Tabs */}
+      <div
+        role="tablist"
+        aria-label="Booking request status tabs"
+        className="bg-white rounded-xl border border-[#DEE5E1] p-1 grid grid-cols-3 gap-1"
+      >
+        {[
+          { key: 'action', label: `Action needed (${actionBookings.length})` },
+          { key: 'confirmed', label: `Confirmed (${confirmedBookings.length})` },
+          { key: 'closed', label: `Closed (${closedBookings.length})` },
+        ].map((t) => {
+          const active = mainTab === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMainTab(t.key)}
+              className={`min-h-[44px] rounded-lg px-2 text-xs font-medium inline-flex items-center justify-center tabular-nums transition-colors cursor-pointer ${
+                active ? 'bg-[#006A62] text-white' : 'text-[#06281F] hover:bg-[#F8FAF9]'
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* B) Sub-filter Chips */}
+      {mainTab === 'action' && (
+        <OwnerFilterTabs
+          ariaLabel="Filter action needed requests"
+          activeKey={actionFilter}
+          onChange={setActionFilter}
+          items={[
+            { key: 'all', label: 'All', count: actionBookings.length },
+            {
+              key: 'on_hold',
+              label: 'On hold',
+              count: actionBookings.filter((b) => b.status === 'HOLD').length,
+            },
+            {
+              key: 'requested',
+              label: 'Requested',
+              count: actionBookings.filter((b) => b.status === 'PENDING_APPROVAL').length,
+            },
+            {
+              key: 'accepted',
+              label: 'Accepted',
+              count: actionBookings.filter((b) => b.status === 'APPROVED').length,
+            },
+          ]}
+        />
+      )}
+
+      {/* C) Booking Cards Grid */}
+      {listToRender.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {listToRender.map((b) => {
+            const name = b.residentDetails?.fullName || b.customer?.fullName || 'Guest';
+            const phone = b.residentDetails?.phone || b.customer?.phone || '';
+            const holdInfo = b.status === 'HOLD' ? formatHoldRemaining(b.holdExpiresAt) : null;
+            const canCheckInDirectly =
+              b.status === 'CONFIRMED' ||
+              (b.status === 'APPROVED' &&
+                (b.paymentStatus === 'PAID' || b.paymentPolicy === 'PAY_AT_PROPERTY'));
+
+            return (
+              <article
+                key={b._id}
+                className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] font-heading text-sm font-semibold inline-flex items-center justify-center shrink-0">
+                      {getInitials(name, 'BK')}
+                    </span>
+                    <div className="flex flex-col min-w-0">
+                      <h2 className="font-heading text-sm font-semibold text-[#06281F] truncate">
+                        {name}
+                      </h2>
+                      <span className="text-xs text-[#52655F] tabular-nums truncate">
+                        {b.bookingNumber}
+                      </span>
+                    </div>
                   </div>
-                </td>
-                <td className="p-3.5">
-                  <div className="font-medium text-[#06281F]">{b.residentDetails?.fullName}</div>
-                  <div className="text-[#52655F] tabular-nums">{b.residentDetails?.phone}</div>
-                </td>
-                <td className="p-3.5 tabular-nums">{formatDateIN(b.moveInDate)}</td>
-                <td className="p-3.5 font-semibold text-[#006A62] tabular-nums">
-                  {formatINR(b.pricing?.monthlyRentPaise)}
-                </td>
-                <td className="p-3.5">
-                  <OwnerStatusBadge tone="mint">
-                    {b.status} • {b.paymentStatus}
-                  </OwnerStatusBadge>
-                </td>
-                <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                  {statusBadge(b)}
+                </div>
+
+                {holdInfo && (
+                  <div className="bg-[#FFF4DB] rounded-xl px-3 py-2 flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-[#79510E] tabular-nums">
+                      {holdInfo.label}
+                    </span>
+                    <div className="w-full h-1.5 rounded-full bg-white/80 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#79510E]"
+                        style={{ width: `${holdInfo.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Soft Mint 3-col detail strip */}
+                <div className="bg-[#E6F7F2] rounded-xl p-3 grid grid-cols-3 gap-2">
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-[11px] text-[#52655F]">Bed</span>
+                    <span className="text-xs font-medium text-[#06281F] truncate tabular-nums">
+                      {b.property?.name || 'Property'}
+                      {b.bed?.bedNumber ? ` · ${b.bed.bedNumber}` : ''}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-[11px] text-[#52655F]">Move-in</span>
+                    <span className="text-xs font-medium text-[#06281F] tabular-nums">
+                      {formatDateIN(b.moveInDate)}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-[11px] text-[#52655F]">Rent</span>
+                    <span className="text-xs font-medium text-[#06281F] tabular-nums">
+                      {formatINR(b.pricing?.monthlyRentPaise)}/mo
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-xs text-[#52655F] tabular-nums">
+                  Room {b.room?.roomNumber || '—'} · Payment {b.paymentStatus || 'PENDING'} ·{' '}
+                  {formatDateIN(b.createdAt)}
+                </p>
+
+                {/* Action bar */}
+                <div className="flex items-center gap-2 pt-0.5 flex-wrap">
                   {['PENDING_APPROVAL', 'HOLD'].includes(b.status) && (
                     <>
                       <button
                         type="button"
+                        disabled={decideMut.isPending}
                         onClick={() => decideMut.mutate({ id: b._id, decision: 'ACCEPT' })}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#006A62] text-white font-medium inline-flex items-center gap-1 cursor-pointer"
+                        className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center cursor-pointer disabled:opacity-60"
                       >
-                        <Check className="w-3 h-3" /> Accept
+                        Accept
                       </button>
                       <button
                         type="button"
+                        disabled={decideMut.isPending}
                         onClick={() =>
                           decideMut.mutate({
                             id: b._id,
@@ -139,27 +329,188 @@ export function OwnerBookingsPage() {
                             reason: 'No matching bed availability',
                           })
                         }
-                        className="px-2.5 py-1.5 rounded-lg bg-[#FCEDEA] text-[#B42318] font-medium inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-[46px] px-4 rounded-xl border border-[#B42318] bg-white text-[#B42318] text-xs font-medium inline-flex items-center justify-center hover:bg-[#FCEDEA] cursor-pointer disabled:opacity-60"
                       >
-                        <X className="w-3 h-3" /> Reject
+                        Decline
                       </button>
                     </>
                   )}
-                  {['CONFIRMED', 'APPROVED'].includes(b.status) && (
+
+                  {b.status === 'APPROVED' && (
                     <button
                       type="button"
-                      onClick={() => checkInMut.mutate(b._id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#06281F] text-white font-medium cursor-pointer"
+                      onClick={() => openPaymentSheet(b)}
+                      className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center cursor-pointer"
                     >
-                      Check-In Resident
+                      Confirm payment
                     </button>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+
+                  {canCheckInDirectly && b.status === 'CONFIRMED' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={checkInMut.isPending}
+                        onClick={() => checkInMut.mutate(b._id)}
+                        className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center cursor-pointer disabled:opacity-60"
+                      >
+                        Check in now
+                      </button>
+                      <Link
+                        to="/owner/check-ins"
+                        className="min-h-[46px] px-3 text-xs font-medium text-[#006A62] inline-flex items-center gap-1 hover:underline"
+                      >
+                        Go to check-in <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </>
+                  )}
+
+                  {b.status === 'CHECKED_IN' && (
+                    <Link
+                      to="/owner/residents"
+                      className="min-h-[42px] px-3.5 rounded-xl border border-[#DEE5E1] text-xs font-medium text-[#06281F] inline-flex items-center hover:bg-[#F8FAF9]"
+                    >
+                      View resident
+                    </Link>
+                  )}
+
+                  {phone && ['PENDING_APPROVAL', 'HOLD', 'APPROVED'].includes(b.status) && (
+                    <a
+                      href={`tel:${phone}`}
+                      aria-label={`Call ${name}`}
+                      className="w-11 h-11 rounded-xl border border-[#DEE5E1] bg-white text-[#006A62] inline-flex items-center justify-center hover:bg-[#E6F7F2] shrink-0"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-[#DEE5E1] p-8 flex flex-col items-center text-center gap-2">
+          <span className="w-11 h-11 rounded-full bg-[#E6F7F2] text-[#006A62] inline-flex items-center justify-center">
+            <Users className="w-5 h-5" />
+          </span>
+          <p className="font-heading text-base font-semibold text-[#06281F]">
+            {mainTab === 'closed'
+              ? 'No closed requests right now'
+              : mainTab === 'confirmed'
+              ? 'No confirmed bookings yet'
+              : 'No bookings waiting for action'}
+          </p>
+          <p className="text-xs text-[#52655F] max-w-sm">
+            {mainTab === 'closed'
+              ? 'Declined, expired, or cancelled requests will appear here.'
+              : 'New customer bed holds and booking requests appear here in real time.'}
+          </p>
+        </div>
+      )}
+
+      {/* D) Confirm Payment Bottom Sheet (OW-BKG-01) */}
+      <OwnerSheet
+        open={Boolean(payTarget)}
+        onClose={() => setPayTarget(null)}
+        title="Confirm payment"
+        subtitle={
+          payTarget
+            ? `${payTarget.residentDetails?.fullName || payTarget.customer?.fullName || 'Guest'} · ${
+                payTarget.property?.name || ''
+              }${payTarget.bed?.bedNumber ? ` · ${payTarget.bed.bedNumber}` : ''}`
+            : ''
+        }
+        maxWidth="max-w-sm"
+      >
+        {payTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!payConfirmed) {
+                toast.error('Please confirm you received the payment');
+                return;
+              }
+              const amt = Number(payAmountRupees);
+              if (!Number.isFinite(amt) || amt <= 0) {
+                toast.error('Enter a valid received amount');
+                return;
+              }
+              offlinePayMut.mutate({
+                purpose: 'BOOKING_ADVANCE',
+                bookingId: payTarget._id,
+                amountPaise: Math.round(amt * 100),
+                method: payMode,
+                offlineReference: payRef.trim() || `BKG-${Date.now().toString().slice(-4)}`,
+              });
+            }}
+            className="flex flex-col gap-3.5 text-xs"
+          >
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-[#06281F]">Amount received (₹)</span>
+              <input
+                type="number"
+                min={1}
+                required
+                value={payAmountRupees}
+                onChange={(e) => setPayAmountRupees(e.target.value)}
+                className="w-full h-12 rounded-xl border border-[#DEE5E1] bg-white px-3.5 text-base font-semibold text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
+              />
+              <span className="text-[#52655F]">
+                Payable now: {formatINR(payTarget.pricing?.payableNowPaise || 0)}
+              </span>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-[#06281F]">Payment mode</span>
+              <select
+                value={payMode}
+                onChange={(e) => setPayMode(e.target.value)}
+                className="w-full h-12 rounded-xl border border-[#DEE5E1] bg-white px-3 text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+              >
+                <option value="UPI">UPI / QR</option>
+                <option value="CASH">Cash</option>
+                <option value="BANK_TRANSFER">Bank transfer</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-[#06281F]">Reference / UTR (optional)</span>
+              <input
+                type="text"
+                placeholder="e.g. 435912884012"
+                value={payRef}
+                onChange={(e) => setPayRef(e.target.value)}
+                className="w-full h-12 rounded-xl border border-[#DEE5E1] bg-white px-3.5 text-sm text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
+              />
+            </label>
+
+            <label className="flex items-start gap-2.5 cursor-pointer pt-0.5">
+              <input
+                type="checkbox"
+                checked={payConfirmed}
+                onChange={(e) => setPayConfirmed(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#006A62]"
+              />
+              <span className="text-[#06281F]">
+                Customer has paid at the property or to my UPI
+              </span>
+            </label>
+
+            <p className="text-[#52655F] bg-[#F8FAF9] rounded-xl border border-[#DEE5E1] p-3">
+              Hostelzzz does not collect this offline payment; this records it for your books and
+              confirms the bed.
+            </p>
+
+            <button
+              type="submit"
+              disabled={offlinePayMut.isPending}
+              className="w-full min-h-[48px] rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+            >
+              {offlinePayMut.isPending ? 'Confirming...' : 'Confirm booking'}
+            </button>
+          </form>
+        )}
+      </OwnerSheet>
     </div>
   );
 }

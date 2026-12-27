@@ -34,6 +34,8 @@ export const ownerService = {
   generateRentInvoices: async (payload) => (await api.post('/owner/rent/generate', payload)).data.data,
   adjustRentInvoice: async (invoiceId, payload) =>
     (await api.patch(`/owner/rent/${invoiceId}`, payload)).data.data,
+  remindRentInvoice: async (invoiceId) =>
+    (await api.post(`/owner/rent/${invoiceId}/remind`)).data.data,
   listDeposits: async () => (await api.get('/owner/deposits')).data.data,
   settleDepositRefund: async (depositId, payload) =>
     (await api.post(`/owner/deposits/${depositId}/refund`, payload)).data.data,
@@ -42,12 +44,16 @@ export const ownerService = {
   getCommunityOverview: async () => (await api.get('/owner/community')).data.data,
   postCommunityAnnouncement: async (payload) =>
     (await api.post('/owner/community/message', payload)).data.data,
+  decideCommunityReport: async (reportId, payload) =>
+    (await api.patch(`/owner/community/reports/${reportId}`, payload)).data.data,
   getFoodDashboard: async (date) => (await api.get('/owner/food', { params: date ? { date } : {} })).data.data,
   upsertFoodMenu: async (payload) => (await api.post('/owner/food/menu', payload)).data.data,
   recordMealProduction: async (menuId, payload) =>
     (await api.post(`/owner/food/production/${menuId}`, payload)).data.data,
   listComplaints: async () => (await api.get('/owner/complaints')).data.data,
   updateComplaint: async (id, payload) => (await api.patch(`/owner/complaints/${id}`, payload)).data.data,
+  addComplaintComment: async (id, payload) =>
+    (await api.post(`/owner/complaints/${id}/comments`, payload)).data.data,
   updateServiceRequest: async (id, payload) =>
     (await api.patch(`/owner/service-requests/${id}`, payload)).data.data,
   listStaff: async () => (await api.get('/staff')).data.data,
@@ -64,10 +70,17 @@ export const ownerService = {
   updateOffer: async (id, payload) => (await api.patch(`/owner/offers/${id}`, payload)).data.data,
   listAnnouncements: async () => (await api.get('/owner/announcements')).data.data,
   createAnnouncement: async (payload) => (await api.post('/owner/announcements', payload)).data.data,
+  updateAnnouncement: async (id, payload) =>
+    (await api.patch(`/owner/announcements/${id}`, payload)).data.data,
+  deleteAnnouncement: async (id) =>
+    (await api.delete(`/owner/announcements/${id}`)).data.data,
+  getSettings: async (propertyId) =>
+    (await api.get('/owner/settings', { params: propertyId ? { propertyId } : {} })).data.data,
+  updateSettings: async (payload) => (await api.patch('/owner/settings', payload)).data.data,
   getSubscriptionAndCommissions: async () => (await api.get('/subscriptions')).data.data,
   changeSubscriptionPlan: async (payload) => (await api.post('/subscriptions/change', payload)).data.data,
-  getExportUrl: (reportType, format = 'csv') =>
+  getExportUrl: (reportType, format = 'csv', extraQuery = '') =>
     appEnv.standaloneDemo
       ? buildStandaloneCsvUrl('owner', reportType)
-      : `${appEnv.apiBaseUrl}/reports/owner/${reportType}?format=${format}`,
+      : `${appEnv.apiBaseUrl}/reports/owner/${reportType}?format=${format}${extraQuery}`,
 };

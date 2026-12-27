@@ -20,6 +20,18 @@ const propertyPolicySchema = new mongoose.Schema(
     visitorPolicy: { type: String, default: 'Day visitors allowed at reception between 9 AM and 8 PM.' },
     curfewPolicy: { type: String, default: 'Biometric entry 24/7; quiet hours 10:30 PM - 6:00 AM.' },
     rsvpCutoffHoursBeforeMeal: { type: Number, default: 4 },
+    allowHoldExtension: { type: Boolean, default: null },
+    rentInvoiceDay: { type: Number, default: null, min: 1, max: 28 },
+    rentRemindersEnabled: { type: Boolean, default: null },
+    remindDaysBeforeDue: { type: Number, default: null, min: 1, max: 14 },
+    lateFeeEnabled: { type: Boolean, default: null },
+    mealCutoffTime: { type: String, default: '' },
+    mealGracePortions: { type: Number, default: null, min: 0, max: 100 },
+    complaintSlaHours: {
+      HIGH: { type: Number, default: null },
+      MEDIUM: { type: Number, default: null },
+      LOW: { type: Number, default: null },
+    },
   },
   { timestamps: true }
 );

@@ -1245,6 +1245,16 @@ export async function standaloneDemoAdapter(config) {
     return ok(config, { invoice: inv });
   }
 
+  if (method === 'POST' && /^\/owner\/rent\/[^/]+\/remind$/.test(path)) {
+    const id = path.split('/')[3];
+    const inv = db.invoices.find((i) => i._id === id);
+    if (inv) {
+      inv.reminderSentAt = new Date().toISOString();
+    }
+    saveStandaloneDb(db);
+    return ok(config, { invoice: inv });
+  }
+
   if (method === 'GET' && path === '/owner/deposits') {
     return ok(config, {
       deposits: db.deposits.map((d) => ({
@@ -1441,6 +1451,10 @@ export async function standaloneDemoAdapter(config) {
     return ok(config, { complaint: c });
   }
 
+  if (method === 'POST' && /^\/owner\/complaints\/[^/]+\/comments$/.test(path)) {
+    return ok(config, { comment: { _id: uid('cmt'), message: body.message, isInternalNote: Boolean(body.isInternalNote), createdAt: new Date().toISOString() } }, { status: 201 });
+  }
+
   if (method === 'PATCH' && /^\/owner\/service-requests\/[^/]+$/.test(path)) {
     const id = path.split('/')[3];
     const sr = db.serviceRequests.find((x) => x._id === id);
@@ -1494,10 +1508,50 @@ export async function standaloneDemoAdapter(config) {
 
   if (method === 'GET' && path === '/owner/announcements') return ok(config, { announcements: db.announcements });
   if (method === 'POST' && path === '/owner/announcements') {
-    const ann = { _id: uid('ann'), organization: 'org-deccan', property: db.properties[0]?._id, ...body, createdAt: new Date().toISOString() };
+    const ann = { _id: uid('ann'), organization: 'org-deccan', property: body.propertyId || db.properties[0]?._id, status: body.status || 'SENT', category: body.category || 'GENERAL', ...body, createdAt: new Date().toISOString() };
     db.announcements.unshift(ann);
     saveStandaloneDb(db);
     return ok(config, { announcement: ann }, { status: 201 });
+  }
+  if (method === 'PATCH' && /^\/owner\/announcements\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    const ann = db.announcements.find((a) => a._id === id);
+    if (ann) Object.assign(ann, body);
+    saveStandaloneDb(db);
+    return ok(config, { announcement: ann });
+  }
+  if (method === 'DELETE' && /^\/owner\/announcements\/[^/]+$/.test(path)) {
+    const id = path.split('/')[3];
+    db.announcements = db.announcements.filter((a) => a._id !== id);
+    saveStandaloneDb(db);
+    return ok(config, { deleted: true });
+  }
+  if (method === 'GET' && path === '/owner/settings') {
+    const prop = params.propertyId ? db.properties.find((p) => p._id === params.propertyId) : null;
+    db.ownerSettings = db.ownerSettings || {
+      noticePeriodDays: 30,
+      allowHoldExtension: true,
+      rentInvoiceDay: 1,
+      rentRemindersEnabled: true,
+      remindDaysBeforeDue: 3,
+      lateFeeEnabled: false,
+      dailyLateFeePaise: 10000,
+      lateFeeGraceDays: 3,
+      mealCutoffTime: '19:00',
+      mealGracePortions: 5,
+      complaintSlaHours: { HIGH: 24, MEDIUM: 48, LOW: 72 },
+    };
+    return ok(config, {
+      scope: prop ? 'PROPERTY' : 'ORGANIZATION',
+      organizationName: db.organizations[0]?.name || 'Deccan Stays',
+      property: prop ? { _id: prop._id, name: prop.name } : null,
+      settings: db.ownerSettings,
+    });
+  }
+  if (method === 'PATCH' && path === '/owner/settings') {
+    db.ownerSettings = { ...(db.ownerSettings || {}), ...(body.settings || body) };
+    saveStandaloneDb(db);
+    return ok(config, { settings: db.ownerSettings });
   }
 
   if (method === 'GET' && path === '/subscriptions') {

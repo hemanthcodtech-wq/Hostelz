@@ -39,7 +39,21 @@ const organizationSchema = new mongoose.Schema(
       defaultNoticePeriodDays: { type: Number, default: 30 },
       autoGenerateRentInvoices: { type: Boolean, default: true },
       rentDueDayOfMonth: { type: Number, default: 5, min: 1, max: 28 },
+      allowHoldExtension: { type: Boolean, default: true },
+      rentRemindersEnabled: { type: Boolean, default: true },
+      remindDaysBeforeDue: { type: Number, default: 3, min: 1, max: 14 },
+      lateFeeEnabled: { type: Boolean, default: false },
+      dailyLateFeePaise: { type: Number, default: 10000, min: 0 },
+      lateFeeGraceDays: { type: Number, default: 3, min: 0, max: 30 },
+      mealCutoffTime: { type: String, default: '19:00' },
+      mealGracePortions: { type: Number, default: 5, min: 0, max: 100 },
+      complaintSlaHours: {
+        HIGH: { type: Number, default: 24 },
+        MEDIUM: { type: Number, default: 48 },
+        LOW: { type: Number, default: 72 },
+      },
     },
+    customRoles: { type: [mongoose.Schema.Types.Mixed], default: [] },
   },
   { timestamps: true }
 );

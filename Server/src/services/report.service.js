@@ -7,13 +7,15 @@ import RentInvoice from '../models/RentInvoice.js';
 import Payment from '../models/Payment.js';
 import Expense from '../models/Expense.js';
 import Commission from '../models/Commission.js';
+import Deposit from '../models/Deposit.js';
 import Receipt from '../models/Receipt.js';
 import { paiseToRupees } from '../utils/format.js';
 import { badRequest, notFound } from '../utils/ApiError.js';
 
-export async function getOwnerReportRows(tenant, reportType) {
+export async function getOwnerReportRows(tenant, reportType, options = {}) {
   const filter = { organization: tenant.organizationId };
   if (tenant.propertyId) filter.property = tenant.propertyId;
+  const includePhones = options.includePhones !== false;
 
   switch (reportType) {
     case 'occupancy': {
@@ -74,10 +76,45 @@ export async function getOwnerReportRows(tenant, reportType) {
         Property: s.property?.name || '',
         ResidentCode: s.resident?.residentCode || '',
         ResidentName: s.resident?.fullName || '',
-        Phone: s.resident?.phone || '',
+        ...(includePhones ? { Phone: s.resident?.phone || '' } : {}),
         Bed: s.bed?.bedNumber || '',
         MonthlyRentINR: paiseToRupees(s.monthlyRentPaise),
         Status: s.status,
+      }));
+    }
+    case 'deposits': {
+      const deposits = await Deposit.find(filter)
+        .populate('resident', 'fullName residentCode')
+        .populate('property', 'name')
+        .populate('stay', 'stayNumber')
+        .lean();
+      return deposits.map((d) => ({
+        Resident: d.resident?.fullName || '',
+        Property: d.property?.name || '',
+        StayNumber: d.stay?.stayNumber || '',
+        AmountHeldINR: paiseToRupees(d.amountHeldPaise),
+        DeductionsINR: paiseToRupees(d.deductionsPaise),
+        RefundedINR: paiseToRupees(d.refundedPaise),
+        Status: d.status,
+      }));
+    }
+    case 'payments': {
+      const payments = await Payment.find(filter)
+        .populate('property', 'name')
+        .populate('resident', 'fullName')
+        .populate('user', 'fullName')
+        .sort({ paidAt: -1 })
+        .lean();
+      return payments.map((p) => ({
+        Reference: p.paymentReference || '',
+        Date: p.paidAt ? new Date(p.paidAt).toISOString().slice(0, 10) : '',
+        Property: p.property?.name || '',
+        Resident: p.resident?.fullName || p.user?.fullName || '',
+        Purpose: p.purpose || '',
+        Method: p.method || '',
+        Channel: p.channel || '',
+        AmountINR: paiseToRupees(p.amountPaise),
+        Status: p.status || '',
       }));
     }
     case 'commissions': {
@@ -133,7 +170,9 @@ export async function generateReceiptPdfBuffer(receiptId, requester) {
     .lean();
   if (!receipt) throw notFound('Receipt not found');
 
-  const isOwner = requester.roles.some((r) => ['SUPER_ADMIN', 'OWNER', 'ACCOUNTANT', 'PLATFORM_FINANCE'].includes(r));
+  const isOwner = requester.roles.some((r) =>
+    ['SUPER_ADMIN', 'OWNER', 'PROPERTY_MANAGER', 'ACCOUNTANT', 'PLATFORM_FINANCE'].includes(r)
+  );
   if (!isOwner && receipt.user?._id?.toString() !== requester._id.toString()) {
     throw badRequest('Not authorized to download this receipt');
   }

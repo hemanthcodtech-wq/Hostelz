@@ -154,6 +154,7 @@ export const createExpenseSchema = z.object({
   paymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER', 'CARD']),
   vendorName: z.string().optional(),
   receiptUrl: z.string().optional(),
+  receiptKey: z.string().optional(),
 });
 
 export const createFoodMenuSchema = z.object({
