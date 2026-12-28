@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Navigation } from 'lucide-react';
+import { MapPin, Navigation, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatINR, resolveMediaUrl } from '../../utils/format';
+import { formatAccuracy, getAccurateCurrentPosition } from '../../utils/geolocation';
+import { isFatalMapboxError, loadMapboxGl } from './loadMapbox';
 import { useMapboxToken } from './useMapboxToken';
 
 function getValidCoords(property) {
@@ -39,6 +41,7 @@ export default function ExploreMapboxView({
   const centerLng = Array.isArray(defaultCenter) ? defaultCenter[0] : 78.4867;
   const centerLat = Array.isArray(defaultCenter) ? defaultCenter[1] : 17.385;
   const [mapError, setMapError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const [showSearchAreaBtn, setShowSearchAreaBtn] = useState(false);
   const [locating, setLocating] = useState(false);
 
@@ -57,18 +60,22 @@ export default function ExploreMapboxView({
 
     let cancelled = false;
     let mapInstance = null;
+    let resizeObserver = null;
 
     (async () => {
       try {
-        const mapboxMod = await import('mapbox-gl');
-        await import('mapbox-gl/dist/mapbox-gl.css');
+        const mapboxgl = await loadMapboxGl();
         if (cancelled || !containerRef.current) return;
 
-        const mapboxgl = mapboxMod.default || mapboxMod;
-        mapboxgl.accessToken = token;
+        if (typeof mapboxgl.supported === 'function' && !mapboxgl.supported()) {
+          setMapError('WebGL is disabled or unsupported in this browser.');
+          return;
+        }
+
         mapboxRef.current = mapboxgl;
 
         mapInstance = new mapboxgl.Map({
+          accessToken: token,
           container: containerRef.current,
           style: 'mapbox://styles/mapbox/streets-v12',
           center: [centerLng, centerLat],
@@ -94,25 +101,46 @@ export default function ExploreMapboxView({
         mapInstance.on('load', () => {
           if (!cancelled) {
             mapReadyRef.current = true;
+            setMapError('');
             setMapReady(true);
+            mapInstance.resize();
           }
         });
-        mapInstance.on('error', () => {
-          if (!cancelled && !mapReadyRef.current) {
-            setMapError('Map tiles could not be loaded. Please verify your Mapbox token.');
+        mapInstance.on('error', (evt) => {
+          if (cancelled) return;
+          if (isFatalMapboxError(evt)) {
+            setMapError('Map tiles could not be authorized. Please verify your Mapbox token URL restrictions.');
+          } else {
+            console.warn('Non-fatal Mapbox warning:', evt?.error?.message || evt?.error || evt);
           }
         });
 
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          resizeObserver = new ResizeObserver(() => {
+            try {
+              mapInstance?.resize();
+            } catch {
+              // ignore resize errors during unmount
+            }
+          });
+          resizeObserver.observe(containerRef.current);
+        }
+
         mapRef.current = mapInstance;
-      } catch {
+      } catch (err) {
+        console.warn('Explore map failed to initialize:', err);
         if (!cancelled) {
-          setMapError('Interactive map is unavailable on this browser.');
+          setMapError('Interactive map is unavailable right now. Please retry.');
         }
       }
     })();
 
     return () => {
       cancelled = true;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       if (userMarkerRef.current) {
@@ -126,7 +154,7 @@ export default function ExploreMapboxView({
       mapReadyRef.current = false;
       setMapReady(false);
     };
-  }, [token, centerLng, centerLat]);
+  }, [token, centerLng, centerLat, retryKey]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -246,30 +274,31 @@ export default function ExploreMapboxView({
     });
   };
 
-  const handleNearMe = () => {
+  const handleNearMe = async () => {
     if (!navigator.geolocation) {
       toast.error('Geolocation is not supported by your browser.');
       return;
     }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        setShowSearchAreaBtn(false);
-        if (mapRef.current) {
-          mapRef.current.flyTo({ center: [lng, lat], zoom: 13.5, duration: 600 });
-        }
-        if (onLocateMe) onLocateMe({ lat, lng });
-        toast.success('Showing stays near your location');
-      },
-      () => {
-        setLocating(false);
-        toast.error('Could not access your location. Please allow location permission.');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+    try {
+      const { lat, lng, accuracyMeters, isApproximate } = await getAccurateCurrentPosition();
+      setShowSearchAreaBtn(false);
+      if (mapRef.current) {
+        mapRef.current.flyTo({ center: [lng, lat], zoom: isApproximate ? 12.5 : 14.5, duration: 600 });
+      }
+      if (onLocateMe) onLocateMe({ lat, lng, accuracyMeters, isApproximate });
+      if (isApproximate) {
+        toast.warning(
+          `Approximate device location (${formatAccuracy(accuracyMeters)}). Search your exact area (e.g. BN Reddy Nagar) if needed.`
+        );
+      } else {
+        toast.success(`Showing stays near your location${accuracyMeters ? ` (${formatAccuracy(accuracyMeters)})` : ''}`);
+      }
+    } catch {
+      toast.error('Could not access your location. Please allow location permission.');
+    } finally {
+      setLocating(false);
+    }
   };
 
   if (isLoading) {
@@ -282,7 +311,7 @@ export default function ExploreMapboxView({
 
   if (!token || mapError) {
     return (
-      <div className="h-[540px] w-full rounded-3xl border border-[#DEE5E1] bg-[#F3FFF9] flex flex-col items-center justify-center p-6 text-center gap-2">
+      <div className="h-[540px] w-full rounded-3xl border border-[#DEE5E1] bg-[#F3FFF9] flex flex-col items-center justify-center p-6 text-center gap-3">
         <MapPin className="w-8 h-8 text-[#006A62]" />
         <p className="font-heading font-semibold text-base text-[#06281F]">
           {mapError || 'Interactive map is not configured yet'}
@@ -290,6 +319,19 @@ export default function ExploreMapboxView({
         <p className="text-xs text-[#52655F] max-w-sm">
           {mapError || 'Add a public Mapbox token (pk.*) to enable live map exploration.'}
         </p>
+        {token && mapError && (
+          <button
+            type="button"
+            onClick={() => {
+              setMapError('');
+              setRetryKey((k) => k + 1);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#06281F] text-white text-xs font-semibold cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry map
+          </button>
+        )}
       </div>
     );
   }

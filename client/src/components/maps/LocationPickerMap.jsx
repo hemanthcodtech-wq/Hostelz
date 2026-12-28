@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, MapPin, Search } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Crosshair, MapPin, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { mapsService } from '../../services/maps.service';
+import { formatAccuracy, getAccurateCurrentPosition } from '../../utils/geolocation';
+import { isFatalMapboxError, loadMapboxGl } from './loadMapbox';
 import { useMapboxToken } from './useMapboxToken';
 
 const DEFAULT_CENTER = [78.4867, 17.385];
@@ -28,10 +30,12 @@ export default function LocationPickerMap({
   const mapReadyRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsNotice, setGpsNotice] = useState(null);
 
   const hasCoords = isValidCoords(coordinates);
   const coordLng = hasCoords ? Number(coordinates[0]) : null;
@@ -93,18 +97,21 @@ export default function LocationPickerMap({
 
     let cancelled = false;
     let mapInstance = null;
+    let resizeObserver = null;
 
     (async () => {
       try {
-        const mapboxMod = await import('mapbox-gl');
-        await import('mapbox-gl/dist/mapbox-gl.css');
+        const mapboxgl = await loadMapboxGl();
         if (cancelled || !containerRef.current) return;
 
-        const mapboxgl = mapboxMod.default || mapboxMod;
-        mapboxgl.accessToken = token;
+        if (typeof mapboxgl.supported === 'function' && !mapboxgl.supported()) {
+          setMapError('WebGL is disabled or unsupported in this browser.');
+          return;
+        }
 
         const startCoords = [initLng, initLat];
         mapInstance = new mapboxgl.Map({
+          accessToken: token,
           container: containerRef.current,
           style: 'mapbox://styles/mapbox/streets-v12',
           center: startCoords,
@@ -118,11 +125,13 @@ export default function LocationPickerMap({
           .addTo(mapInstance);
 
         marker.on('dragend', () => {
+          setGpsNotice(null);
           const pos = marker.getLngLat();
           reverseAndEmit(pos.lng, pos.lat);
         });
 
         mapInstance.on('click', (e) => {
+          setGpsNotice(null);
           marker.setLngLat([e.lngLat.lng, e.lngLat.lat]);
           reverseAndEmit(e.lngLat.lng, e.lngLat.lat);
         });
@@ -130,22 +139,45 @@ export default function LocationPickerMap({
         mapInstance.on('load', () => {
           if (!cancelled) {
             mapReadyRef.current = true;
+            setMapError('');
             setMapReady(true);
+            mapInstance.resize();
           }
         });
-        mapInstance.on('error', () => {
-          if (!cancelled && !mapReadyRef.current) setMapError('Map preview unavailable.');
+        mapInstance.on('error', (evt) => {
+          if (cancelled) return;
+          if (isFatalMapboxError(evt)) {
+            setMapError('Map authentication failed (check Mapbox token URL restrictions).');
+          } else {
+            console.warn('Non-fatal Mapbox warning:', evt?.error?.message || evt?.error || evt);
+          }
         });
+
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          resizeObserver = new ResizeObserver(() => {
+            try {
+              mapInstance?.resize();
+            } catch {
+              // ignore resize errors during unmount
+            }
+          });
+          resizeObserver.observe(containerRef.current);
+        }
 
         markerRef.current = marker;
         mapRef.current = mapInstance;
-      } catch {
-        if (!cancelled) setMapError('Interactive map is unavailable.');
+      } catch (err) {
+        console.warn('Mapbox picker failed to initialize:', err);
+        if (!cancelled) setMapError('Interactive map could not be loaded. Please retry.');
       }
     })();
 
     return () => {
       cancelled = true;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       if (markerRef.current) {
         markerRef.current.remove();
         markerRef.current = null;
@@ -156,7 +188,7 @@ export default function LocationPickerMap({
       setMapReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, retryKey]);
 
   useEffect(() => {
     if (!mapReady || !markerRef.current || !mapRef.current) return;
@@ -168,6 +200,7 @@ export default function LocationPickerMap({
 
   const handleSelectSuggestion = (place) => {
     setSuggestions([]);
+    setGpsNotice(null);
     setQuery(place.fullAddress || place.name || '');
     const coords = [Number(place.lng.toFixed(6)), Number(place.lat.toFixed(6))];
     if (onCoordinatesChange) onCoordinatesChange(coords);
@@ -184,27 +217,31 @@ export default function LocationPickerMap({
     if (mapRef.current) mapRef.current.flyTo({ center: coords, zoom: 15, duration: 500 });
   };
 
-  const handleUseGps = () => {
+  const handleUseGps = async () => {
     if (!navigator.geolocation) {
       toast.error('Geolocation is not supported by your browser.');
       return;
     }
     setGpsLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsLoading(false);
-        const lng = pos.coords.longitude;
-        const lat = pos.coords.latitude;
-        if (markerRef.current) markerRef.current.setLngLat([lng, lat]);
-        if (mapRef.current) mapRef.current.flyTo({ center: [lng, lat], zoom: 15, duration: 500 });
-        reverseAndEmit(lng, lat);
-      },
-      () => {
-        setGpsLoading(false);
-        toast.error('Could not fetch GPS location.');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+    setGpsNotice(null);
+    try {
+      const { lat, lng, accuracyMeters, isApproximate } = await getAccurateCurrentPosition();
+      setGpsNotice({ accuracyMeters, isApproximate });
+      if (markerRef.current) markerRef.current.setLngLat([lng, lat]);
+      if (mapRef.current) mapRef.current.flyTo({ center: [lng, lat], zoom: isApproximate ? 13 : 16, duration: 500 });
+      await reverseAndEmit(lng, lat);
+      if (isApproximate) {
+        toast.warning(
+          `Your device returned an approximate Wi-Fi location (${formatAccuracy(accuracyMeters)}). Search your exact area (e.g. BN Reddy Nagar) or drag the pin.`
+        );
+      } else {
+        toast.success(`Location pinned${accuracyMeters ? ` (${formatAccuracy(accuracyMeters)})` : ''}`);
+      }
+    } catch {
+      toast.error('Could not fetch GPS location. Please allow location permission or search your area.');
+    } finally {
+      setGpsLoading(false);
+    }
   };
 
   return (
@@ -256,6 +293,27 @@ export default function LocationPickerMap({
         </button>
       </div>
 
+      {gpsNotice && (
+        <div
+          className={`px-3 py-2 rounded-xl border text-[11px] flex items-start gap-2 ${
+            gpsNotice.isApproximate
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-[#E6F7F2] border-[#D2E7DF] text-[#06281F]'
+          }`}
+        >
+          {gpsNotice.isApproximate ? (
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#006A62] shrink-0 mt-0.5" />
+          )}
+          <span>
+            {gpsNotice.isApproximate
+              ? `Approximate Wi-Fi/desktop location (${formatAccuracy(gpsNotice.accuracyMeters)}). Laptops lack hardware GPS — please search your exact locality (e.g. BN Reddy Nagar) above or drag the pin onto your building.`
+              : `Precise GPS lock acquired${gpsNotice.accuracyMeters ? ` (${formatAccuracy(gpsNotice.accuracyMeters)})` : ''}. Drag the pin slightly if needed.`}
+          </span>
+        </div>
+      )}
+
       {isLoading ? (
         <div
           style={{ height }}
@@ -264,7 +322,24 @@ export default function LocationPickerMap({
           Loading map picker...
         </div>
       ) : !token || mapError ? (
-        <div className="grid grid-cols-2 gap-2 p-3 rounded-xl border border-slate-200 bg-[#F3FFF9]">
+        <div className="space-y-2 p-3 rounded-xl border border-slate-200 bg-[#F3FFF9]">
+          {mapError && (
+            <div className="flex items-center justify-between gap-2 text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+              <span>{mapError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMapError('');
+                  setRetryKey((k) => k + 1);
+                }}
+                className="inline-flex items-center gap-1 font-semibold text-[#006A62] hover:underline shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Retry map
+              </button>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
           <label className="block text-[11px]">
             <span className="text-[#52655F] font-medium">Latitude</span>
             <input
@@ -295,6 +370,7 @@ export default function LocationPickerMap({
               className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
             />
           </label>
+          </div>
         </div>
       ) : (
         <div

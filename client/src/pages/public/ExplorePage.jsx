@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUpDown,
   BedDouble,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { propertyService } from '../../services/property.service';
+import { formatAccuracy } from '../../utils/geolocation';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import PropertyCard from '../../components/cards/PropertyCard';
@@ -227,6 +229,7 @@ export default function ExplorePage() {
   const [viewMode, setViewMode] = useState('LIST'); // 'LIST' | 'MAP'
   const [selectedPinId, setSelectedPinId] = useState(null);
   const [userCoords, setUserCoords] = useState(null);
+  const [approxDismissed, setApproxDismissed] = useState(false);
   const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || '');
   const debounceRef = useRef(null);
 
@@ -248,6 +251,9 @@ export default function ExplorePage() {
 
   const hasGeoBounds = ['swLng', 'swLat', 'neLng', 'neLat'].every((k) => Boolean(searchParams.get(k)));
   const hasRadius = Boolean(searchParams.get('lat') && searchParams.get('lng'));
+  const locLabel = searchParams.get('locLabel') || '';
+  const geoAccuracy = Number(searchParams.get('acc') || 0);
+  const showApproxBanner = hasRadius && geoAccuracy > 500 && !approxDismissed;
 
   const effectiveUserCoords = useMemo(() => {
     if (userCoords) return userCoords;
@@ -308,8 +314,9 @@ export default function ExplorePage() {
     setSearchParams(next);
   };
 
-  const handleLocateMe = ({ lat, lng }) => {
+  const handleLocateMe = ({ lat, lng, accuracyMeters }) => {
     setUserCoords({ lat, lng });
+    setApproxDismissed(false);
     const next = new URLSearchParams(searchParams);
     next.delete('city');
     next.delete('q');
@@ -317,8 +324,11 @@ export default function ExplorePage() {
     next.delete('swLat');
     next.delete('neLng');
     next.delete('neLat');
+    next.delete('locLabel');
     next.set('lat', String(lat));
     next.set('lng', String(lng));
+    if (accuracyMeters) next.set('acc', String(accuracyMeters));
+    else next.delete('acc');
     next.set('page', '1');
     setSearchParams(next);
   };
@@ -582,7 +592,7 @@ export default function ExplorePage() {
                 </span>
                 <h2 className="font-heading text-xl font-semibold text-[#06281F]">
                   {hasRadius
-                    ? `Stays near ${defaultCity || 'your location'}`
+                    ? `Stays near ${locLabel || defaultCity || 'your location'}`
                     : hasGeoBounds
                       ? 'Stays in this map area'
                       : `Stays in ${filters.q || filters.city || 'India'}`}
@@ -599,6 +609,49 @@ export default function ExplorePage() {
                 Reset all
               </button>
             </div>
+
+            {showApproxBanner && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-wrap items-start justify-between gap-3 text-xs text-amber-900">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">
+                      Approximate Wi-Fi/desktop location ({formatAccuracy(geoAccuracy)})
+                    </p>
+                    <p className="text-[11px] text-amber-800 mt-0.5">
+                      Laptops lack hardware GPS, so the detected area{locLabel ? ` (${locLabel})` : ''} may be a few km off. Search your exact locality (e.g. BN Reddy Nagar) or use Map view.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3 mt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          document.getElementById('explore-mobile-search')?.focus();
+                          document.getElementById('explore-desktop-search')?.focus();
+                        }}
+                        className="font-semibold text-[#006A62] hover:underline cursor-pointer"
+                      >
+                        Focus search
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('MAP')}
+                        className="font-semibold text-[#006A62] hover:underline cursor-pointer"
+                      >
+                        Open Map view
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setApproxDismissed(true)}
+                  aria-label="Dismiss location notice"
+                  className="p-1 rounded-full hover:bg-amber-100 text-amber-700 cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {searchQuery.isError && (
               <ErrorState

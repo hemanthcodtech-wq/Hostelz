@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, ExternalLink, MapPin, Navigation } from 'lucide-react';
+import { Clock, ExternalLink, MapPin, Navigation, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { mapsService } from '../../services/maps.service';
+import { formatAccuracy, getAccurateCurrentPosition } from '../../utils/geolocation';
+import { isFatalMapboxError, loadMapboxGl } from './loadMapbox';
 import { useMapboxToken } from './useMapboxToken';
 
 const DEFAULT_CENTER = [78.4867, 17.385];
@@ -17,6 +19,7 @@ export default function PropertyLocationMap({ property }) {
   const userMarkerRef = useRef(null);
   const mapReadyRef = useRef(false);
   const [mapError, setMapError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const [checkingEta, setCheckingEta] = useState(false);
   const [routeInfo, setRouteInfo] = useState(null);
   const [profile, setProfile] = useState('driving');
@@ -42,21 +45,25 @@ export default function PropertyLocationMap({ property }) {
 
     let cancelled = false;
     let mapInstance = null;
+    let resizeObserver = null;
 
     (async () => {
       try {
-        const mapboxMod = await import('mapbox-gl');
-        await import('mapbox-gl/dist/mapbox-gl.css');
+        const mapboxgl = await loadMapboxGl();
         if (cancelled || !containerRef.current) return;
 
-        const mapboxgl = mapboxMod.default || mapboxMod;
-        mapboxgl.accessToken = token;
+        if (typeof mapboxgl.supported === 'function' && !mapboxgl.supported()) {
+          setMapError('WebGL is disabled or unsupported in this browser.');
+          return;
+        }
+
         mapboxRef.current = mapboxgl;
 
         mapInstance = new mapboxgl.Map({
+          accessToken: token,
           container: containerRef.current,
           style: 'mapbox://styles/mapbox/streets-v12',
-          center: coords,
+          center: [lng, lat],
           zoom: 15,
         });
 
@@ -69,26 +76,49 @@ export default function PropertyLocationMap({ property }) {
         el.appendChild(inner);
 
         markerRef.current = new mapboxgl.Marker({ element: el })
-          .setLngLat(coords)
+          .setLngLat([lng, lat])
           .addTo(mapInstance);
 
         mapInstance.on('load', () => {
           if (!cancelled) {
             mapReadyRef.current = true;
+            setMapError('');
+            mapInstance.resize();
           }
         });
-        mapInstance.on('error', () => {
-          if (!cancelled && !mapReadyRef.current) setMapError('Map preview could not be loaded.');
+        mapInstance.on('error', (evt) => {
+          if (cancelled) return;
+          if (isFatalMapboxError(evt)) {
+            setMapError('Map preview could not be authorized (check Mapbox token URL restrictions).');
+          } else {
+            console.warn('Non-fatal Mapbox warning:', evt?.error?.message || evt?.error || evt);
+          }
         });
 
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          resizeObserver = new ResizeObserver(() => {
+            try {
+              mapInstance?.resize();
+            } catch {
+              // ignore resize errors during unmount
+            }
+          });
+          resizeObserver.observe(containerRef.current);
+        }
+
         mapRef.current = mapInstance;
-      } catch {
-        if (!cancelled) setMapError('Interactive map is unavailable on this browser.');
+      } catch (err) {
+        console.warn('Property map failed to initialize:', err);
+        if (!cancelled) setMapError('Interactive map is unavailable right now.');
       }
     })();
 
     return () => {
       cancelled = true;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       if (markerRef.current) {
         markerRef.current.remove();
         markerRef.current = null;
@@ -101,7 +131,7 @@ export default function PropertyLocationMap({ property }) {
       mapRef.current = null;
       mapReadyRef.current = false;
     };
-  }, [token, coords]);
+  }, [token, lng, lat, retryKey]);
 
   const drawRoute = (fromLng, fromLat, route) => {
     const map = mapRef.current;
@@ -141,43 +171,40 @@ export default function PropertyLocationMap({ property }) {
     map.fitBounds(bounds, { padding: 48, duration: 500 });
   };
 
-  const handleCheckTravelTime = (selectedProfile = profile) => {
+  const handleCheckTravelTime = async (selectedProfile = profile) => {
     if (!navigator.geolocation) {
       toast.error('Geolocation is not supported by your browser.');
       return;
     }
     setCheckingEta(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const fromLat = Number(pos.coords.latitude.toFixed(6));
-        const fromLng = Number(pos.coords.longitude.toFixed(6));
-        try {
-          const route = await mapsService.getDirections({
-            fromLat,
-            fromLng,
-            toLat: lat,
-            toLng: lng,
-            profile: selectedProfile,
-          });
-          if (!route) {
-            toast.error('No route found from your current location.');
-          } else {
-            setRouteInfo(route);
-            setProfile(selectedProfile);
-            drawRoute(fromLng, fromLat, route);
-          }
-        } catch {
-          toast.error('Could not fetch travel time right now.');
-        } finally {
-          setCheckingEta(false);
+    try {
+      const { lat: fromLat, lng: fromLng, accuracyMeters, isApproximate } = await getAccurateCurrentPosition();
+      const route = await mapsService.getDirections({
+        fromLat,
+        fromLng,
+        toLat: lat,
+        toLng: lng,
+        profile: selectedProfile,
+      });
+      if (!route) {
+        toast.error('No route found from your current location.');
+      } else {
+        setRouteInfo(route);
+        setProfile(selectedProfile);
+        drawRoute(fromLng, fromLat, route);
+        if (isApproximate) {
+          toast.warning(`ETA is based on approximate desktop/Wi-Fi location (${formatAccuracy(accuracyMeters)}).`);
         }
-      },
-      () => {
-        setCheckingEta(false);
+      }
+    } catch (err) {
+      if (err?.code === 1 || err?.code === 2 || err?.code === 3) {
         toast.error('Please allow location access to calculate travel time.');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+      } else {
+        toast.error('Could not fetch travel time right now.');
+      }
+    } finally {
+      setCheckingEta(false);
+    }
   };
 
   return (
@@ -213,6 +240,19 @@ export default function PropertyLocationMap({ property }) {
           <p className="text-xs text-[#52655F]">
             {mapError || 'Map preview unavailable — use Google Maps for directions.'}
           </p>
+          {token && mapError && (
+            <button
+              type="button"
+              onClick={() => {
+                setMapError('');
+                setRetryKey((k) => k + 1);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#06281F] text-white text-[11px] font-semibold cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" />
+              Retry map
+            </button>
+          )}
         </div>
       ) : (
         <div className="relative h-[280px] sm:h-[320px] rounded-2xl overflow-hidden border border-[#DEE5E1] bg-[#F8FAF9]">

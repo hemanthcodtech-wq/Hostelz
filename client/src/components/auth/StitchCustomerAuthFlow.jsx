@@ -27,6 +27,7 @@ import HostelzzzLogo from '../common/HostelzzzLogo';
 import { appEnv } from '../../config/env';
 import { authService } from '../../services/auth.service';
 import { mapsService } from '../../services/maps.service';
+import { formatAccuracy, getAccurateCurrentPosition } from '../../utils/geolocation';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
@@ -364,41 +365,48 @@ export default function StitchCustomerAuthFlow({
     }
   };
 
-  const handleUseCurrentLocation = () => {
+  const handleUseCurrentLocation = async () => {
     if (!('geolocation' in navigator)) {
       toast.error('Location detection is not supported by your browser.');
       return;
     }
     setIsDetectingLocation(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        let place = null;
-        try {
-          place = await mapsService.reverseGeocode(lat, lng);
-        } catch {
-          // Keep GPS coordinates even if reverse geocoding is unavailable
-        }
-        const detectedCity = place?.city || place?.locality || selectedCity || 'Hyderabad';
-        setSelectedCity(detectedCity);
-        setCity(detectedCity);
-        completeOnboarding();
-        if (useAuthStore.getState().accessToken) {
-          authService.updateProfile({ preferredCity: detectedCity }).catch(() => {});
-        }
-        const label = place?.locality && place?.city ? `${place.locality}, ${place.city}` : detectedCity;
-        toast.success(`Location detected: ${label}`);
-        setIsDetectingLocation(false);
-        if (onComplete) onComplete();
-        navigate(`/explore?lat=${lat}&lng=${lng}`, { replace: true });
-      },
-      () => {
-        setIsDetectingLocation(false);
-        toast.error('Could not detect your location. Please allow browser location access or pick a city below.');
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    try {
+      const { lat, lng, accuracyMeters, isApproximate } = await getAccurateCurrentPosition();
+      let place = null;
+      try {
+        place = await mapsService.reverseGeocode(lat, lng);
+      } catch {
+        // Keep GPS coordinates even if reverse geocoding is unavailable
+      }
+      const detectedCity = place?.city || place?.locality || selectedCity || 'Hyderabad';
+      const locLabel = place?.locality || detectedCity;
+      setSelectedCity(detectedCity);
+      setCity(detectedCity);
+      completeOnboarding();
+      if (useAuthStore.getState().accessToken) {
+        authService.updateProfile({ preferredCity: detectedCity }).catch(() => {});
+      }
+      const label = place?.locality && place?.city ? `${place.locality}, ${place.city}` : detectedCity;
+      if (isApproximate) {
+        toast.warning(
+          `Approximate device location (${formatAccuracy(accuracyMeters)} — ${label}). You can search your exact area on Explore.`
+        );
+      } else {
+        toast.success(
+          `Location detected: ${label}${accuracyMeters ? ` (${formatAccuracy(accuracyMeters)})` : ''}`
+        );
+      }
+      const qs = new URLSearchParams({ lat: String(lat), lng: String(lng) });
+      if (locLabel) qs.set('locLabel', locLabel);
+      if (accuracyMeters) qs.set('acc', String(accuracyMeters));
+      if (onComplete) onComplete();
+      navigate(`/explore?${qs.toString()}`, { replace: true });
+    } catch {
+      toast.error('Could not detect your location. Please allow browser location access or pick a city below.');
+    } finally {
+      setIsDetectingLocation(false);
+    }
   };
 
   const containerClass = embedded

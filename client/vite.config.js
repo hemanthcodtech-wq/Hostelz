@@ -14,6 +14,9 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] }),
   ],
+  worker: {
+    format: 'es',
+  },
   build: {
     rolldownOptions: {
       output: {
