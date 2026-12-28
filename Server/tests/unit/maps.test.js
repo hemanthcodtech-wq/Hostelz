@@ -116,6 +116,97 @@ describe('Mapbox Utilities & Property Schema', () => {
     expect(normalizeMapboxFeature({ properties: {}, geometry: { coordinates: ['bad', null] } })).toBeNull();
   });
 
+  it('enriches fullAddress with locality and state when Mapbox omits them', () => {
+    const normalized = normalizeMapboxFeature({
+      id: 'dXJuOm1ieGFkcjox',
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [78.522085, 17.355461] },
+      properties: {
+        name: 'Road Number 13',
+        full_address: 'Road Number 13, Hyderabad, 500059, India',
+        context: {
+          neighborhood: { name: 'Saroor Nagar East' },
+          place: { name: 'Hyderabad' },
+          region: { name: 'Telangana' },
+          postcode: { name: '500059' },
+          country: { name: 'India' },
+        },
+      },
+    });
+
+    expect(normalized?.fullAddress).toBe(
+      'Road Number 13, Saroor Nagar East, Hyderabad, Telangana 500059, India'
+    );
+    expect(normalized?.locality).toBe('Saroor Nagar East');
+    expect(normalized?.state).toBe('Telangana');
+  });
+
+  it('falls back to Nominatim for reverse and forward geocoding when Mapbox token is unset', async () => {
+    env.MAPS_API_KEY = '';
+    env.MAPBOX_PUBLIC_TOKEN = '';
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          place_id: 249289853,
+          lat: '17.3200264',
+          lon: '78.5606335',
+          name: 'Hyderabad - Nagarjuna Sagar Road',
+          address: {
+            road: 'Hyderabad - Nagarjuna Sagar Road',
+            neighbourhood: 'Teachers Colony',
+            city: 'Hyderabad',
+            state: 'Telangana',
+            postcode: '500070',
+            country: 'India',
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            place_id: 991234,
+            lat: '17.310745',
+            lon: '78.556463',
+            name: 'BN Reddy Nagar',
+            address: {
+              suburb: 'BN Reddy Nagar',
+              city: 'Hyderabad',
+              state: 'Telangana',
+              postcode: '500070',
+              country: 'India',
+            },
+          },
+        ],
+      });
+
+    const revPlace = await geocodeReverse({ lng: 78.56063, lat: 17.320026 });
+    expect(fetchSpy.mock.calls[0][0]).toContain('nominatim.openstreetmap.org/reverse');
+    expect(revPlace).toMatchObject({
+      name: 'Hyderabad - Nagarjuna Sagar Road',
+      locality: 'Teachers Colony',
+      city: 'Hyderabad',
+      state: 'Telangana',
+      pincode: '500070',
+      fullAddress: 'Hyderabad - Nagarjuna Sagar Road, Teachers Colony, Hyderabad, Telangana 500070, India',
+    });
+
+    const fwdResults = await geocodeForward({ query: 'BN Reddy Nagar', country: 'IN', limit: 3 });
+    expect(fetchSpy.mock.calls[1][0]).toContain('nominatim.openstreetmap.org/search');
+    expect(fwdResults).toHaveLength(1);
+    expect(fwdResults[0]).toMatchObject({
+      name: 'BN Reddy Nagar',
+      locality: 'BN Reddy Nagar',
+      city: 'Hyderabad',
+      state: 'Telangana',
+      pincode: '500070',
+      fullAddress: 'BN Reddy Nagar, Hyderabad, Telangana 500070, India',
+    });
+  });
+
   it('parses Mapbox Directions v5 route distance, duration, and geometry', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,

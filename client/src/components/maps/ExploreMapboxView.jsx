@@ -286,10 +286,11 @@ export default function ExploreMapboxView({
       if (mapRef.current) {
         mapRef.current.flyTo({ center: [lng, lat], zoom: isApproximate ? 12.5 : 14.5, duration: 600 });
       }
-      if (onLocateMe) onLocateMe({ lat, lng, accuracyMeters, isApproximate });
-      if (isApproximate) {
+      if (onLocateMe) {
+        onLocateMe({ lat, lng, accuracyMeters, isApproximate });
+      } else if (isApproximate) {
         toast.warning(
-          `Approximate device location (${formatAccuracy(accuracyMeters)}). Search your exact area (e.g. BN Reddy Nagar) if needed.`
+          `Approximate device location (${formatAccuracy(accuracyMeters)}). Search your exact area if needed.`
         );
       } else {
         toast.success(`Showing stays near your location${accuracyMeters ? ` (${formatAccuracy(accuracyMeters)})` : ''}`);

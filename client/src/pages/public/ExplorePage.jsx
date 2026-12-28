@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -24,8 +24,9 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { mapsService } from '../../services/maps.service';
 import { propertyService } from '../../services/property.service';
-import { formatAccuracy } from '../../utils/geolocation';
+import { formatAccuracy, formatPlaceLocation } from '../../utils/geolocation';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import PropertyCard from '../../components/cards/PropertyCard';
@@ -222,7 +223,9 @@ export default function ExplorePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { openCityModal } = useOutletContext() || {};
   const defaultCity = useAppStore((s) => s.city);
+  const storedLocation = useAppStore((s) => s.location);
   const user = useAuthStore((s) => s.user);
 
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -252,6 +255,7 @@ export default function ExplorePage() {
   const hasGeoBounds = ['swLng', 'swLat', 'neLng', 'neLat'].every((k) => Boolean(searchParams.get(k)));
   const hasRadius = Boolean(searchParams.get('lat') && searchParams.get('lng'));
   const locLabel = searchParams.get('locLabel') || '';
+  const locFull = searchParams.get('locFull') || '';
   const geoAccuracy = Number(searchParams.get('acc') || 0);
   const showApproxBanner = hasRadius && geoAccuracy > 500 && !approxDismissed;
 
@@ -314,9 +318,16 @@ export default function ExplorePage() {
     setSearchParams(next);
   };
 
-  const handleLocateMe = ({ lat, lng, accuracyMeters }) => {
+  const handleLocateMe = async ({ lat, lng, accuracyMeters, isApproximate }) => {
     setUserCoords({ lat, lng });
     setApproxDismissed(false);
+    let place = null;
+    try {
+      place = await mapsService.reverseGeocode(lat, lng);
+    } catch {
+      // Keep coordinates even if reverse geocoding is unavailable
+    }
+    const formatted = formatPlaceLocation(place);
     const next = new URLSearchParams(searchParams);
     next.delete('city');
     next.delete('q');
@@ -324,11 +335,34 @@ export default function ExplorePage() {
     next.delete('swLat');
     next.delete('neLng');
     next.delete('neLat');
-    next.delete('locLabel');
     next.set('lat', String(lat));
     next.set('lng', String(lng));
     if (accuracyMeters) next.set('acc', String(accuracyMeters));
     else next.delete('acc');
+    if (formatted) {
+      useAppStore.getState().setDetectedLocation({
+        ...formatted,
+        lat,
+        lng,
+        accuracyMeters,
+        source: 'gps',
+      });
+      next.set('locLabel', formatted.shortLabel);
+      next.set('locFull', formatted.fullAddress);
+      if (isApproximate) {
+        toast.warning(
+          `Approximate device location (${formatAccuracy(accuracyMeters)}): ${formatted.fullAddress}. Search your exact area if needed.`
+        );
+      } else {
+        toast.success(
+          `Showing stays near ${formatted.fullAddress}${accuracyMeters ? ` (${formatAccuracy(accuracyMeters)})` : ''}`
+        );
+      }
+    } else {
+      next.delete('locLabel');
+      next.delete('locFull');
+      toast.info('Showing stays near your detected coordinates.');
+    }
     next.set('page', '1');
     setSearchParams(next);
   };
@@ -418,15 +452,18 @@ export default function ExplorePage() {
           <div className="flex items-center">
             <button
               type="button"
-              onClick={() => navigate('/')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] px-3.5 py-1.5 text-xs cursor-pointer"
+              onClick={() => (openCityModal ? openCityModal() : navigate('/'))}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#16362C] border border-[#2D4D42] px-3.5 py-1.5 text-xs cursor-pointer max-w-full"
             >
-              <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
-              <span className="text-[#ABCEC0]">Exploring in</span>
-              <span className="font-heading font-semibold text-white">
-                {filters.city || (hasRadius ? defaultCity || 'Near You' : hasGeoBounds ? 'Map Area' : 'All Cities')}
+              <MapPin className="w-3.5 h-3.5 text-[#02D8B4] shrink-0" />
+              <span className="text-[#ABCEC0] shrink-0">Exploring in</span>
+              <span className="font-heading font-semibold text-white truncate max-w-[180px]">
+                {locLabel ||
+                  (hasRadius
+                    ? storedLocation?.shortLabel || defaultCity || 'Near You'
+                    : filters.city || storedLocation?.shortLabel || (hasGeoBounds ? 'Map Area' : 'All Cities'))}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#ABCEC0]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#ABCEC0] shrink-0" />
             </button>
           </div>
 
@@ -592,11 +629,17 @@ export default function ExplorePage() {
                 </span>
                 <h2 className="font-heading text-xl font-semibold text-[#06281F]">
                   {hasRadius
-                    ? `Stays near ${locLabel || defaultCity || 'your location'}`
+                    ? `Stays near ${locLabel || storedLocation?.shortLabel || defaultCity || 'your location'}`
                     : hasGeoBounds
                       ? 'Stays in this map area'
                       : `Stays in ${filters.q || filters.city || 'India'}`}
                 </h2>
+                {hasRadius && (locFull || storedLocation?.fullAddress) && (
+                  <p className="text-xs text-[#52655F] flex items-center gap-1.5 mt-0.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
+                    <span>{locFull || storedLocation?.fullAddress}</span>
+                  </p>
+                )}
                 <p className="text-xs text-[#52655F] tabular-nums">
                   {meta.total === 1 ? '1 stay found' : `${meta.total} stays found`}
                 </p>

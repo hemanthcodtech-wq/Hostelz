@@ -15,7 +15,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useAppStore } from '../store/useAppStore';
 import { authService } from '../services/auth.service';
 import { mapsService } from '../services/maps.service';
-import { formatAccuracy, getAccurateCurrentPosition } from '../utils/geolocation';
+import { formatAccuracy, formatPlaceLocation, getAccurateCurrentPosition } from '../utils/geolocation';
 import BrandHeader from '../components/common/BrandHeader';
 import PortalTopHeader from '../components/common/PortalTopHeader';
 import PortalWaveFooter from '../components/common/PortalWaveFooter';
@@ -170,8 +170,9 @@ export default function CustomerLayout() {
   const location = useLocation();
   const { t, i18n } = useTranslation();
   const user = useAuthStore((s) => s.user);
-  const { city, setCity } = useAppStore();
+  const { city, location: currentLocation, setCity, setDetectedLocation } = useAppStore();
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [detectingLocation, setDetectingLocation] = useState(false);
   const [hideMobileNavOverride, setHideMobileNavOverride] = useState(false);
 
   const isTopLevelTab =
@@ -206,8 +207,9 @@ export default function CustomerLayout() {
   const handleUseGeo = async () => {
     if (!('geolocation' in navigator)) {
       toast.error('Geolocation is not supported by your browser.');
-      return;
+      return false;
     }
+    setDetectingLocation(true);
     const toastId = toast.loading('Detecting your current location...');
     try {
       const { lat, lng, accuracyMeters, isApproximate } = await getAccurateCurrentPosition();
@@ -217,33 +219,69 @@ export default function CustomerLayout() {
       } catch {
         // Keep GPS coordinates even if reverse geocoding is unavailable
       }
-      const detectedCity = place?.city || place?.locality || '';
-      if (detectedCity) setCity(detectedCity);
-      const locLabel = place?.locality || detectedCity || '';
-      const label =
-        place?.locality && place?.city
-          ? `${place.locality}, ${place.city}`
-          : locLabel || 'your location';
-      if (isApproximate) {
-        toast.warning(
-          `Approximate device location (${formatAccuracy(accuracyMeters)} — ${label}). Type your exact area in Search if needed.`,
-          { id: toastId, duration: 7000 }
-        );
+      const formatted = formatPlaceLocation(place);
+      const qs = new URLSearchParams({ lat: String(lat), lng: String(lng) });
+      if (accuracyMeters) qs.set('acc', String(accuracyMeters));
+
+      if (formatted) {
+        setDetectedLocation({
+          ...formatted,
+          lat,
+          lng,
+          accuracyMeters,
+          source: 'gps',
+        });
+        qs.set('locLabel', formatted.shortLabel);
+        qs.set('locFull', formatted.fullAddress);
+        if (isApproximate) {
+          toast.warning(
+            `Approximate device location (${formatAccuracy(accuracyMeters)}): ${formatted.fullAddress}. Search your exact area if needed.`,
+            { id: toastId, duration: 7000 }
+          );
+        } else {
+          toast.success(
+            `Location: ${formatted.fullAddress}${accuracyMeters ? ` (${formatAccuracy(accuracyMeters)})` : ''}`,
+            { id: toastId }
+          );
+        }
       } else {
-        toast.success(
-          `Showing stays near ${label}${accuracyMeters ? ` (${formatAccuracy(accuracyMeters)})` : ''}`,
+        toast.info(
+          'Showing stays near your detected coordinates (address details unavailable).',
           { id: toastId }
         );
       }
-      const qs = new URLSearchParams({ lat: String(lat), lng: String(lng) });
-      if (locLabel) qs.set('locLabel', locLabel);
-      if (accuracyMeters) qs.set('acc', String(accuracyMeters));
       navigate(`/explore?${qs.toString()}`);
+      return true;
     } catch {
       toast.error(
         'Location access denied or unavailable. Please allow location permission in your browser.',
         { id: toastId }
       );
+      return false;
+    } finally {
+      setDetectingLocation(false);
+    }
+  };
+
+  const handleSelectLocation = (place) => {
+    const formatted = formatPlaceLocation(place);
+    if (!formatted) return;
+    if (formatted.lat !== null && formatted.lng !== null) {
+      setDetectedLocation({
+        ...formatted,
+        source: 'search',
+      });
+      toast.success(`Showing stays near ${formatted.fullAddress}`);
+      const qs = new URLSearchParams({
+        lat: String(formatted.lat),
+        lng: String(formatted.lng),
+        locLabel: formatted.shortLabel,
+        locFull: formatted.fullAddress,
+      });
+      navigate(`/explore?${qs.toString()}`);
+    } else if (formatted.city) {
+      setCity(formatted.city);
+      navigate(`/explore?city=${encodeURIComponent(formatted.city)}`);
     }
   };
 
@@ -276,11 +314,12 @@ export default function CustomerLayout() {
           <button
             type="button"
             onClick={() => setCityModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold transition cursor-pointer"
+            title={currentLocation?.fullAddress || city}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold transition cursor-pointer max-w-[220px]"
           >
-            <MapPin className="w-3.5 h-3.5 text-[#A3E635]" />
-            <span>{city}</span>
-            <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+            <MapPin className="w-3.5 h-3.5 text-[#A3E635] shrink-0" />
+            <span className="truncate">{currentLocation?.shortLabel || city}</span>
+            <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
           </button>
         )}
         rightSlot={(
@@ -379,7 +418,10 @@ export default function CustomerLayout() {
       <CityPickerModal
         open={cityModalOpen}
         currentCity={city}
+        currentLocation={currentLocation}
+        detectingLocation={detectingLocation}
         onSelectCity={setCity}
+        onSelectLocation={handleSelectLocation}
         onUseCurrentLocation={handleUseGeo}
         onClose={() => setCityModalOpen(false)}
       />

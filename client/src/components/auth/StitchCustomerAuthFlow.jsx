@@ -27,7 +27,7 @@ import HostelzzzLogo from '../common/HostelzzzLogo';
 import { appEnv } from '../../config/env';
 import { authService } from '../../services/auth.service';
 import { mapsService } from '../../services/maps.service';
-import { formatAccuracy, getAccurateCurrentPosition } from '../../utils/geolocation';
+import { formatAccuracy, formatPlaceLocation, getAccurateCurrentPosition } from '../../utils/geolocation';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
@@ -379,18 +379,28 @@ export default function StitchCustomerAuthFlow({
       } catch {
         // Keep GPS coordinates even if reverse geocoding is unavailable
       }
-      const detectedCity = place?.city || place?.locality || selectedCity || 'Hyderabad';
-      const locLabel = place?.locality || detectedCity;
+      const formatted = formatPlaceLocation(place);
+      const detectedCity = formatted?.city || selectedCity || 'Hyderabad';
       setSelectedCity(detectedCity);
-      setCity(detectedCity);
+      if (formatted) {
+        useAppStore.getState().setDetectedLocation({
+          ...formatted,
+          lat,
+          lng,
+          accuracyMeters,
+          source: 'gps',
+        });
+      } else {
+        setCity(detectedCity);
+      }
       completeOnboarding();
       if (useAuthStore.getState().accessToken) {
         authService.updateProfile({ preferredCity: detectedCity }).catch(() => {});
       }
-      const label = place?.locality && place?.city ? `${place.locality}, ${place.city}` : detectedCity;
+      const label = formatted?.fullAddress || detectedCity;
       if (isApproximate) {
         toast.warning(
-          `Approximate device location (${formatAccuracy(accuracyMeters)} — ${label}). You can search your exact area on Explore.`
+          `Approximate device location (${formatAccuracy(accuracyMeters)}): ${label}. You can search your exact area on Explore.`
         );
       } else {
         toast.success(
@@ -398,7 +408,8 @@ export default function StitchCustomerAuthFlow({
         );
       }
       const qs = new URLSearchParams({ lat: String(lat), lng: String(lng) });
-      if (locLabel) qs.set('locLabel', locLabel);
+      if (formatted?.shortLabel) qs.set('locLabel', formatted.shortLabel);
+      if (formatted?.fullAddress) qs.set('locFull', formatted.fullAddress);
       if (accuracyMeters) qs.set('acc', String(accuracyMeters));
       if (onComplete) onComplete();
       navigate(`/explore?${qs.toString()}`, { replace: true });

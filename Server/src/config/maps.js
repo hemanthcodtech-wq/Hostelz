@@ -4,6 +4,57 @@ import { serviceUnavailable } from '../utils/ApiError.js';
 export const DEFAULT_MAP_CENTER = [78.4867, 17.385]; // [lng, lat] Hyderabad
 
 const VALID_PROFILES = new Set(['driving', 'walking', 'cycling']);
+const NOMINATIM_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': 'Hostelzzz/1.0 (https://hostelzzz.in)',
+};
+
+function buildCompleteAddress({
+  name = '',
+  locality = '',
+  city = '',
+  state = '',
+  pincode = '',
+  country = '',
+  rawFullAddress = '',
+} = {}) {
+  const cleanRaw = String(rawFullAddress || '').trim();
+  const cleanLocality = String(locality || '').trim();
+  const cleanState = String(state || '').trim();
+
+  if (cleanRaw) {
+    const rawLower = cleanRaw.toLowerCase();
+    const hasLocality = !cleanLocality || rawLower.includes(cleanLocality.toLowerCase());
+    const hasState = !cleanState || rawLower.includes(cleanState.toLowerCase());
+    if (hasLocality && hasState) {
+      return cleanRaw;
+    }
+  }
+
+  const statePin = [cleanState, String(pincode || '').trim()].filter(Boolean).join(' ');
+  const candidates = [
+    String(name || '').trim(),
+    cleanLocality,
+    String(city || '').trim(),
+    statePin,
+    String(country || '').trim(),
+  ].filter(Boolean);
+
+  const kept = [];
+  const keptTokens = new Set();
+  for (const part of candidates) {
+    const lower = part.toLowerCase();
+    if (keptTokens.has(lower)) continue;
+    kept.push(part);
+    keptTokens.add(lower);
+    for (const token of part.split(',')) {
+      const t = token.trim().toLowerCase();
+      if (t) keptTokens.add(t);
+    }
+  }
+
+  return kept.join(', ') || cleanRaw;
+}
 
 export function getMapboxServerToken() {
   return env.MAPS_API_KEY || env.MAPBOX_PUBLIC_TOKEN || '';
@@ -48,10 +99,16 @@ export function normalizeMapboxFeature(feature) {
   const pincode = ctx.postcode?.name || '';
   const country = ctx.country?.name || '';
   const name = props.name || props.name_preferred || locality || city || '';
-  const fullAddress =
-    props.full_address ||
-    props.place_formatted ||
-    [name, locality, city, state, pincode].filter(Boolean).join(', ');
+  const rawFullAddress = props.full_address || props.place_formatted || '';
+  const fullAddress = buildCompleteAddress({
+    name,
+    locality,
+    city,
+    state,
+    pincode,
+    country,
+    rawFullAddress,
+  });
 
   return {
     placeId: feature.id || props.mapbox_id || '',
@@ -66,6 +123,102 @@ export function normalizeMapboxFeature(feature) {
     lng,
     lat,
   };
+}
+
+function normalizeNominatimFeature(item) {
+  if (!item || typeof item !== 'object') return null;
+  const lat = Number(item.lat);
+  const lng = Number(item.lon);
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+
+  const addr = item.address || {};
+  const name =
+    addr.amenity ||
+    addr.building ||
+    addr.road ||
+    addr.neighbourhood ||
+    addr.suburb ||
+    item.name ||
+    '';
+  const locality =
+    addr.neighbourhood ||
+    addr.residential ||
+    addr.suburb ||
+    addr.quarter ||
+    addr.village ||
+    addr.town ||
+    '';
+  const city =
+    addr.city ||
+    addr.town ||
+    addr.municipality ||
+    addr.state_district ||
+    '';
+  const state = addr.state || '';
+  const pincode = addr.postcode || '';
+  const country = addr.country || '';
+  const fullAddress = buildCompleteAddress({
+    name,
+    locality,
+    city,
+    state,
+    pincode,
+    country,
+  });
+
+  return {
+    placeId: String(item.place_id || item.osm_id || ''),
+    name,
+    fullAddress,
+    locality,
+    city,
+    state,
+    pincode,
+    country,
+    coordinates: [lng, lat],
+    lng,
+    lat,
+  };
+}
+
+async function fetchNominatimJson(url) {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(8000),
+    headers: NOMINATIM_HEADERS,
+  });
+  if (!response.ok) {
+    const err = new Error(`Nominatim API error (${response.status})`);
+    err.status = response.status;
+    throw err;
+  }
+  return response.json();
+}
+
+async function nominatimForward({ query, country = 'IN', limit = 5 } = {}) {
+  const clampedLimit = Math.min(Math.max(Number(limit) || 5, 1), 10);
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('q', query);
+  url.searchParams.set('addressdetails', '1');
+  url.searchParams.set('limit', String(clampedLimit));
+  url.searchParams.set('accept-language', 'en');
+  if (country) url.searchParams.set('countrycodes', String(country).toLowerCase());
+
+  const data = await fetchNominatimJson(url.toString());
+  const items = Array.isArray(data) ? data : [];
+  return items.map(normalizeNominatimFeature).filter(Boolean);
+}
+
+async function nominatimReverse({ lng, lat } = {}) {
+  const url = new URL('https://nominatim.openstreetmap.org/reverse');
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('lat', String(lat));
+  url.searchParams.set('lon', String(lng));
+  url.searchParams.set('addressdetails', '1');
+  url.searchParams.set('accept-language', 'en');
+
+  const data = await fetchNominatimJson(url.toString());
+  return normalizeNominatimFeature(data) || null;
 }
 
 async function fetchMapboxJson(url) {
@@ -101,13 +254,17 @@ export async function geocodeForward({
   limit = 5,
   types,
 } = {}) {
-  const token = getMapboxServerToken();
-  if (!token) {
-    throw serviceUnavailable('Mapbox is not configured', 'MAPS_NOT_CONFIGURED');
-  }
-
   const trimmed = String(query || '').trim();
   if (!trimmed) return [];
+
+  const token = getMapboxServerToken();
+  if (!token) {
+    try {
+      return await nominatimForward({ query: trimmed, country, limit });
+    } catch {
+      throw serviceUnavailable('Mapbox is not configured', 'MAPS_NOT_CONFIGURED');
+    }
+  }
 
   const clampedLimit = Math.min(Math.max(Number(limit) || 5, 1), 10);
   const url = new URL('https://api.mapbox.com/search/geocode/v6/forward');
@@ -129,14 +286,18 @@ export async function geocodeForward({
 }
 
 export async function geocodeReverse({ lng, lat, limit = 1 } = {}) {
-  const token = getMapboxServerToken();
-  if (!token) {
-    throw serviceUnavailable('Mapbox is not configured', 'MAPS_NOT_CONFIGURED');
-  }
-
   const numLng = Number(lng);
   const numLat = Number(lat);
   if (!Number.isFinite(numLng) || !Number.isFinite(numLat)) return null;
+
+  const token = getMapboxServerToken();
+  if (!token) {
+    try {
+      return await nominatimReverse({ lng: numLng, lat: numLat });
+    } catch {
+      throw serviceUnavailable('Mapbox is not configured', 'MAPS_NOT_CONFIGURED');
+    }
+  }
 
   const clampedLimit = Math.min(Math.max(Number(limit) || 1, 1), 5);
   const url = new URL('https://api.mapbox.com/search/geocode/v6/reverse');

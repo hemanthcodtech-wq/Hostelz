@@ -7,6 +7,59 @@ export function formatAccuracy(meters) {
   return `±${Math.round(num)} m`;
 }
 
+export function formatPlaceLocation(place) {
+  if (!place || typeof place !== 'object') return null;
+
+  const name = String(place.name || '').trim();
+  const locality = String(place.locality || '').trim();
+  const city = String(place.city || '').trim();
+  const state = String(place.state || '').trim();
+  const pincode = String(place.pincode || '').trim();
+
+  let shortLabel;
+  if (locality && city && locality.toLowerCase() !== city.toLowerCase()) {
+    shortLabel = `${locality}, ${city}`;
+  } else if (name && city && name.toLowerCase() !== city.toLowerCase()) {
+    shortLabel = `${name}, ${city}`;
+  } else {
+    shortLabel = locality || city || name || 'Your location';
+  }
+
+  const statePin = [state, pincode].filter(Boolean).join(' ');
+  const candidates = [name, locality, city, statePin].filter(Boolean);
+  const kept = [];
+  const keptTokens = new Set();
+  for (const part of candidates) {
+    const lower = part.toLowerCase();
+    if (keptTokens.has(lower)) continue;
+    kept.push(part);
+    keptTokens.add(lower);
+    for (const token of part.split(',')) {
+      const t = token.trim().toLowerCase();
+      if (t) keptTokens.add(t);
+    }
+  }
+
+  const fullAddress = kept.join(', ') || String(place.fullAddress || '').trim() || shortLabel;
+
+  const rawLat = place.lat ?? place.coordinates?.[1];
+  const rawLng = place.lng ?? place.coordinates?.[0];
+  const lat = Number.isFinite(Number(rawLat)) ? Number(rawLat) : null;
+  const lng = Number.isFinite(Number(rawLng)) ? Number(rawLng) : null;
+
+  return {
+    shortLabel,
+    fullAddress,
+    name,
+    locality,
+    city: city || locality || '',
+    state,
+    pincode,
+    lat,
+    lng,
+  };
+}
+
 function buildResult(position) {
   const lat = Number(position.coords.latitude.toFixed(6));
   const lng = Number(position.coords.longitude.toFixed(6));

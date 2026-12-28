@@ -62,6 +62,7 @@ export default function HomePage() {
   const queryClient = useQueryClient();
   const { openCityModal } = useOutletContext() || {};
   const city = useAppStore((s) => s.city);
+  const currentLocation = useAppStore((s) => s.location);
   const user = useAuthStore((s) => s.user);
   const [searchText, setSearchText] = useState('');
   const [activeCategory, setActiveCategory] = useState('ALL');
@@ -131,12 +132,14 @@ export default function HomePage() {
           <button
             type="button"
             onClick={openCityModal}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ABCEC0] cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ABCEC0] cursor-pointer min-w-0 max-w-full"
           >
-            <MapPin className="w-3.5 h-3.5 text-[#02D8B4]" />
-            <span>Exploring in</span>
-            <span className="font-semibold text-white">{city}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#02D8B4]" />
+            <MapPin className="w-3.5 h-3.5 text-[#02D8B4] shrink-0" />
+            <span className="shrink-0">Exploring in</span>
+            <span className="font-semibold text-white truncate max-w-[180px]">
+              {currentLocation?.shortLabel || city}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-[#02D8B4] shrink-0" />
           </button>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -318,13 +321,32 @@ export default function HomePage() {
 
         {/* Explore Stays in Selected City */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
-              Explore stays in {city}
-            </h2>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
+                {currentLocation
+                  ? `Explore stays near ${currentLocation.shortLabel}`
+                  : `Explore stays in ${city}`}
+              </h2>
+              {currentLocation?.fullAddress && (
+                <p className="text-xs text-[#52655F] flex items-center gap-1.5 mt-0.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
+                  <span className="truncate">{currentLocation.fullAddress}</span>
+                  {openCityModal && (
+                    <button
+                      type="button"
+                      onClick={openCityModal}
+                      className="text-[#006A62] font-medium hover:underline shrink-0 cursor-pointer"
+                    >
+                      Change
+                    </button>
+                  )}
+                </p>
+              )}
+            </div>
             <Link
               to={`/explore?city=${encodeURIComponent(city)}`}
-              className="inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-[#006A62] hover:underline"
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-[#006A62] hover:underline shrink-0"
             >
               {t('viewAll') || 'View all'} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
