@@ -9,7 +9,7 @@ import OrganizationMembership from '../models/OrganizationMembership.js';
 import Brand from '../models/Brand.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import Subscription from '../models/Subscription.js';
-import { ROLES } from '../constants/index.js';
+import { OWNER_PORTAL_ROLES, ROLES } from '../constants/index.js';
 import {
   badRequest,
   conflict,
@@ -298,6 +298,26 @@ export async function loginWithPassword({ identifier, password, mfaCode, portal 
     const isAdminUser = user.roles.some((r) => r === ROLES.SUPER_ADMIN || r.startsWith('PLATFORM_'));
     if (!isAdminUser) {
       throw forbidden('Platform admin privileges required', 'ADMIN_ACCESS_REQUIRED');
+    }
+  }
+
+  if (portal === 'OWNER') {
+    const hasOwnerRole = user.roles.some((r) => OWNER_PORTAL_ROLES.includes(r));
+    let hasOwnerMembership = false;
+    if (!hasOwnerRole) {
+      hasOwnerMembership = Boolean(
+        await OrganizationMembership.exists({
+          user: user._id,
+          status: 'ACTIVE',
+          role: { $in: OWNER_PORTAL_ROLES },
+        })
+      );
+    }
+    if (!hasOwnerRole && !hasOwnerMembership) {
+      throw forbidden(
+        'No property owner workspace found for this account. Register your property or sign in as a Customer.',
+        'OWNER_ACCESS_REQUIRED'
+      );
     }
   }
 

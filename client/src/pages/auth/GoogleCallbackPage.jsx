@@ -49,10 +49,23 @@ export default function GoogleCallbackPage() {
 
         const roles = data.user.roles || [];
         const hasMembership = (data.memberships || []).length > 0;
-        if (roles.includes('SUPER_ADMIN') || roles.some((r) => r.startsWith('PLATFORM_'))) {
-          navigate('/admin/dashboard', { replace: true });
-        } else if (hasMembership || roles.some((r) => OWNER_ROLES.includes(r))) {
-          navigate('/owner/dashboard', { replace: true });
+        const isAdmin = roles.includes('SUPER_ADMIN') || roles.some((r) => r.startsWith('PLATFORM_'));
+        const isOwner = hasMembership || roles.some((r) => OWNER_ROLES.includes(r));
+
+        if (portal === 'ADMIN') {
+          if (isAdmin) {
+            navigate('/admin/dashboard', { replace: true });
+          } else {
+            toast.error('Platform admin privileges required for Admin portal.');
+            navigate('/', { replace: true });
+          }
+        } else if (portal === 'OWNER') {
+          if (isOwner) {
+            navigate('/owner/dashboard', { replace: true });
+          } else {
+            toast.info('Complete your property setup to access the Owner portal.');
+            navigate('/owner/register', { replace: true });
+          }
         } else {
           navigate('/', { replace: true });
         }

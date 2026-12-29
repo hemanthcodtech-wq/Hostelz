@@ -10,17 +10,25 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
+  Clock,
   Compass,
+  Eye,
+  EyeOff,
   Globe,
+  IndianRupee,
   Info,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   Navigation,
   Phone,
   Search,
+  ShieldCheck,
   Sparkles,
   User,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import HostelzzzLogo from '../common/HostelzzzLogo';
@@ -64,14 +72,16 @@ function isValidEmail(value) {
 }
 
 /**
- * Complete Stitch HZ-RES-002-V2 -> HZ-RES-007 Customer Registration & Login Flow
- * Powered by Email OTP + SMTP delivery via backend API.
+ * Complete Stitch HZ-RES-002-V2 -> HZ-RES-007 Auth Flow with Role Selection (Customer vs Owner)
+ * Customer: Email OTP + SMTP delivery via backend API.
+ * Owner: Email/Mobile + Password login via backend API (or Owner registration).
  */
 export default function StitchCustomerAuthFlow({
   initialStep = 'welcome', // 'welcome' | 'language' | 'email' | 'otp' | 'profile' | 'location'
+  initialRole = 'CUSTOMER', // 'CUSTOMER' | 'OWNER'
   onComplete,
   onExploreGuest,
-  embedded = false, // true when rendered inside /login or /register
+  embedded = false, // true when rendered inside /login or /owner/login or /register
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -82,8 +92,14 @@ export default function StitchCustomerAuthFlow({
   const normalizedInitialStep = initialStep === 'phone' ? 'email' : initialStep;
 
   const [step, setStep] = useState(normalizedInitialStep);
+  const [selectedRole, setSelectedRole] = useState(initialRole);
   const [selectedLang, setSelectedLang] = useState(i18n.language || 'en');
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [email, setEmail] = useState('');
+  const [ownerIdentifier, setOwnerIdentifier] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
+  const [isSigningInOwner, setIsSigningInOwner] = useState(false);
   const [phone, setPhone] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [resendSeconds, setResendSeconds] = useState(30);
@@ -99,6 +115,27 @@ export default function StitchCustomerAuthFlow({
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
 
   const otpRefs = useRef([]);
+  const langMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return undefined;
+    const handleOutsideClick = (event) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(event.target)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [langMenuOpen]);
 
   const capabilitiesQuery = useQuery({
     queryKey: ['auth', 'capabilities'],
@@ -128,8 +165,77 @@ export default function StitchCustomerAuthFlow({
 
   const handleLanguagePick = (code) => {
     setSelectedLang(code);
+    setLangMenuOpen(false);
     i18n.changeLanguage(code);
     localStorage.setItem('hz_lang', code);
+  };
+
+  const navigateOutOfAuth = (targetPath, options) => {
+    completeOnboarding();
+    navigate(targetPath, options);
+  };
+
+  const getFromPath = () => {
+    const fromState = location.state?.from;
+    return fromState?.pathname
+      ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}`
+      : '';
+  };
+
+  const handleOwnerLogin = async (e) => {
+    e.preventDefault();
+    const cleanIdentifier = ownerIdentifier.trim();
+    if (cleanIdentifier.length < 3) {
+      toast.error('Please enter your owner email or mobile number.');
+      return;
+    }
+    if (!ownerPassword) {
+      toast.error('Please enter your password.');
+      return;
+    }
+
+    setIsSigningInOwner(true);
+    try {
+      const data = await authService.login({
+        identifier: cleanIdentifier,
+        password: ownerPassword,
+        portal: 'OWNER',
+      });
+      if (data.mfaRequired) {
+        toast.info('Two-factor authentication is enabled for this account. Please complete MFA verification.');
+        return;
+      }
+      const roles = data.user?.roles || [];
+      const memberships = data.memberships || [];
+      const hasOwnerAccess =
+        roles.some((r) => OWNER_PORTAL_ROLES.includes(r)) ||
+        memberships.some((m) => OWNER_PORTAL_ROLES.includes(m.role));
+
+      if (!hasOwnerAccess) {
+        toast.error(
+          'No property owner workspace found for this account. Register your property or sign in as a Customer.'
+        );
+        return;
+      }
+
+      setAuth({
+        user: data.user,
+        memberships,
+        accessToken: data.accessToken,
+      });
+      completeOnboarding();
+      toast.success(`Welcome back, ${data.user?.fullName || 'Partner'}!`);
+      const fromPath = getFromPath();
+      if (fromPath && fromPath.startsWith('/owner')) {
+        navigate(fromPath, { replace: true });
+      } else {
+        navigate('/owner/dashboard', { replace: true });
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Owner sign-in failed.'));
+    } finally {
+      setIsSigningInOwner(false);
+    }
   };
 
   const handleGuestExplore = () => {
@@ -275,14 +381,9 @@ export default function StitchCustomerAuthFlow({
       completeOnboarding();
       toast.success(`Welcome back, ${data.user?.fullName || 'there'}!`);
 
-      const roles = data.user?.roles || [];
-      const from = location.state?.from?.pathname;
-      if (roles.includes('SUPER_ADMIN') || roles.some((r) => r.startsWith('PLATFORM_'))) {
-        navigate('/admin/dashboard', { replace: true });
-      } else if (roles.some((r) => OWNER_PORTAL_ROLES.includes(r))) {
-        navigate('/owner/dashboard', { replace: true });
-      } else if (from) {
-        navigate(from, { replace: true });
+      const fromPath = getFromPath();
+      if (fromPath && !fromPath.startsWith('/owner') && !fromPath.startsWith('/admin')) {
+        navigate(fromPath, { replace: true });
       } else if (onComplete) {
         onComplete();
       } else {
@@ -609,147 +710,616 @@ export default function StitchCustomerAuthFlow({
     );
   }
 
-  // HZ-RES-004: Login / Sign Up with Email Address (Email OTP via SMTP)
+  // HZ-RES-004 (Upgraded): Role-Selection + Customer OTP / Owner Password Auth
   if (step === 'email') {
+    const isCustomer = selectedRole === 'CUSTOMER';
     const emailReady = isValidEmail(email);
+    const ownerReady = ownerIdentifier.trim().length >= 3 && ownerPassword.length > 0;
+    const googlePortal = isCustomer ? 'CUSTOMER' : 'OWNER';
+
     return (
       <div className={containerClass}>
-        <div className="px-5 pt-5 pb-6 text-white max-w-lg w-full mx-auto">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setStep('language')}
-              aria-label="Back"
-              className="p-2 -ml-2 rounded-full hover:bg-white/10 cursor-pointer"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setStep('language')}
-              className="px-3 py-1 rounded-full bg-[#16362C] border border-[#2D4D42] text-xs font-medium text-white cursor-pointer"
-            >
-              {(selectedLang || 'en').toUpperCase()}
-            </button>
-          </div>
-          <div className="mt-4 flex justify-center">
-            <HostelzzzLogo theme="dark" size="md" showTagline showCategories />
+        {/* Deep Forest Header */}
+        <div className="w-full bg-[#06281F] text-white shrink-0">
+          <div className="max-w-lg w-full mx-auto px-5 pt-5 pb-8">
+            <div className="flex items-center justify-between gap-3">
+              {/* Brand Lockup matching reference */}
+              <div className="inline-flex items-center gap-2.5 select-none">
+                <div className="w-9 h-9 rounded-xl bg-[#0D382B] border border-[#1E5344] flex items-center justify-center shrink-0">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M5 4v16M19 4v16M5 12h14"
+                      stroke="#02D8B4"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                    <rect x="7" y="8" width="4" height="3" rx="1" stroke="#FFFFFF" strokeWidth="1.4" />
+                  </svg>
+                </div>
+                <div className="leading-none">
+                  <div className="font-heading text-[22px] font-bold tracking-tight">
+                    <span className="text-white">Hostel</span>
+                    <span className="text-[#02D8B4]">zzz</span>
+                  </div>
+                  <div className="text-[11px] font-medium text-[#ABCEC0] mt-1 tracking-wide">
+                    Book · Stay · Manage
+                  </div>
+                </div>
+              </div>
+
+              {/* Language Switcher Pill */}
+              <div className="relative" ref={langMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setLangMenuOpen((open) => !open)}
+                  aria-haspopup="listbox"
+                  aria-expanded={langMenuOpen}
+                  aria-label="Select language"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#10362B] hover:bg-[#164236] border border-[#244E42] text-xs font-semibold text-white transition cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5 text-[#02D8B4]" />
+                  <span>{(selectedLang || 'en').toUpperCase()}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[#ABCEC0] transition-transform ${
+                      langMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {langMenuOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Languages"
+                    className="absolute right-0 mt-2 w-40 rounded-2xl bg-white border border-[#D2E7DF] shadow-lg py-1.5 z-30 text-[#06281F]"
+                  >
+                    {LANGUAGES.map((lang) => {
+                      const active = selectedLang === lang.code;
+                      return (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => handleLanguagePick(lang.code)}
+                          className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer ${
+                            active
+                              ? 'bg-[#E6F7F2] text-[#006A62] font-semibold'
+                              : 'hover:bg-[#F3FFF9] text-[#06281F]'
+                          }`}
+                        >
+                          <span>{lang.label}</span>
+                          {active && <Check className="w-3.5 h-3.5 text-[#006A62]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Minimal Role-Aware Line-Art Illustration */}
+            <div className="mt-6 flex justify-center">
+              {isCustomer ? (
+                <svg
+                  width="240"
+                  height="96"
+                  viewBox="0 0 240 96"
+                  fill="none"
+                  aria-hidden="true"
+                  className="max-w-full"
+                >
+                  <circle cx="118" cy="18" r="11" stroke="#4D7E70" strokeWidth="1.2" />
+                  <path
+                    d="M119.5 11.5a6.5 6.5 0 1 0 3.5 11.2 5.4 5.4 0 0 1-3.5-11.2Z"
+                    stroke="#02D8B4"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <line x1="20" y1="86" x2="220" y2="86" stroke="#1D4B3E" strokeWidth="1.5" strokeLinecap="round" />
+                  {/* Minimalist bed frame */}
+                  <path d="M58 46v40" stroke="#02D8B4" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M148 64v22" stroke="#02D8B4" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M58 76h90" stroke="#02D8B4" strokeWidth="2.2" strokeLinecap="round" />
+                  <path
+                    d="M58 67h84a6 6 0 0 1 6 6v3H58v-9Z"
+                    stroke="#02D8B4"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                  {/* Pillow */}
+                  <rect
+                    x="65"
+                    y="57"
+                    width="24"
+                    height="9"
+                    rx="4.5"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.8"
+                  />
+                  {/* Rolling suitcase */}
+                  <path
+                    d="M167 48v-5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                  <rect
+                    x="159"
+                    y="48"
+                    width="26"
+                    height="33"
+                    rx="6"
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                  />
+                  <rect
+                    x="167"
+                    y="61"
+                    width="10"
+                    height="12"
+                    rx="2.5"
+                    stroke="#02D8B4"
+                    strokeWidth="1.6"
+                  />
+                  <circle cx="165" cy="83.5" r="2" fill="#FFFFFF" />
+                  <circle cx="179" cy="83.5" r="2" fill="#FFFFFF" />
+                </svg>
+              ) : (
+                <svg
+                  width="240"
+                  height="96"
+                  viewBox="0 0 240 96"
+                  fill="none"
+                  aria-hidden="true"
+                  className="max-w-full"
+                >
+                  <line x1="20" y1="86" x2="220" y2="86" stroke="#1D4B3E" strokeWidth="1.5" strokeLinecap="round" />
+                  {/* Side wing building */}
+                  <rect x="58" y="42" width="32" height="44" rx="3" stroke="#4D7E70" strokeWidth="1.8" />
+                  <rect x="66" y="51" width="6" height="6" rx="1" stroke="#02D8B4" strokeWidth="1.4" />
+                  <rect x="76" y="51" width="6" height="6" rx="1" stroke="#02D8B4" strokeWidth="1.4" />
+                  <rect x="66" y="63" width="6" height="6" rx="1" stroke="#FFFFFF" strokeWidth="1.3" />
+                  <rect x="76" y="63" width="6" height="6" rx="1" stroke="#02D8B4" strokeWidth="1.4" />
+                  {/* Main hostel/PG tower */}
+                  <rect x="90" y="18" width="60" height="68" rx="4" stroke="#02D8B4" strokeWidth="2.2" />
+                  <line x1="106" y1="12" x2="134" y2="12" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+                  <rect x="102" y="29" width="10" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth="1.6" />
+                  <rect x="128" y="29" width="10" height="8" rx="1.5" stroke="#02D8B4" strokeWidth="1.6" />
+                  <rect x="102" y="44" width="10" height="8" rx="1.5" stroke="#02D8B4" strokeWidth="1.6" />
+                  <rect x="128" y="44" width="10" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth="1.6" />
+                  <rect x="102" y="59" width="10" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth="1.6" />
+                  <rect x="128" y="59" width="10" height="8" rx="1.5" stroke="#02D8B4" strokeWidth="1.6" />
+                  <path
+                    d="M113 86v-10a7 7 0 0 1 14 0v10"
+                    stroke="#02D8B4"
+                    strokeWidth="2"
+                  />
+                  {/* Right wing building */}
+                  <rect x="150" y="48" width="32" height="38" rx="3" stroke="#FFFFFF" strokeWidth="1.8" />
+                  <rect x="158" y="57" width="6" height="6" rx="1" stroke="#02D8B4" strokeWidth="1.4" />
+                  <rect x="168" y="57" width="6" height="6" rx="1" stroke="#02D8B4" strokeWidth="1.4" />
+                  <rect x="158" y="69" width="6" height="6" rx="1" stroke="#4D7E70" strokeWidth="1.4" />
+                  <rect x="168" y="69" width="6" height="6" rx="1" stroke="#02D8B4" strokeWidth="1.4" />
+                </svg>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex-1 bg-white rounded-t-3xl px-6 pt-7 pb-8 flex flex-col justify-between max-w-lg w-full mx-auto">
-          <form onSubmit={handleSendOtp} className="space-y-4">
+        {/* White Rounded-Top Sheet */}
+        <div className="flex-1 w-full bg-white rounded-t-[28px] -mt-3 relative z-10 flex flex-col">
+          <div className="max-w-lg w-full mx-auto px-4 sm:px-6 pt-6 pb-8 flex-1 flex flex-col justify-between">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#006A62]">
-                LET&apos;S GET STARTED
-              </p>
-              <h1 className="font-heading text-2xl font-semibold text-[#06281F] mt-1">
-                Your next stay starts here.
-              </h1>
-              <p className="text-xs text-[#52655F] mt-1.5">
-                Log in or create an account with your email address.
-              </p>
-            </div>
-
-            <div className="pt-2">
-              <label htmlFor="hz-email-input" className="block text-xs font-medium text-[#06281F] mb-1.5">
-                Email address
-              </label>
-              <div className="relative flex items-center rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus-within:border-[#006A62] focus-within:bg-white overflow-hidden transition">
-                <Mail className="w-4 h-4 text-[#006A62] ml-3.5 shrink-0 pointer-events-none" />
-                <input
-                  id="hz-email-input"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  className="flex-1 px-3 py-3 text-sm text-[#06281F] bg-transparent focus:outline-none"
-                />
-              </div>
-              <p className="mt-2 text-[11px] text-[#52655F] flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-[#008B80] shrink-0" />
-                We&apos;ll send a 6-digit verification code to your email.
-              </p>
-            </div>
-
-            {appEnv.standaloneDemo && (
-              <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between gap-2 text-[11px] text-[#06281F]">
-                <span className="inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
-                  Standalone demo mode enabled
-                </span>
+              {/* Role Selection Cards */}
+              <div
+                role="radiogroup"
+                aria-label="Select account role"
+                className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-6"
+              >
+                {/* Option 1: Customer (Default) */}
                 <button
                   type="button"
-                  onClick={() => setEmail('customer@hostelzzz.in')}
-                  className="font-semibold text-[#006A62] hover:underline shrink-0 cursor-pointer"
+                  role="radio"
+                  aria-checked={isCustomer}
+                  onClick={() => setSelectedRole('CUSTOMER')}
+                  className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer min-w-0 ${
+                    isCustomer
+                      ? 'bg-[#06281F] border-2 border-[#02D8B4] shadow-[0_6px_20px_rgba(2,216,180,0.16)]'
+                      : 'bg-white border border-[#DEE5E1] hover:border-[#9ADAC9] hover:bg-[#F7FDFB]'
+                  }`}
                 >
-                  Use demo email
+                  {isCustomer && (
+                    <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#02D8B4] text-[#06281F] flex items-center justify-center">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </span>
+                  )}
+                  <span
+                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 transition ${
+                      isCustomer
+                        ? 'bg-[#02D8B4] text-[#06281F]'
+                        : 'bg-[#E6F7F2] text-[#006A62]'
+                    }`}
+                  >
+                    <BedDouble className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </span>
+                  <span className="min-w-0 pr-3 sm:pr-4">
+                    <span
+                      className={`block font-heading text-[13px] sm:text-sm font-bold leading-snug ${
+                        isCustomer ? 'text-white' : 'text-[#06281F]'
+                      }`}
+                    >
+                      I&apos;m looking for a stay
+                    </span>
+                    <span
+                      className={`block text-[11px] sm:text-xs font-medium mt-0.5 leading-tight ${
+                        isCustomer ? 'text-[#ABCEC0]' : 'text-[#52655F]'
+                      }`}
+                    >
+                      Customer
+                    </span>
+                  </span>
+                </button>
+
+                {/* Option 2: Property Owner */}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!isCustomer}
+                  onClick={() => setSelectedRole('OWNER')}
+                  className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer min-w-0 ${
+                    !isCustomer
+                      ? 'bg-[#06281F] border-2 border-[#02D8B4] shadow-[0_6px_20px_rgba(2,216,180,0.16)]'
+                      : 'bg-white border border-[#DEE5E1] hover:border-[#9ADAC9] hover:bg-[#F7FDFB]'
+                  }`}
+                >
+                  {!isCustomer && (
+                    <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#02D8B4] text-[#06281F] flex items-center justify-center">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </span>
+                  )}
+                  <span
+                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 transition ${
+                      !isCustomer
+                        ? 'bg-[#02D8B4] text-[#06281F]'
+                        : 'bg-[#E6F7F2] text-[#006A62]'
+                    }`}
+                  >
+                    <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </span>
+                  <span className="min-w-0 pr-3 sm:pr-4">
+                    <span
+                      className={`block font-heading text-[13px] sm:text-sm font-bold leading-snug ${
+                        !isCustomer ? 'text-white' : 'text-[#06281F]'
+                      }`}
+                    >
+                      I own a property
+                    </span>
+                    <span
+                      className={`block text-[11px] sm:text-xs font-medium mt-0.5 leading-tight ${
+                        !isCustomer ? 'text-[#ABCEC0]' : 'text-[#52655F]'
+                      }`}
+                    >
+                      Owner · Hostel / PG
+                    </span>
+                  </span>
                 </button>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={!emailReady || isSendingOtp}
-              className={`w-full py-3.5 rounded-full font-medium text-sm inline-flex items-center justify-center gap-2 transition ${
-                emailReady && !isSendingOtp
-                  ? 'bg-[#006A62] hover:bg-[#005049] text-white cursor-pointer'
-                  : 'bg-[#D2E7DF] text-[#52655F] cursor-not-allowed'
-              }`}
-            >
-              {isSendingOtp ? (
+              {isCustomer ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Sending OTP...</span>
+                  {/* Customer Auth Section */}
+                  <div>
+                    <h1 className="font-heading text-2xl sm:text-[26px] font-bold text-[#06281F] tracking-tight">
+                      Find your next stay
+                    </h1>
+                    <p className="text-[13px] text-[#52655F] mt-1">
+                      Hostels, PGs and co-living near you. Free to use.
+                    </p>
+                  </div>
+
+                  {/* Soft-Mint Trust Strip */}
+                  <div className="mt-4 rounded-xl bg-[#EBF8F4] px-3 py-2.5 flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-[#06281F]">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#008073] shrink-0" />
+                      <span className="truncate">Verified</span>
+                    </span>
+                    <span className="w-px h-3.5 bg-[#CBE5DC] shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <BedDouble className="w-3.5 h-3.5 text-[#008073] shrink-0" />
+                      <span className="truncate">Live beds</span>
+                    </span>
+                    <span className="w-px h-3.5 bg-[#CBE5DC] shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <Clock className="w-3.5 h-3.5 text-[#008073] shrink-0" />
+                      <span className="truncate">3-hr hold</span>
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleSendOtp} noValidate className="mt-5 space-y-3.5">
+                    <div>
+                      <label htmlFor="hz-email-input" className="block text-sm font-semibold text-[#06281F] mb-2">
+                        Email address
+                      </label>
+                      <div className="flex items-center rounded-2xl border border-[#D4DFDB] bg-white focus-within:border-[#008073] focus-within:ring-2 focus-within:ring-[#008073]/10 overflow-hidden transition">
+                        <Mail className="w-4 h-4 text-[#008073] ml-4 shrink-0 pointer-events-none" />
+                        <input
+                          id="hz-email-input"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          className="flex-1 px-3 py-3.5 text-[15px] text-[#06281F] placeholder:text-[#7A8E87] bg-transparent focus:outline-none"
+                        />
+                      </div>
+                      <p className="mt-2.5 text-xs text-[#52655F] flex items-center gap-1.5">
+                        <Info className="w-3.5 h-3.5 text-[#52655F] shrink-0" />
+                        <span>We&apos;ll email you a 6-digit code. No password needed.</span>
+                      </p>
+                    </div>
+
+                    {appEnv.standaloneDemo && (
+                      <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between gap-2 text-[11px] text-[#06281F]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
+                          Standalone demo mode enabled
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEmail('customer@hostelzzz.in')}
+                          className="font-semibold text-[#006A62] hover:underline shrink-0 cursor-pointer"
+                        >
+                          Use demo email
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={!emailReady || isSendingOtp}
+                      className="w-full py-3.5 rounded-2xl bg-[#008073] hover:bg-[#006A62] disabled:opacity-60 disabled:cursor-not-allowed text-white font-heading font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      {isSendingOtp ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Sending OTP...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Get OTP</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+
+                    {googleOAuthEnabled && (
+                      <>
+                        <div className="my-2 flex items-center gap-3">
+                          <div className="flex-1 h-px bg-[#DEE5E1]" />
+                          <span className="text-[11px] font-medium text-[#52655F]">or</span>
+                          <div className="flex-1 h-px bg-[#DEE5E1]" />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            window.location.href = `${appEnv.apiBaseUrl}/auth/google?portal=${googlePortal}`;
+                          }}
+                          className="w-full py-3 rounded-2xl border border-[#DEE5E1] bg-white hover:bg-[#F3FFF9] text-sm font-semibold text-[#06281F] flex items-center justify-center gap-2.5 transition cursor-pointer"
+                        >
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z" />
+                            <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.6 9.7 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5c-3.7 0-6.9 2.1-8.4 4.9z" />
+                            <path fill="#FBBC05" d="M12 21.5c2.5 0 4.6-.8 6.2-2.3l-2.9-2.4c-.8.5-1.9.9-3.3.9-2.5 0-4.7-1.7-5.5-4l-3.2 2.5c1.5 3 4.7 5.3 8.7 5.3z" />
+                            <path fill="#4285F4" d="M21.1 14.2c0-.5-.1-.9-.1-1.3H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3l2.9 2.4c1.7-1.6 2.9-4.1 2.9-8z" />
+                          </svg>
+                          <span>Continue with Google</span>
+                        </button>
+                      </>
+                    )}
+                  </form>
+
+                  <div className="mt-7 text-center space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleGuestExplore}
+                      className="text-[#008073] hover:text-[#005049] font-heading font-bold text-[15px] inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Explore as guest</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <p className="text-xs text-[#52655F] max-w-xs mx-auto leading-relaxed">
+                      Log in only when you want to call or get directions to a hostel.
+                    </p>
+                  </div>
                 </>
               ) : (
                 <>
-                  <span>Get OTP</span>
-                  <ArrowRight className="w-4 h-4" />
+                  {/* Owner Auth Section */}
+                  <div>
+                    <h1 className="font-heading text-2xl sm:text-[26px] font-bold text-[#06281F] tracking-tight">
+                      Manage your property
+                    </h1>
+                    <p className="text-[13px] text-[#52655F] mt-1">
+                      Beds, bookings, residents, rent &amp; meals in one portal.
+                    </p>
+                  </div>
+
+                  {/* Soft-Mint Owner Feature Strip */}
+                  <div className="mt-4 rounded-xl bg-[#EBF8F4] px-3 py-2.5 flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-[#06281F]">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <Building2 className="w-3.5 h-3.5 text-[#008073] shrink-0" />
+                      <span className="truncate">Multi-property</span>
+                    </span>
+                    <span className="w-px h-3.5 bg-[#CBE5DC] shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <IndianRupee className="w-3.5 h-3.5 text-[#008073] shrink-0" />
+                      <span className="truncate">Rent &amp; dues</span>
+                    </span>
+                    <span className="w-px h-3.5 bg-[#CBE5DC] shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <UtensilsCrossed className="w-3.5 h-3.5 text-[#008073] shrink-0" />
+                      <span className="truncate">Meal RSVP</span>
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleOwnerLogin} noValidate className="mt-5 space-y-3.5">
+                    <div>
+                      <label htmlFor="hz-owner-identifier" className="block text-sm font-semibold text-[#06281F] mb-1.5">
+                        Owner email or mobile
+                      </label>
+                      <div className="flex items-center rounded-2xl border border-[#D4DFDB] bg-white focus-within:border-[#008073] focus-within:ring-2 focus-within:ring-[#008073]/10 overflow-hidden transition">
+                        <Mail className="w-4 h-4 text-[#008073] ml-4 shrink-0 pointer-events-none" />
+                        <input
+                          id="hz-owner-identifier"
+                          type="text"
+                          autoComplete="username"
+                          required
+                          value={ownerIdentifier}
+                          onChange={(e) => setOwnerIdentifier(e.target.value)}
+                          placeholder="owner@yourhostel.in or mobile"
+                          className="flex-1 px-3 py-3.5 text-[15px] text-[#06281F] placeholder:text-[#7A8E87] bg-transparent focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label htmlFor="hz-owner-password" className="block text-sm font-semibold text-[#06281F]">
+                          Password
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => navigateOutOfAuth('/forgot-password')}
+                          className="text-xs font-semibold text-[#008073] hover:underline cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                      <div className="relative flex items-center rounded-2xl border border-[#D4DFDB] bg-white focus-within:border-[#008073] focus-within:ring-2 focus-within:ring-[#008073]/10 overflow-hidden transition">
+                        <Lock className="w-4 h-4 text-[#008073] ml-4 shrink-0 pointer-events-none" />
+                        <input
+                          id="hz-owner-password"
+                          type={showOwnerPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          required
+                          value={ownerPassword}
+                          onChange={(e) => setOwnerPassword(e.target.value)}
+                          placeholder="Enter your password"
+                          className="flex-1 px-3 py-3.5 text-[15px] text-[#06281F] placeholder:text-[#7A8E87] bg-transparent focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowOwnerPassword((prev) => !prev)}
+                          aria-label={showOwnerPassword ? 'Hide password' : 'Show password'}
+                          className="px-3.5 text-[#52655F] hover:text-[#06281F] cursor-pointer"
+                        >
+                          {showOwnerPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={!ownerReady || isSigningInOwner}
+                      className="w-full py-3.5 rounded-2xl bg-[#008073] hover:bg-[#006A62] disabled:opacity-60 disabled:cursor-not-allowed text-white font-heading font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      {isSigningInOwner ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Signing in...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Sign in to Owner Portal</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+
+                    {googleOAuthEnabled && (
+                      <>
+                        <div className="my-2 flex items-center gap-3">
+                          <div className="flex-1 h-px bg-[#DEE5E1]" />
+                          <span className="text-[11px] font-medium text-[#52655F]">or</span>
+                          <div className="flex-1 h-px bg-[#DEE5E1]" />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            window.location.href = `${appEnv.apiBaseUrl}/auth/google?portal=${googlePortal}`;
+                          }}
+                          className="w-full py-3 rounded-2xl border border-[#DEE5E1] bg-white hover:bg-[#F3FFF9] text-sm font-semibold text-[#06281F] flex items-center justify-center gap-2.5 transition cursor-pointer"
+                        >
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z" />
+                            <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.6 9.7 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5c-3.7 0-6.9 2.1-8.4 4.9z" />
+                            <path fill="#FBBC05" d="M12 21.5c2.5 0 4.6-.8 6.2-2.3l-2.9-2.4c-.8.5-1.9.9-3.3.9-2.5 0-4.7-1.7-5.5-4l-3.2 2.5c1.5 3 4.7 5.3 8.7 5.3z" />
+                            <path fill="#4285F4" d="M21.1 14.2c0-.5-.1-.9-.1-1.3H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3l2.9 2.4c1.7-1.6 2.9-4.1 2.9-8z" />
+                          </svg>
+                          <span>Continue with Google</span>
+                        </button>
+                      </>
+                    )}
+
+                    {import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== 'false' && (
+                      <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between gap-2 text-[11px] text-[#06281F]">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <Sparkles className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
+                          <span className="truncate">Demo Owner (Vikram)</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOwnerIdentifier('owner@deccanstays.in');
+                            setOwnerPassword('Owner@2026');
+                          }}
+                          className="font-semibold text-[#006A62] hover:underline shrink-0 cursor-pointer"
+                        >
+                          Autofill
+                        </button>
+                      </div>
+                    )}
+                  </form>
+
+                  <div className="mt-6 text-center space-y-1.5">
+                    <div className="text-xs text-[#52655F]">New property owner?</div>
+                    <button
+                      type="button"
+                      onClick={() => navigateOutOfAuth('/owner/register')}
+                      className="text-[#008073] hover:text-[#005049] font-heading font-bold text-[15px] inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Register your hostel / PG</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <p className="text-xs text-[#52655F] max-w-xs mx-auto leading-relaxed">
+                      Includes 14-day Partner trial with beds, rent receipts &amp; food RSVP.
+                    </p>
+                  </div>
                 </>
               )}
-            </button>
+            </div>
 
-            {googleOAuthEnabled && (
-              <>
-                <div className="my-3 flex items-center gap-3">
-                  <div className="flex-1 h-px bg-[#D2E7DF]" />
-                  <span className="text-[11px] font-medium text-[#52655F]">or</span>
-                  <div className="flex-1 h-px bg-[#D2E7DF]" />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.href = `${appEnv.apiBaseUrl}/auth/google?portal=CUSTOMER`;
-                  }}
-                  className="w-full py-3 rounded-full border border-[#D2E7DF] bg-white hover:bg-[#F3FFF9] text-sm font-semibold text-[#06281F] flex items-center justify-center gap-2.5 transition cursor-pointer"
-                >
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                    <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z" />
-                    <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.6 9.7 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5c-3.7 0-6.9 2.1-8.4 4.9z" />
-                    <path fill="#FBBC05" d="M12 21.5c2.5 0 4.6-.8 6.2-2.3l-2.9-2.4c-.8.5-1.9.9-3.3.9-2.5 0-4.7-1.7-5.5-4l-3.2 2.5c1.5 3 4.7 5.3 8.7 5.3z" />
-                    <path fill="#4285F4" d="M21.1 14.2c0-.5-.1-.9-.1-1.3H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3l2.9 2.4c1.7-1.6 2.9-4.1 2.9-8z" />
-                  </svg>
-                  <span>Continue with Google</span>
-                </button>
-              </>
-            )}
-          </form>
-
-          <div className="mt-6 space-y-3 text-center">
-            <button
-              type="button"
-              onClick={handleGuestExplore}
-              className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer"
-            >
-              Explore as guest
-            </button>
-            <p className="text-[11px] text-[#52655F]">
+            {/* Shared Legal Footer */}
+            <p className="mt-8 pt-4 text-center text-xs text-[#52655F] leading-relaxed">
               By continuing, you agree to our{' '}
-              <Link to="/terms" className="underline text-[#06281F]">Terms of Service</Link> and{' '}
-              <Link to="/privacy" className="underline text-[#06281F]">Privacy Policy</Link>.
+              <Link
+                to="/terms"
+                onClick={completeOnboarding}
+                className="font-semibold text-[#008073] underline underline-offset-2"
+              >
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link
+                to="/privacy"
+                onClick={completeOnboarding}
+                className="font-semibold text-[#008073] underline underline-offset-2"
+              >
+                Privacy Policy
+              </Link>
+              .
             </p>
           </div>
         </div>

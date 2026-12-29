@@ -312,4 +312,29 @@ describe('Security & API Contract Regression Tests', () => {
     expect(refreshedBooking.status).toBe(BOOKING_STATUS.EXPIRED);
     expect(refreshedBed.status).toBe(BED_STATUS.AVAILABLE);
   });
+
+  it('rejects customer-only accounts on portal=OWNER login and allows owners', async () => {
+    const custOwnerRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        identifier: 'customer@hostelzzz.in',
+        password: 'Customer@2026',
+        portal: 'OWNER',
+      });
+    expect(custOwnerRes.status).toBe(403);
+    expect(custOwnerRes.body.code).toBe('OWNER_ACCESS_REQUIRED');
+
+    const validOwnerRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        identifier: 'owner@deccanstays.in',
+        password: 'Owner@2026',
+        portal: 'OWNER',
+      });
+    expect(validOwnerRes.status).toBe(200);
+    expect(validOwnerRes.body.data.user).toBeTruthy();
+    expect(validOwnerRes.body.data.accessToken).toBeTruthy();
+    expect(Array.isArray(validOwnerRes.body.data.memberships)).toBe(true);
+    expect(validOwnerRes.body.data.memberships.length).toBeGreaterThan(0);
+  });
 });

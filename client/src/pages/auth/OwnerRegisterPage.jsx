@@ -6,6 +6,7 @@ import { ArrowRight, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authService } from '../../services/auth.service';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useAppStore } from '../../store/useAppStore';
 import { getErrorMessage } from '../../utils/format';
 import HostelzzzLogo from '../../components/common/HostelzzzLogo';
 
@@ -32,6 +33,7 @@ export default function OwnerRegisterPage() {
     try {
       const data = await authService.registerOwner(values);
       setAuth({ user: data.user, memberships: data.memberships, accessToken: data.accessToken });
+      useAppStore.getState().completeOnboarding();
       toast.success('Owner organization created with 14-day Partner trial!');
       navigate('/owner/dashboard', { replace: true });
     } catch (err) {

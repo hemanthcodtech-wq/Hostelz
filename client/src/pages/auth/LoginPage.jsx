@@ -22,7 +22,11 @@ const schema = z.object({
 
 export default function LoginPage({ portal = 'CUSTOMER' }) {
   if (portal === 'CUSTOMER') {
-    return <StitchCustomerAuthFlow initialStep="email" embedded />;
+    return <StitchCustomerAuthFlow key="CUSTOMER" initialStep="email" initialRole="CUSTOMER" embedded />;
+  }
+
+  if (portal === 'OWNER') {
+    return <StitchCustomerAuthFlow key="OWNER" initialStep="email" initialRole="OWNER" embedded />;
   }
 
   return <PortalPasswordLogin portal={portal} />;
