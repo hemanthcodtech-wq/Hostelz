@@ -4,7 +4,8 @@ import { queryClient } from '../config/queryClient';
 import { getInitialStandaloneSession } from '../demo/standaloneApiAdapter';
 
 const initialDemo = appEnv.standaloneDemo ? getInitialStandaloneSession() : null;
-const savedDemoUserRaw = appEnv.standaloneDemo ? localStorage.getItem('hz_demo_custom_user') : null;
+const savedDemoUserRaw =
+  appEnv.standaloneDemo && initialDemo ? localStorage.getItem('hz_demo_custom_user') : null;
 let savedDemoUser = null;
 try {
   savedDemoUser = savedDemoUserRaw ? JSON.parse(savedDemoUserRaw) : null;
@@ -21,7 +22,7 @@ export const useAuthStore = create((set) => ({
   user: savedDemoUser || initialDemo?.user || null,
   memberships: initialDemo?.memberships || [],
   accessToken: initialDemo?.accessToken || null,
-  isBootstrapping: appEnv.standaloneDemo ? false : true,
+  isBootstrapping: appEnv.standaloneDemo ? false : localStorage.getItem('hz_has_session') === '1',
   activeOrganizationId: initialOrgId,
   activePropertyId: localStorage.getItem('hz_active_prop_id') || null,
 
@@ -74,6 +75,8 @@ export const useAuthStore = create((set) => ({
     localStorage.removeItem('hz_active_prop_id');
     localStorage.removeItem('hz_has_session');
     localStorage.removeItem('hz_demo_custom_user');
+    localStorage.removeItem('hz_demo_session_user_id');
+    localStorage.removeItem('hz_demo_explicit_login');
     queryClient.clear();
     set({
       user: null,

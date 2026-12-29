@@ -58,6 +58,7 @@ import { propertyService } from '../../services/property.service';
 import { bookingService } from '../../services/booking.service';
 import { residentService } from '../../services/resident.service';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useAppStore } from '../../store/useAppStore';
 import { EmptyState, PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, getErrorMessage } from '../../utils/format';
 
@@ -138,6 +139,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
     }
     setLogoutModalOpen(false);
     clearAuth();
+    useAppStore.getState().resetOnboarding();
     navigate('/login');
   };
 

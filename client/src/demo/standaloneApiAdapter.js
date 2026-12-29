@@ -1,6 +1,7 @@
 import { loadStandaloneDb, saveStandaloneDb } from './seedDatabase.js';
 
 const SESSION_KEY = 'hz_demo_session_user_id';
+const EXPLICIT_LOGIN_KEY = 'hz_demo_explicit_login';
 const DEMO_TOKEN_PREFIX = 'demo-token-';
 
 function uid(prefix = 'id') {
@@ -77,6 +78,7 @@ export function getStandaloneSessionForPortal(portal = 'CUSTOMER') {
   const found = db.users.find((u) => u.email.toLowerCase() === targetEmail) || db.users[0];
   if (!found) return null;
   localStorage.setItem(SESSION_KEY, found._id);
+  localStorage.setItem(EXPLICIT_LOGIN_KEY, '1');
   localStorage.setItem('hz_has_session', '1');
   return {
     user: sanitizeUser(found),
@@ -86,6 +88,9 @@ export function getStandaloneSessionForPortal(portal = 'CUSTOMER') {
 }
 
 export function getInitialStandaloneSession() {
+  if (localStorage.getItem(EXPLICIT_LOGIN_KEY) !== '1') {
+    return null;
+  }
   const db = loadStandaloneDb();
   const storedId = localStorage.getItem(SESSION_KEY);
   const existing = storedId ? db.users.find((u) => u._id === storedId) : null;
@@ -97,7 +102,7 @@ export function getInitialStandaloneSession() {
       accessToken: `${DEMO_TOKEN_PREFIX}${existing._id}`,
     };
   }
-  return getStandaloneSessionForPortal('CUSTOMER');
+  return null;
 }
 
 function resolveUser(db, config) {
@@ -107,11 +112,10 @@ function resolveUser(db, config) {
     return db.users.find((u) => u._id === id) || null;
   }
   const storedId = localStorage.getItem(SESSION_KEY);
-  if (storedId) {
+  if (localStorage.getItem(EXPLICIT_LOGIN_KEY) === '1' && storedId) {
     return db.users.find((u) => u._id === storedId) || null;
   }
-  // In standalone UI demo mode, auto-fallback to the default demo customer so all screens load data seamlessly
-  return db.users.find((u) => u.email === 'customer@hostelzzz.in') || db.users[0] || null;
+  return null;
 }
 
 function getUserMemberships(db, userId) {
@@ -318,10 +322,41 @@ export async function standaloneDemoAdapter(config) {
     if (found.status === 'SUSPENDED') {
       return fail(config, 403, 'Account is suspended', 'ACCOUNT_SUSPENDED');
     }
+    const memberships = getUserMemberships(db, found._id);
+    if (body.portal === 'ADMIN') {
+      const isAdminUser = (found.roles || []).some(
+        (r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_')
+      );
+      if (!isAdminUser) {
+        return fail(config, 403, 'Platform admin privileges required', 'ADMIN_ACCESS_REQUIRED');
+      }
+    }
+    if (body.portal === 'OWNER') {
+      const ownerPortalRoles = [
+        'OWNER',
+        'PROPERTY_MANAGER',
+        'WARDEN',
+        'ACCOUNTANT',
+        'KITCHEN_STAFF',
+        'HOUSEKEEPING_STAFF',
+        'MAINTENANCE_STAFF',
+      ];
+      const hasOwnerRole = (found.roles || []).some((r) => ownerPortalRoles.includes(r));
+      const hasOwnerMembership = memberships.some((m) => ownerPortalRoles.includes(m.role));
+      if (!hasOwnerRole && !hasOwnerMembership) {
+        return fail(
+          config,
+          403,
+          'No property owner workspace found for this account. Register your property or sign in as a Customer.',
+          'OWNER_ACCESS_REQUIRED'
+        );
+      }
+    }
     localStorage.setItem(SESSION_KEY, found._id);
+    localStorage.setItem(EXPLICIT_LOGIN_KEY, '1');
     return ok(config, {
       user: sanitizeUser(found),
-      memberships: getUserMemberships(db, found._id),
+      memberships,
       accessToken: `${DEMO_TOKEN_PREFIX}${found._id}`,
     });
   }
@@ -363,6 +398,7 @@ export async function standaloneDemoAdapter(config) {
     }
     saveStandaloneDb(db);
     localStorage.setItem(SESSION_KEY, newUser._id);
+    localStorage.setItem(EXPLICIT_LOGIN_KEY, '1');
     return ok(config, {
       user: sanitizeUser(newUser),
       memberships: getUserMemberships(db, newUser._id),
@@ -372,6 +408,7 @@ export async function standaloneDemoAdapter(config) {
 
   if (method === 'POST' && (path === '/auth/logout' || path === '/auth/logout-all')) {
     localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(EXPLICIT_LOGIN_KEY);
     return ok(config, { loggedOut: true });
   }
 
@@ -386,9 +423,37 @@ export async function standaloneDemoAdapter(config) {
 
   if (method === 'POST' && path === '/auth/otp/verify') {
     if ((body.code || body.otp) !== '123456') return fail(config, 400, 'Use demo OTP 123456 to verify', 'INVALID_OTP');
-    const found = db.users.find((u) => u.email.toLowerCase() === (body.identifier || '').toLowerCase()) || db.users[0];
-    localStorage.setItem(SESSION_KEY, found._id);
-    return ok(config, { verified: true, user: sanitizeUser(found), memberships: getUserMemberships(db, found._id), accessToken: `${DEMO_TOKEN_PREFIX}${found._id}` });
+    const cleanEmail = String(body.identifier || '').trim().toLowerCase();
+    let targetUser = db.users.find((u) => u.email.toLowerCase() === cleanEmail) || null;
+    let isNewUser = false;
+    if (!targetUser) {
+      targetUser = {
+        _id: uid('user'),
+        fullName: cleanEmail ? cleanEmail.split('@')[0].replace(/[._+-]+/g, ' ') : 'Hostelzzz Member',
+        email: cleanEmail || 'customer@hostelzzz.in',
+        phone: '',
+        roles: ['CUSTOMER'],
+        isEmailVerified: true,
+        isPhoneVerified: false,
+        preferredCity: 'Hyderabad',
+        preferredLanguage: body.preferredLanguage || 'en',
+        status: 'ACTIVE',
+        savedAddresses: [],
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(targetUser);
+      saveStandaloneDb(db);
+      isNewUser = true;
+    }
+    localStorage.setItem(SESSION_KEY, targetUser._id);
+    localStorage.setItem(EXPLICIT_LOGIN_KEY, '1');
+    return ok(config, {
+      verified: true,
+      isNewUser,
+      user: sanitizeUser(targetUser),
+      memberships: getUserMemberships(db, targetUser._id),
+      accessToken: `${DEMO_TOKEN_PREFIX}${targetUser._id}`,
+    });
   }
 
   if (method === 'POST' && (path === '/auth/forgot-password' || path === '/auth/reset-password')) {

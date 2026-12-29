@@ -1,5 +1,5 @@
 import { Component, useEffect } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'sonner';
@@ -62,10 +62,28 @@ class AppErrorBoundary extends Component {
   }
 }
 
+const BYPASS_ONBOARDING_PATHS = [
+  '/login',
+  '/owner/login',
+  '/admin/login',
+  '/register',
+  '/owner/register',
+  '/verify-otp',
+  '/forgot-password',
+  '/reset-password',
+  '/auth/google/callback',
+  '/splash',
+  '/terms',
+  '/privacy',
+];
+
 function AppShell() {
+  const location = useLocation();
+  const user = useAuthStore((s) => s.user);
+  const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
   const setAuth = useAuthStore((s) => s.setAuth);
   const clearAuth = useAuthStore((s) => s.clearAuth);
-  const { onboardingDone, splashVisible, completeOnboarding } = useAppStore();
+  const { splashVisible, completeOnboarding } = useAppStore();
 
   useRealtimeSync();
 
@@ -105,7 +123,10 @@ function AppShell() {
     };
   }, [setAuth, clearAuth]);
 
-  const showOnboardingOverlay = !onboardingDone && splashVisible;
+  const isBypassPath = BYPASS_ONBOARDING_PATHS.some(
+    (p) => location.pathname === p || location.pathname.startsWith(`${p}/`)
+  );
+  const showOnboardingOverlay = !isBootstrapping && !user && splashVisible && !isBypassPath;
 
   return (
     <>

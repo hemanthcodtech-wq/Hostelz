@@ -35,6 +35,7 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { appEnv } from '../config/env';
 import { useAuthStore } from '../store/useAuthStore';
+import { useAppStore } from '../store/useAppStore';
 import { authService } from '../services/auth.service';
 import { adminService } from '../services/admin.service';
 import PortalTopHeader from '../components/common/PortalTopHeader';
@@ -226,6 +227,7 @@ export default function SuperAdminLayout() {
       // ignore
     }
     clearAuth();
+    useAppStore.getState().resetOnboarding();
     navigate('/admin/login');
   };
 

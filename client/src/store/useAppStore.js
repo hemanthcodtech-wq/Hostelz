@@ -49,6 +49,11 @@ export const useAppStore = create((set) => ({
     sessionStorage.setItem('hz_splash_seen', 'true');
     set({ onboardingDone: true, splashVisible: false });
   },
+  resetOnboarding: () => {
+    localStorage.removeItem('hz_onboarding_done');
+    sessionStorage.removeItem('hz_splash_seen');
+    set({ onboardingDone: false, splashVisible: true });
+  },
   dismissSplash: () => {
     sessionStorage.setItem('hz_splash_seen', 'true');
     set({ splashVisible: false });

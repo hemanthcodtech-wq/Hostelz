@@ -40,6 +40,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { appEnv } from '../config/env';
 import { useAuthStore } from '../store/useAuthStore';
+import { useAppStore } from '../store/useAppStore';
 import { authService } from '../services/auth.service';
 import { ownerService } from '../services/owner.service';
 import PortalTopHeader from '../components/common/PortalTopHeader';
@@ -285,6 +286,7 @@ export default function OwnerLayout() {
       // ignore
     }
     clearAuth();
+    useAppStore.getState().resetOnboarding();
     navigate('/owner/login');
   };
 

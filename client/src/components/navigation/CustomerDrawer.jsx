@@ -32,6 +32,7 @@ export default function CustomerDrawer({ unreadNotifications = 0 }) {
       // Clear local auth even if server session already expired
     }
     clearAuth();
+    useAppStore.getState().resetOnboarding();
     setDrawerOpen(false);
     navigate('/login');
   };
