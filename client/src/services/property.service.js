@@ -11,5 +11,7 @@ export const propertyService = {
   listOffers: async () => (await api.get('/offers')).data.data,
   listPlans: async () => (await api.get('/plans')).data.data,
   listAmenities: async () => (await api.get('/amenities')).data.data,
+  listContentPages: async () => (await api.get('/content')).data.data,
+  getContentPage: async (slug) => (await api.get(`/content/${slug}`)).data.data,
   createReview: async (payload) => (await api.post('/reviews', payload)).data.data,
 };

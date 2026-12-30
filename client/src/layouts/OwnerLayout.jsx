@@ -162,7 +162,7 @@ function resolveOwnerMobileTitle(pathname) {
   if (pathname.startsWith('/owner/roles')) return 'Roles & access';
   if (pathname.startsWith('/owner/offers')) return 'Offers';
   if (pathname.startsWith('/owner/reports')) return 'Reports';
-  if (pathname.startsWith('/owner/subscription') || pathname.startsWith('/owner/commissions')) return 'Plans';
+  if (pathname.startsWith('/owner/subscription')) return 'Plans';
   if (pathname.startsWith('/owner/settings')) return 'Settings';
   return 'Home';
 }
@@ -609,7 +609,7 @@ export default function OwnerLayout() {
             heading: 'Ecosystem & Support',
             links: [
               { to: '/', label: 'Customer Marketplace' },
-              { to: '/owner/offers', label: 'Offers & Coupons' },
+              { to: '/owner/offers', label: 'Hostel Offers' },
               { to: '/help', label: 'Owner Help & FAQ' },
               { to: '/terms', label: 'Terms & Privacy' },
             ],

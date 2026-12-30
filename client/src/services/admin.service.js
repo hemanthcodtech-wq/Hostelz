@@ -27,6 +27,10 @@ export const adminService = {
   createSettlement: async (payload) => (await api.post('/settlements', payload)).data.data,
   updateSettlement: async (id, payload) => (await api.patch(`/settlements/${id}`, payload)).data.data,
   getFinanceOverview: async (params) => (await api.get('/admin/finance', { params })).data.data,
+  listPlatformExpenses: async (params) => (await api.get('/admin/platform-expenses', { params })).data.data,
+  createPlatformExpense: async (payload) => (await api.post('/admin/platform-expenses', payload)).data.data,
+  updatePlatformExpense: async (id, payload) => (await api.patch(`/admin/platform-expenses/${id}`, payload)).data.data,
+  deletePlatformExpense: async (id) => (await api.delete(`/admin/platform-expenses/${id}`)).data.data,
   updateTransaction: async (id, payload) => (await api.patch(`/admin/transactions/${id}`, payload)).data.data,
   decideRefund: async (refundId, decision) =>
     (await api.post(`/refunds/${refundId}/decide`, { decision })).data.data,

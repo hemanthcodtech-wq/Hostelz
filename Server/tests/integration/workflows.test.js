@@ -357,7 +357,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     expect(cap1.payment.status).toBe('PAID');
     expect(cap2.payment._id.toString()).toBe(cap1.payment._id.toString());
 
-    // 4. Owner checks in resident -> creates Stay + first-month marketplace commission
+    // 4. Owner checks in resident -> creates Stay (no new marketplace commission accrued)
     const checkInRes = await request(app)
       .post(`/api/v1/owner/bookings/${bookingId}/check-in`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -366,9 +366,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     const stayId = checkInRes.body.data.stay._id;
 
     const commission = await Commission.findOne({ booking: bookingId });
-    expect(commission).toBeTruthy();
-    expect(commission.isRecurringRentExempt).toBe(true);
-    expect(commission.baseAmountPaise).toBe(availableBed.monthlyRentPaise);
+    expect(commission).toBeNull();
 
     // 5. Resident submits checkout notice & owner settles/releases bed
     const noticeRes = await request(app)

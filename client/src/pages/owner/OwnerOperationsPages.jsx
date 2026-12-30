@@ -3178,9 +3178,9 @@ export function OwnerSettingsPage() {
         </h2>
         <div className="bg-[#F8FAF9] rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-2.5 text-xs text-[#06281F]">
           {[
-            'Bed holds expire automatically if unconfirmed within the configured hold window',
-            'Advance cancellation refunds follow the published property cancellation policy',
-            'Full refund if the property cancels a confirmed booking',
+            'Instant bed holds last 3 hours (8 AM – 9 PM IST) and expire automatically',
+            'Rent, advance, and security deposits are settled directly between owner and resident',
+            'Hostelzzz does not collect customer rent, advance, or deposit payments',
           ].map((rule) => (
             <div key={rule} className="flex items-start gap-2">
               <Check className="w-4 h-4 text-[#006A62] shrink-0 mt-0.5" />
@@ -3327,7 +3327,7 @@ export function OwnerSettingsPage() {
       <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-heading text-base font-semibold text-[#06281F]">Meals</h2>
-          <OwnerStatusBadge tone="mint">Diamond</OwnerStatusBadge>
+          <OwnerStatusBadge tone="mint">Elite</OwnerStatusBadge>
         </div>
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-[#06281F]">RSVP cut-off time</span>
@@ -3369,7 +3369,7 @@ export function OwnerSettingsPage() {
       <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-heading text-base font-semibold text-[#06281F]">Complaints</h2>
-          <OwnerStatusBadge tone="mint">Diamond</OwnerStatusBadge>
+          <OwnerStatusBadge tone="mint">Elite</OwnerStatusBadge>
         </div>
         <p className="text-xs text-[#52655F]">Response target by priority</p>
         {[

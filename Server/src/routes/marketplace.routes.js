@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import {
   createReviewCtrl,
+  getPublicContentPageCtrl,
   homeCtrl,
   listPublicAmenitiesCtrl,
+  listPublicContentPagesCtrl,
   listPublicOffersAndCouponsCtrl,
   listPublicPlansCtrl,
   listSavedPropertiesCtrl,
   propertyDetailsCtrl,
+  reportClientErrorCtrl,
   revealPropertyContactCtrl,
   searchPropertiesCtrl,
   toggleSavedPropertyCtrl,
@@ -25,6 +28,9 @@ router.get('/offers', listPublicOffersAndCouponsCtrl);
 router.get('/coupons', listPublicOffersAndCouponsCtrl);
 router.get('/plans', listPublicPlansCtrl);
 router.get('/amenities', listPublicAmenitiesCtrl);
+router.get('/content', listPublicContentPagesCtrl);
+router.get('/content/:slug', getPublicContentPageCtrl);
+router.post('/client-errors', optionalAuth, reportClientErrorCtrl);
 router.post('/reviews', requireAuth, createReviewCtrl);
 
 export default router;

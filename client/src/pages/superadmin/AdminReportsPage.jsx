@@ -6,110 +6,166 @@ import {
   CheckCircle2,
   CreditCard,
   Download,
+  Eye,
+  EyeOff,
   Landmark,
   Search,
   UserCheck,
   Users,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { adminService } from '../../services/admin.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, formatINR } from '../../utils/format';
 
 const ADMIN_REPORT_TABS = [
-  { key: 'customers', label: 'Users Report', icon: Users },
-  { key: 'owners', label: 'Clients Report', icon: Building2 },
+  { key: 'customers', label: 'Customers Report', icon: Users },
+  { key: 'owners', label: 'Owners Report', icon: Building2 },
   { key: 'residents', label: 'Residents Report', icon: UserCheck },
   { key: 'properties', label: 'Properties & Occupancy', icon: BedDouble },
-  { key: 'bookings', label: 'Bookings Report', icon: BedDouble },
+  { key: 'bookings', label: 'Holds & Bookings', icon: BedDouble },
   { key: 'subscriptions', label: 'Subscriptions Report', icon: CreditCard },
-  { key: 'commissions', label: 'Commissions & Settlements', icon: Landmark },
-  { key: 'refunds', label: 'Refunds Report', icon: Landmark },
 ];
+
+const REPORT_CITIES = ['Visakhapatnam', 'Hyderabad', 'Bengaluru', 'Pune', 'Chennai'];
+
+function maskEmail(email) {
+  if (!email || !email.includes('@')) return '—';
+  const [local, domain] = email.split('@');
+  if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
+  return `${local.slice(0, 2)}${'*'.repeat(Math.min(Math.max(local.length - 2, 3), 6))}@${domain}`;
+}
+
+function maskPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '—';
+  const last4 = digits.slice(-4);
+  return `••••••${last4}`;
+}
 
 export default function AdminReportsPage() {
   const [activeTab, setActiveTab] = useState('customers');
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [cityFilter, setCityFilter] = useState('');
+  const [revealedIds, setRevealedIds] = useState({});
+  const [revealingId, setRevealingId] = useState(null);
 
   const query = useQuery({
     queryKey: ['admin', 'resource', activeTab],
     queryFn: () => adminService.listResource(activeTab),
   });
 
+  const handleToggleReveal = async (rowId, recordLabel) => {
+    if (revealedIds[rowId]) {
+      setRevealedIds((prev) => ({ ...prev, [rowId]: false }));
+      return;
+    }
+    setRevealingId(rowId);
+    try {
+      await adminService.logAuditAction({
+        action: 'ADMIN_REVEAL_REPORT_PII',
+        resourceType: activeTab.toUpperCase(),
+        resourceId: rowId,
+        description: `Revealed masked contact details for ${recordLabel || rowId} in ${activeTab} report`,
+        metadata: { tab: activeTab },
+      });
+      setRevealedIds((prev) => ({ ...prev, [rowId]: true }));
+      toast.success('Contact revealed (logged in audit trail)');
+    } catch {
+      toast.error('Could not record audit log to reveal contact details');
+    } finally {
+      setRevealingId(null);
+    }
+  };
+
   const allItems = Array.isArray(query.data?.items) ? query.data.items : [];
   const needle = searchText.trim().toLowerCase();
 
   const normalizedRows = allItems.map((r) => {
+    const isRevealed = Boolean(revealedIds[r._id]);
     if (activeTab === 'customers') {
       return {
         id: r._id,
+        hasPii: Boolean(r.email || r.phone),
         avatar: (r.fullName || 'US').slice(0, 2).toUpperCase(),
         title: r.fullName || 'Customer',
         subTitle: `Referral: ${r.referralCode || 'HZUSER'}`,
-        contactTitle: r.email || '—',
-        contactSub: r.phone || '—',
+        contactTitle: isRevealed ? (r.email || '—') : maskEmail(r.email),
+        contactSub: isRevealed ? (r.phone || '—') : maskPhone(r.phone),
         groupTitle: (r.roles || ['CUSTOMER']).join(', '),
-        groupSub: `Preferred City: ${r.preferredCity || 'Hyderabad'}`,
+        groupSub: `Preferred City: ${r.preferredCity || 'Visakhapatnam'}`,
         metric: r.isEmailVerified ? 'Email Verified' : 'Unverified',
         metricSub: r.isPhoneVerified ? 'Phone Verified' : 'Phone Pending',
         status: r.status || 'ACTIVE',
         date: formatDateIN(r.createdAt),
+        searchRaw: `${r.email || ''} ${r.phone || ''}`,
       };
     }
     if (activeTab === 'owners') {
+      const ownerEmail = r.ownerUser?.email || '';
+      const ownerPhone = r.ownerUser?.phone || '';
       return {
         id: r._id,
+        hasPii: Boolean(ownerEmail || ownerPhone),
         avatar: (r.name || 'CL').slice(0, 2).toUpperCase(),
-        title: r.name || 'Client Org',
+        title: r.name || 'Owner Org',
         subTitle: r.legalName || r.city || 'Partner Organization',
         contactTitle: r.ownerUser?.fullName || 'Primary Owner',
-        contactSub: `${r.ownerUser?.email || '—'} • ${r.ownerUser?.phone || ''}`,
+        contactSub: `${isRevealed ? (ownerEmail || '—') : maskEmail(ownerEmail)} • ${isRevealed ? (ownerPhone || '—') : maskPhone(ownerPhone)}`,
         groupTitle: r.planName || 'Partner Plan',
         groupSub: `${r.city || 'India'} • ${r.propertiesCount ?? 0} Properties`,
         metric: r.subscriptionStatus || r.verificationStatus || 'ACTIVE',
         metricSub: `KYC: ${r.verificationStatus || 'VERIFIED'}`,
         status: r.status || 'ACTIVE',
         date: formatDateIN(r.createdAt),
+        searchRaw: `${ownerEmail} ${ownerPhone}`,
       };
     }
     if (activeTab === 'residents') {
       const name = r.resident?.fullName || r.fullName || 'Resident';
+      const phone = r.resident?.phone || r.phone || '';
       return {
         id: r._id,
+        hasPii: Boolean(phone),
         avatar: name.slice(0, 2).toUpperCase(),
         title: name,
         subTitle: r.stayNumber || r.residentCode || 'RESIDENT',
         contactTitle: r.property?.name || 'Property',
         contactSub: `Bed ${r.bed?.bedNumber || 'Allocated'}`,
-        groupTitle: r.resident?.phone || r.phone || '—',
+        groupTitle: isRevealed ? (phone || '—') : maskPhone(phone),
         groupSub: r.occupation || r.kycStatus || 'VERIFIED',
         metric: r.monthlyRentPaise ? `${formatINR(r.monthlyRentPaise)}/mo` : 'Active Stay',
         metricSub: `KYC: ${r.kycStatus || r.resident?.kycStatus || 'VERIFIED'}`,
         status: r.status || 'ACTIVE',
         date: formatDateIN(r.createdAt || r.checkInDate),
+        searchRaw: phone,
       };
     }
     if (activeTab === 'bookings') {
       const guest = r.residentDetails?.fullName || r.customer?.fullName || 'Customer';
+      const phone = r.residentDetails?.phone || r.customer?.phone || '';
       return {
         id: r._id,
+        hasPii: Boolean(phone),
         avatar: guest.slice(0, 2).toUpperCase(),
         title: r.bookingNumber || r._id,
-        subTitle: `${guest} (${r.residentDetails?.phone || r.customer?.phone || ''})`,
+        subTitle: `${guest} (${isRevealed ? (phone || '—') : maskPhone(phone)})`,
         contactTitle: r.property?.name || 'Property',
         contactSub: `Room ${r.room?.roomNumber || '—'} • Bed ${r.bed?.bedNumber || '—'}`,
         groupTitle: `Move-in ${formatDateIN(r.moveInDate)}`,
         groupSub: r.source || 'MARKETPLACE',
         metric: formatINR(r.pricing?.monthlyRentPaise),
-        metricSub: `Paid: ${formatINR(r.pricing?.paidPaise || 0)}`,
+        metricSub: 'Direct to owner',
         status: r.status || 'PENDING',
         date: formatDateIN(r.createdAt),
+        searchRaw: phone,
       };
     }
     if (activeTab === 'properties') {
       return {
         id: r._id,
+        hasPii: false,
         avatar: (r.name || 'PR').slice(0, 2).toUpperCase(),
         title: r.name,
         subTitle: `${r.locality || ''}, ${r.city || ''} • ${r.propertyType}`,
@@ -122,57 +178,26 @@ export default function AdminReportsPage() {
         metricSub: r.isFeatured ? 'Featured Listing' : 'Standard',
         status: r.verificationStatus || 'PENDING',
         date: formatDateIN(r.createdAt),
+        searchRaw: '',
       };
     }
-    if (activeTab === 'subscriptions') {
-      return {
-        id: r._id,
-        avatar: (r.organization?.name || 'SB').slice(0, 2).toUpperCase(),
-        title: r.organization?.name || 'Partner Org',
-        subTitle: `Cycle: ${r.billingCycle || 'MONTHLY'}`,
-        city: r.organization?.city || '',
-        contactTitle: r.plan?.name || 'Partner Plan',
-        contactSub: `Ends ${formatDateIN(r.currentPeriodEnd)}`,
-        groupTitle: formatINR(r.pricePaise ?? r.amountPaise),
-        groupSub: 'Subscription Billing',
-        metric: formatINR(r.pricePaise ?? r.amountPaise),
-        metricSub: r.billingCycle || 'MONTHLY',
-        status: r.status || 'ACTIVE',
-        date: formatDateIN(r.createdAt),
-      };
-    }
-    if (activeTab === 'refunds') {
-      return {
-        id: r._id,
-        avatar: 'RF',
-        title: r.refundReference || r._id,
-        subTitle: r.property?.name || 'Property',
-        city: r.property?.city || '',
-        contactTitle: r.organization?.name || 'Owner Org',
-        contactSub: r.reason || 'Booking cancellation refund',
-        groupTitle: formatINR(r.amountPaise),
-        groupSub: 'Refund Settlement',
-        metric: formatINR(r.amountPaise),
-        metricSub: 'Adjustment Applied',
-        status: r.status || 'REQUESTED',
-        date: formatDateIN(r.createdAt),
-      };
-    }
-    // commissions
+    // subscriptions
     return {
       id: r._id,
-      avatar: (r.organization?.name || 'CM').slice(0, 2).toUpperCase(),
-      title: r.commissionNumber || r._id,
-      subTitle: r.organization?.name || 'Client Org',
-      city: r.property?.city || '',
-      contactTitle: r.property?.name || 'Property',
-      contactSub: `Booking ${r.booking?.bookingNumber || '—'}`,
-      groupTitle: `Base Rent ${formatINR(r.baseAmountPaise)}`,
-      groupSub: `Rate: ${r.commissionRatePercent ?? 15}% (1st month only)`,
-      metric: formatINR(r.netCommissionPaise),
-      metricSub: 'Platform Commission',
-      status: r.status || 'ACCRUED',
+      hasPii: false,
+      avatar: (r.organization?.name || 'SB').slice(0, 2).toUpperCase(),
+      title: r.organization?.name || 'Partner Org',
+      subTitle: `Cycle: ${r.billingCycle || 'MONTHLY'}`,
+      city: r.organization?.city || '',
+      contactTitle: r.plan?.name || 'Partner Plan',
+      contactSub: `Ends ${formatDateIN(r.currentPeriodEnd)}`,
+      groupTitle: formatINR(r.pricePaise ?? r.amountPaise),
+      groupSub: `AutoPay: ${r.autoPayStatus || 'NONE'}`,
+      metric: formatINR(r.pricePaise ?? r.amountPaise),
+      metricSub: r.billingCycle || 'MONTHLY',
+      status: r.status || 'ACTIVE',
       date: formatDateIN(r.createdAt),
+      searchRaw: '',
     };
   });
 
@@ -183,7 +208,7 @@ export default function AdminReportsPage() {
     const cityOk = !cityFilter || [r.city, r.groupSub, r.subTitle].some((v) => String(v || '').toLowerCase().includes(cityFilter.toLowerCase()));
     const textOk =
       !needle ||
-      [r.title, r.subTitle, r.contactTitle, r.contactSub, r.groupTitle, r.groupSub, r.metric, r.status]
+      [r.title, r.subTitle, r.contactTitle, r.contactSub, r.groupTitle, r.groupSub, r.metric, r.status, r.searchRaw]
         .some((v) => String(v || '').toLowerCase().includes(needle));
     return statusOk && cityOk && textOk;
   });
@@ -191,14 +216,14 @@ export default function AdminReportsPage() {
   let summaryCards;
   if (activeTab === 'customers') {
     summaryCards = [
-      { label: 'Total Users', value: allItems.length, icon: Users },
+      { label: 'Total Customers', value: allItems.length, icon: Users },
       { label: 'Verified Emails', value: allItems.filter((u) => u.isEmailVerified).length, icon: CheckCircle2 },
       { label: 'Active Residents', value: allItems.filter((u) => u.roles?.includes('RESIDENT')).length, icon: UserCheck },
       { label: 'Active Status', value: allItems.filter((u) => u.status === 'ACTIVE').length, icon: CreditCard },
     ];
   } else if (activeTab === 'owners') {
     summaryCards = [
-      { label: 'Partner Clients', value: allItems.length, icon: Building2 },
+      { label: 'Owner Orgs', value: allItems.length, icon: Building2 },
       { label: 'Verified Orgs', value: allItems.filter((o) => o.verificationStatus === 'VERIFIED').length, icon: CheckCircle2 },
       { label: 'Total Properties', value: allItems.reduce((a, o) => a + (o.propertiesCount || 0), 0), icon: BedDouble },
       { label: 'Active Status', value: allItems.filter((o) => o.status === 'ACTIVE').length, icon: CreditCard },
@@ -221,45 +246,31 @@ export default function AdminReportsPage() {
     ];
   } else if (activeTab === 'bookings') {
     summaryCards = [
-      { label: 'Total Bookings', value: allItems.length, icon: BedDouble },
+      { label: 'Holds & Bookings', value: allItems.length, icon: BedDouble },
       { label: 'Checked-In', value: allItems.filter((b) => b.status === 'CHECKED_IN').length, icon: UserCheck },
-      { label: 'Confirmed/Approved', value: allItems.filter((b) => ['CONFIRMED', 'APPROVED'].includes(b.status)).length, icon: CheckCircle2 },
-      { label: 'Rent Value', value: formatINR(allItems.reduce((a, b) => a + (b.pricing?.monthlyRentPaise || 0), 0)), icon: Landmark },
-    ];
-  } else if (activeTab === 'subscriptions') {
-    summaryCards = [
-      { label: 'Subscriptions', value: allItems.length, icon: CreditCard },
-      { label: 'Active Plans', value: allItems.filter((s) => s.status === 'ACTIVE').length, icon: CheckCircle2 },
-      { label: 'Trial Accounts', value: allItems.filter((s) => s.status === 'TRIAL').length, icon: Building2 },
-      { label: 'Billing Total', value: formatINR(allItems.reduce((a, s) => a + (s.pricePaise ?? s.amountPaise ?? 0), 0)), icon: Landmark },
-    ];
-  } else if (activeTab === 'refunds') {
-    summaryCards = [
-      { label: 'Refund Cases', value: allItems.length, icon: Landmark },
-      { label: 'Pending Review', value: allItems.filter((r) => r.status === 'REQUESTED').length, icon: Users },
-      { label: 'Processed', value: allItems.filter((r) => r.status === 'PROCESSED').length, icon: CheckCircle2 },
-      { label: 'Refund Value', value: formatINR(allItems.reduce((a, r) => a + (r.amountPaise || 0), 0)), icon: CreditCard },
+      { label: 'Active Holds', value: allItems.filter((b) => ['HOLD', 'PENDING_APPROVAL'].includes(b.status)).length, icon: CheckCircle2 },
+      { label: 'Monthly Rent Value', value: formatINR(allItems.reduce((a, b) => a + (b.pricing?.monthlyRentPaise || 0), 0)), icon: Landmark },
     ];
   } else {
     summaryCards = [
-      { label: 'Commission Entries', value: allItems.length, icon: Landmark },
-      { label: 'Total Commission', value: formatINR(allItems.reduce((a, c) => a + (c.netCommissionPaise || 0), 0)), icon: CreditCard },
-      { label: 'Invoiced', value: allItems.filter((c) => c.status === 'INVOICED').length, icon: CheckCircle2 },
-      { label: 'Accrued', value: allItems.filter((c) => c.status === 'ACCRUED').length, icon: Building2 },
+      { label: 'Subscriptions', value: allItems.length, icon: CreditCard },
+      { label: 'Active Plans', value: allItems.filter((s) => s.status === 'ACTIVE').length, icon: CheckCircle2 },
+      { label: 'AutoPay Active', value: allItems.filter((s) => s.autoPayStatus === 'ACTIVE').length, icon: Building2 },
+      { label: 'Billing Total', value: formatINR(allItems.reduce((a, s) => a + (s.pricePaise ?? s.amountPaise ?? 0), 0)), icon: Landmark },
     ];
   }
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
-          Reports &amp; analytics
-        </h1>
-        <p className="text-xs text-[#52655F] mt-0.5">
-          Directory reports across users, owners, residents, bookings, subscriptions, and commissions.
-        </p>
-      </div>
+        <div>
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
+            Reports &amp; analytics
+          </h1>
+          <p className="text-xs text-[#52655F] mt-0.5">
+            Directory reports across customers, owners, residents, properties, holds &amp; bookings, and subscriptions.
+          </p>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -280,7 +291,7 @@ export default function AdminReportsPage() {
       </div>
 
       <div className="p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]">
-        Exported summary reports contain operational records only — sensitive actions are logged.
+        Emails and phone numbers are masked by default. Every row reveal and export is recorded in the audit log.
       </div>
 
       {/* Report Dataset Tabs */}
@@ -295,6 +306,7 @@ export default function AdminReportsPage() {
               onClick={() => {
                 setActiveTab(t.key);
                 setStatusFilter('ALL');
+                setRevealedIds({});
               }}
               className={`px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 active
@@ -339,7 +351,7 @@ export default function AdminReportsPage() {
                 type="search"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                placeholder="Search by name, company, email, phone, city..."
+                placeholder="Search by name, company, city..."
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F3FFF9]"
               />
             </div>
@@ -351,9 +363,9 @@ export default function AdminReportsPage() {
               className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-[#06281F] bg-[#F3FFF9]"
             >
               <option value="">All Cities</option>
-              <option value="Hyderabad">Hyderabad</option>
-              <option value="Bengaluru">Bengaluru</option>
-              <option value="Chennai">Chennai</option>
+              {REPORT_CITIES.map((city) => (
+                <option key={city} value={city}>{city}</option>
+              ))}
             </select>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -377,12 +389,12 @@ export default function AdminReportsPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-[#64748B] uppercase">
                 <tr>
-                  <th className="p-3.5">{activeTab === 'owners' ? 'Client Organization' : 'Account / Record'}</th>
+                  <th className="p-3.5">{activeTab === 'owners' ? 'Owner Organization' : 'Account / Record'}</th>
                   <th className="p-3.5">{activeTab === 'owners' ? 'Primary Contact' : 'Contact / Location'}</th>
                   <th className="p-3.5">{activeTab === 'owners' ? 'Plan & City' : 'Roles & Segment'}</th>
-                  <th className="p-3.5">{activeTab === 'commissions' || activeTab === 'bookings' ? 'Amount' : 'Verification / Metric'}</th>
+                  <th className="p-3.5">{activeTab === 'bookings' ? 'Amount' : 'Verification / Metric'}</th>
                   <th className="p-3.5">Status</th>
-                  <th className="p-3.5 text-right">Date</th>
+                  <th className="p-3.5 text-right">Date &amp; Privacy</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -422,7 +434,20 @@ export default function AdminReportsPage() {
                         {r.status}
                       </span>
                     </td>
-                    <td className="p-3.5 text-right text-[#64748B]">{r.date}</td>
+                    <td className="p-3.5 text-right text-[#64748B]">
+                      <div>{r.date}</div>
+                      {r.hasPii && (
+                        <button
+                          type="button"
+                          disabled={revealingId === r.id}
+                          onClick={() => handleToggleReveal(r.id, r.title)}
+                          className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {revealedIds[r.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                          {revealedIds[r.id] ? 'Hide' : 'Reveal'}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 && (
@@ -470,7 +495,20 @@ export default function AdminReportsPage() {
 
                 <div className="flex items-center justify-between text-[11px] text-[#64748B]">
                   <span>{r.groupSub}</span>
-                  <span>{r.date}</span>
+                  <div className="flex items-center gap-2">
+                    {r.hasPii && (
+                      <button
+                        type="button"
+                        disabled={revealingId === r.id}
+                        onClick={() => handleToggleReveal(r.id, r.title)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {revealedIds[r.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        {revealedIds[r.id] ? 'Hide' : 'Reveal'}
+                      </button>
+                    )}
+                    <span>{r.date}</span>
+                  </div>
                 </div>
               </div>
             ))}

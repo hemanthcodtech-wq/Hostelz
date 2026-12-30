@@ -115,12 +115,8 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     { key: 'plan_free_period_months', value: 3, category: 'GENERAL', description: 'Free period in calendar months for new paid owner plans' },
     { key: 'plan_autopay_required', value: true, category: 'GENERAL', description: 'Require AutoPay setup for paid owner plans' },
     { key: 'hold_rehold_cooldown_hours', value: 24, category: 'BOOKING', description: 'Cooldown hours before same customer can re-hold the same bed' },
-    { key: 'commission_rate_percent', value: 15, category: 'COMMISSION', description: 'First-month rent marketplace commission %' },
-    { key: 'commission_trigger', value: 'RESIDENT_CHECKED_IN', category: 'COMMISSION', description: 'Event triggering commission accrual' },
-    { key: 'commission_recurring_exempt', value: true, category: 'COMMISSION', description: 'Exempt recurring monthly rent from marketplace commission' },
     { key: 'booking_hold_minutes', value: 180, category: 'BOOKING', description: 'Instant bed hold duration in minutes (8 AM–9 PM IST clock)' },
-    { key: 'allow_owner_contact_before_booking', value: false, category: 'PRIVACY', description: 'Mask owner phone until login/reveal' },
-    { key: 'new_user_offer_paise', value: 100000, category: 'GENERAL', description: 'First-booking promo cap in paise' },
+    { key: 'allow_owner_contact_before_booking', value: true, category: 'PRIVACY', description: 'Allow logged-in customers to view hostel phone and directions' },
   ]);
 
   // 2. Categories, Amenities, Locations
@@ -128,7 +124,6 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     { code: 'HOSTEL', name: 'Hostels', slug: 'hostels', description: 'Shared student & backpacker hostels', icon: 'BedDouble', accentColor: '#3B82F6', displayOrder: 1 },
     { code: 'PG', name: 'PGs', slug: 'pgs', description: 'Paying guest stays with home-style meals', icon: 'Building2', accentColor: '#19B84B', displayOrder: 2 },
     { code: 'CO_LIVING', name: 'Co-Living', slug: 'co-living', description: 'Modern managed co-living spaces', icon: 'Users', accentColor: '#007F80', displayOrder: 3 },
-    { code: 'LONG_STAY', name: 'Long Stay', slug: 'long-stay', description: 'Monthly & semester flexible stays', icon: 'CalendarClock', accentColor: '#059669', displayOrder: 4 },
   ]);
 
   const amenities = await Amenity.insertMany([
@@ -144,11 +139,26 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
 
   await Location.insertMany([
     {
+      city: 'Visakhapatnam',
+      state: 'Andhra Pradesh',
+      slug: 'visakhapatnam',
+      isPopular: true,
+      displayOrder: 1,
+      coordinates: { type: 'Point', coordinates: [83.3013, 17.7386] },
+      localities: [
+        { name: 'MVP Colony', pincode: '530017', isPopular: true },
+        { name: 'Madhurawada', pincode: '530048', isPopular: true },
+        { name: 'Rushikonda', pincode: '530045', isPopular: true },
+        { name: 'Dwaraka Nagar', pincode: '530016', isPopular: true },
+        { name: 'Gajuwaka', pincode: '530026', isPopular: false },
+      ],
+    },
+    {
       city: 'Hyderabad',
       state: 'Telangana',
       slug: 'hyderabad',
       isPopular: true,
-      displayOrder: 1,
+      displayOrder: 2,
       coordinates: { type: 'Point', coordinates: [78.3827, 17.4486] },
       localities: [
         { name: 'Kondapur', pincode: '500084', isPopular: true },
@@ -1121,31 +1131,20 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     shiftTiming: '08:00 AM - 08:00 PM',
   });
 
-  const newOffer = await Offer.create({
-    scope: 'PLATFORM',
-    title: 'New User Offer',
-    subtitle: 'Get up to ₹1,000 OFF on your first booking',
-    badgeText: 'New',
+  await Offer.create({
+    scope: 'ORGANIZATION',
+    organization: org._id,
+    property: createdProperties[0]?._id || null,
+    title: 'Early Move-In Discount',
+    subtitle: 'Direct hostel offer: ₹500 off first month rent when joining this month',
+    badgeText: 'Hostel Offer',
     discountType: 'FLAT_PAISE',
-    discountValue: 100000,
-    maxDiscountPaise: 100000,
-    newUsersOnly: true,
-    validFrom: new Date(now.getFullYear(), 0, 1),
-    validUntil: new Date(now.getFullYear() + 2, 11, 31),
-    createdBy: superAdmin._id,
-  });
-
-  await Coupon.create({
-    code: 'WELCOME1000',
-    offer: newOffer._id,
-    scope: 'PLATFORM',
-    discountType: 'FLAT_PAISE',
-    discountValue: 100000,
-    maxDiscountPaise: 100000,
-    minBookingAmountPaise: 200000,
+    discountValue: 50000,
+    maxDiscountPaise: 50000,
     newUsersOnly: false,
     validFrom: new Date(now.getFullYear(), 0, 1),
     validUntil: new Date(now.getFullYear() + 2, 11, 31),
+    createdBy: ownerUser._id,
   });
 
   await Banner.insertMany([

@@ -97,7 +97,7 @@ export async function createBookingRequest(user, payload, req) {
   }
 
   const platformConfig = await getPlatformConfigMap();
-  const holdMinutes = platformConfig.bookingHoldMinutes || 15;
+  const holdMinutes = platformConfig.bookingHoldMinutes || 180;
   const now = new Date();
   const holdExpiresAt = new Date(now.getTime() + holdMinutes * 60 * 1000);
 
@@ -711,35 +711,8 @@ export async function checkInBookingToActiveStay({ organizationId, bookingId, ac
       { session }
     );
 
-    // Marketplace commission on first-month rent ONLY (never recurring monthly rent)
-    if (booking.source === 'MARKETPLACE') {
-      const existingComm = await Commission.findOne({ booking: booking._id }).session(session);
-      if (!existingComm) {
-        const rate = platformConfig.commissionRatePercent;
-        const basePaise = booking.pricing.monthlyRentPaise;
-        const commPaise = Math.round((basePaise * rate) / 100);
-        await Commission.create(
-          [
-            {
-              commissionNumber: generateReference('COM'),
-              organization: organizationId,
-              property: booking.property,
-              booking: booking._id,
-              stay: stay._id,
-              attributionSource: 'MARKETPLACE',
-              commissionTrigger: platformConfig.commissionTrigger,
-              baseAmountPaise: basePaise,
-              commissionRatePercent: rate,
-              commissionAmountPaise: commPaise,
-              netCommissionPaise: commPaise,
-              isRecurringRentExempt: platformConfig.commissionRecurringExempt,
-              status: 'PENDING',
-            },
-          ],
-          { session }
-        );
-      }
-    }
+    // Stage 3 / Prompt 9: Marketplace commission calculations are discontinued.
+    // Historical Commission documents are preserved for reference only.
 
     await syncPropertyBedCounts(booking.property, session);
   });

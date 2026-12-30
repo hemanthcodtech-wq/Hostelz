@@ -28,11 +28,24 @@ class AppErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
     console.error('Unhandled UI error:', {
-      path: typeof window !== 'undefined' ? window.location.pathname : '',
+      path,
       message: error?.message,
       stack: info?.componentStack,
     });
+    if (!appEnv.standaloneDemo && typeof fetch === 'function') {
+      fetch(`${appEnv.apiBaseUrl}/client-errors`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          path,
+          message: String(error?.message || 'Unknown UI error').slice(0, 500),
+          stack: String(info?.componentStack || error?.stack || '').slice(0, 1500),
+        }),
+      }).catch(() => {});
+    }
   }
 
   render() {

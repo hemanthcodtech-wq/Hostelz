@@ -1088,6 +1088,124 @@ export function AdminAuditLogsPage() {
   );
 }
 
+const SETTING_META = {
+  booking_hold_minutes: {
+    label: 'Hold time',
+    unit: 'hours',
+    type: 'hours_from_minutes',
+    helper: 'How long a bed stays held for a customer (stored internally in minutes).',
+  },
+  hold_rehold_cooldown_hours: {
+    label: 'Re-hold cooldown',
+    unit: 'hours',
+    type: 'number',
+    helper: 'Wait time before a customer can place a new hold after one expires or is cancelled.',
+  },
+  plan_free_period_months: {
+    label: 'Free period on paid plans',
+    unit: 'months',
+    type: 'number',
+    helper: 'Calendar months free for a newly subscribed hostel before billing begins.',
+  },
+  plan_autopay_required: {
+    label: 'Require AutoPay mandate',
+    type: 'boolean',
+    helper: 'Whether owners must set up AutoPay before their free period activates.',
+  },
+  allow_owner_contact_before_booking: {
+    label: 'Allow owner contact before hold',
+    type: 'boolean',
+    helper: 'Lets logged-in customers call or get directions to a hostel before holding a bed.',
+  },
+  max_upload_size_mb: {
+    label: 'Max upload size',
+    unit: 'MB',
+    type: 'number',
+    helper: 'Maximum file size allowed for hostel photos and private verification documents.',
+  },
+};
+
+function getSettingMeta(setting) {
+  if (!setting) return { label: '', type: 'text', unit: '', helper: '' };
+  if (SETTING_META[setting.key]) return SETTING_META[setting.key];
+  if (setting.key?.endsWith('_paise')) {
+    const base = setting.key.replace(/_paise$/, '').replace(/_/g, ' ');
+    return {
+      label: base.charAt(0).toUpperCase() + base.slice(1),
+      unit: '₹',
+      type: 'rupees_from_paise',
+      helper: setting.description || 'Amount displayed in rupees and stored safely in paise.',
+    };
+  }
+  if (typeof setting.value === 'boolean') {
+    const base = setting.key.replace(/_/g, ' ');
+    return {
+      label: base.charAt(0).toUpperCase() + base.slice(1),
+      type: 'boolean',
+      helper: setting.description || '',
+    };
+  }
+  const base = (setting.key || '').replace(/_/g, ' ');
+  return {
+    label: base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Setting',
+    type: 'text',
+    unit: '',
+    helper: setting.description || '',
+  };
+}
+
+function formatSettingDisplay(setting) {
+  const meta = getSettingMeta(setting);
+  if (meta.type === 'hours_from_minutes') {
+    const hrs = Number(setting.value || 0) / 60;
+    return `${Number.isInteger(hrs) ? hrs : hrs.toFixed(1)} hours`;
+  }
+  if (meta.type === 'rupees_from_paise') {
+    return formatINR(Number(setting.value || 0));
+  }
+  if (meta.type === 'boolean') {
+    return setting.value ? 'Yes' : 'No';
+  }
+  if (meta.unit) {
+    return `${setting.value} ${meta.unit}`;
+  }
+  if (typeof setting.value === 'object') {
+    return `${Array.isArray(setting.value) ? setting.value.length : 'Obj'} items`;
+  }
+  return String(setting.value);
+}
+
+function toDraftValue(setting) {
+  const meta = getSettingMeta(setting);
+  if (meta.type === 'hours_from_minutes') {
+    return String(Math.round((Number(setting.value || 0) / 60) * 100) / 100);
+  }
+  if (meta.type === 'rupees_from_paise') {
+    return String(Math.round((Number(setting.value || 0) / 100) * 100) / 100);
+  }
+  if (meta.type === 'boolean') {
+    return setting.value ? 'true' : 'false';
+  }
+  return typeof setting.value === 'object' ? JSON.stringify(setting.value) : String(setting.value);
+}
+
+function fromDraftValue(setting, draftValue) {
+  const meta = getSettingMeta(setting);
+  if (meta.type === 'hours_from_minutes') {
+    return Math.max(0, Math.round(Number(draftValue || 0) * 60));
+  }
+  if (meta.type === 'rupees_from_paise') {
+    return Math.max(0, Math.round(Number(draftValue || 0) * 100));
+  }
+  if (meta.type === 'boolean') {
+    return draftValue === 'true' || draftValue === true;
+  }
+  if (draftValue === 'true') return true;
+  if (draftValue === 'false') return false;
+  if (draftValue !== '' && !Number.isNaN(Number(draftValue))) return Number(draftValue);
+  return draftValue;
+}
+
 export function AdminSettingsPage() {
   const queryClient = useQueryClient();
   const q = useQuery({
@@ -1119,7 +1237,8 @@ export function AdminSettingsPage() {
   const filtered = allItems.filter((s) => {
     if (!search.trim()) return true;
     const needle = search.toLowerCase();
-    return [s.key, s.description, s.category, String(s.value)].some((v) => String(v || '').toLowerCase().includes(needle));
+    const meta = getSettingMeta(s);
+    return [s.key, meta.label, meta.helper, s.description, s.category, String(s.value)].some((v) => String(v || '').toLowerCase().includes(needle));
   });
 
   const grouped = filtered.reduce((acc, s) => {
@@ -1130,6 +1249,7 @@ export function AdminSettingsPage() {
   }, {});
 
   const parseVal = (raw) => (raw === 'true' ? true : raw === 'false' ? false : raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw);
+  const editMeta = getSettingMeta(editItem);
 
   return (
     <div className="space-y-4">
@@ -1138,7 +1258,7 @@ export function AdminSettingsPage() {
           <h1 className="font-heading text-2xl font-semibold text-[#06281F] flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[#006A62]" /> Platform settings
           </h1>
-          <p className="text-xs text-[#52655F] mt-0.5">Reservations, cancellations, billing, privacy, and general platform rules.</p>
+          <p className="text-xs text-[#52655F] mt-0.5">Plain-English rules for hold durations, free plan periods, AutoPay, privacy, and operations.</p>
         </div>
         <button type="button" onClick={() => setAddOpen(true)} className="ml-auto min-h-[40px] px-4 rounded-full bg-[#006A62] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
           <Plus className="w-4 h-4" /> Add setting
@@ -1158,34 +1278,81 @@ export function AdminSettingsPage() {
               <span className="text-[11px] text-[#52655F] tabular-nums">{list.length}</span>
             </div>
             <div className="divide-y divide-[#DEE5E1]">
-              {list.map((s) => (
-                <button
-                  key={s._id}
-                  type="button"
-                  onClick={() => setEditItem({ ...s, draftValue: typeof s.value === 'object' ? JSON.stringify(s.value) : String(s.value) })}
-                  className="w-full text-left px-4 py-3.5 hover:bg-[#F8FAF9] flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="font-mono text-xs font-semibold text-[#06281F] truncate">{s.key}</div>
-                    {s.description && <div className="text-xs text-[#52655F] truncate mt-0.5">{s.description}</div>}
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold shrink-0 max-w-[160px] truncate">
-                    {typeof s.value === 'object' ? `${Array.isArray(s.value) ? s.value.length : 'Obj'} items` : String(s.value)}
-                  </span>
-                </button>
-              ))}
+              {list.map((s) => {
+                const meta = getSettingMeta(s);
+                return (
+                  <button
+                    key={s._id}
+                    type="button"
+                    onClick={() => setEditItem({ ...s, draftValue: toDraftValue(s) })}
+                    className="w-full text-left px-4 py-3.5 hover:bg-[#F8FAF9] flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#06281F] truncate">{meta.label}</div>
+                      {(meta.helper || s.description) && (
+                        <div className="text-xs text-[#52655F] truncate mt-0.5">{meta.helper || s.description}</div>
+                      )}
+                      <div className="font-mono text-[10px] text-[#7A8F88] truncate mt-0.5">{s.key}</div>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold shrink-0 max-w-[180px] truncate">
+                      {formatSettingDisplay(s)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </section>
         ))}
       </div>
 
-      <AdminSheet open={Boolean(editItem)} onClose={() => setEditItem(null)} title="Edit setting" subtitle={editItem?.key || ''} maxWidth="max-w-md">
+      <AdminSheet open={Boolean(editItem)} onClose={() => setEditItem(null)} title={editMeta.label || 'Edit setting'} subtitle={editItem?.key || ''} maxWidth="max-w-md">
         {editItem && (
-          <form onSubmit={(e) => { e.preventDefault(); saveMut.mutate({ key: editItem.key, value: parseVal(editItem.draftValue), category: editItem.category || 'GENERAL', description: editItem.description || '' }); }} className="flex flex-col gap-3 text-xs">
-            <label className="block">
-              <span className="font-medium text-[#06281F]">New value</span>
-              <input required value={editItem.draftValue} onChange={(e) => setEditItem({ ...editItem, draftValue: e.target.value })} className="mt-1 w-full min-h-[44px] px-3 rounded-lg border border-[#DEE5E1] text-sm" />
-            </label>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveMut.mutate({
+                key: editItem.key,
+                value: fromDraftValue(editItem, editItem.draftValue),
+                category: editItem.category || 'GENERAL',
+                description: editItem.description || editMeta.helper || '',
+              });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            {editMeta.helper && <p className="text-[#52655F] leading-relaxed">{editMeta.helper}</p>}
+            {editMeta.type === 'boolean' ? (
+              <div className="flex gap-2">
+                {[{ label: 'Yes', val: 'true' }, { label: 'No', val: 'false' }].map((opt) => (
+                  <button
+                    key={opt.val}
+                    type="button"
+                    onClick={() => setEditItem({ ...editItem, draftValue: opt.val })}
+                    className={`flex-1 min-h-[44px] rounded-xl text-sm font-semibold border cursor-pointer ${
+                      editItem.draftValue === opt.val
+                        ? 'bg-[#006A62] text-white border-[#006A62]'
+                        : 'bg-white text-[#06281F] border-[#DEE5E1]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <label className="block">
+                <span className="font-medium text-[#06281F]">
+                  New value{editMeta.unit ? ` (${editMeta.unit})` : ''}
+                </span>
+                <input
+                  required
+                  type={editMeta.type === 'hours_from_minutes' || editMeta.type === 'rupees_from_paise' || editMeta.type === 'number' ? 'number' : 'text'}
+                  step={editMeta.type === 'hours_from_minutes' || editMeta.type === 'rupees_from_paise' ? 'any' : undefined}
+                  min={editMeta.type === 'hours_from_minutes' || editMeta.type === 'rupees_from_paise' || editMeta.type === 'number' ? 0 : undefined}
+                  value={editItem.draftValue}
+                  onChange={(e) => setEditItem({ ...editItem, draftValue: e.target.value })}
+                  className="mt-1 w-full min-h-[44px] px-3 rounded-lg border border-[#DEE5E1] text-sm"
+                />
+              </label>
+            )}
             <button type="submit" disabled={saveMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
               Save &amp; audit
             </button>
@@ -1198,7 +1365,7 @@ export function AdminSettingsPage() {
           <input required placeholder="Setting key (snake_case)" value={newKey} onChange={(e) => setNewKey(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] font-mono" />
           <input required placeholder="Value" value={newValue} onChange={(e) => setNewValue(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
           <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
-            {['GENERAL', 'BOOKING', 'COMMISSION', 'PAYMENT', 'FOOD', 'PRIVACY'].map((c) => <option key={c} value={c}>{c}</option>)}
+            {['GENERAL', 'BOOKING', 'SUBSCRIPTION', 'PAYMENT', 'FOOD', 'PRIVACY'].map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <button type="submit" disabled={saveMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
             Save setting

@@ -693,7 +693,7 @@ export function AdminFinanceDashboardPage() {
             <Landmark className="w-5 h-5 text-[#006A62]" /> Platform finance
           </h1>
           <p className="text-xs text-[#52655F] mt-0.5">
-            Subscription revenue, first-month commissions, AutoPay health, and owner breakdown.
+            Real plan revenue, paying vs free-period owners, AutoPay health, and platform expenses.
           </p>
         </div>
 
@@ -716,14 +716,14 @@ export function AdminFinanceDashboardPage() {
           </label>
           <button
             type="button"
-            onClick={() => adminService.downloadExport('commissions', 'csv')}
+            onClick={() => adminService.downloadExport('subscriptions', 'csv')}
             className="min-h-[38px] px-3.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
           <button
             type="button"
-            onClick={() => adminService.downloadExport('commissions', 'xlsx')}
+            onClick={() => adminService.downloadExport('subscriptions', 'xlsx')}
             className="min-h-[38px] px-3.5 rounded-full bg-[#06281F] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Excel
@@ -756,14 +756,11 @@ export function AdminFinanceDashboardPage() {
           <Link to="/admin/plans" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
             Plans &amp; pricing
           </Link>
-          <Link to="/admin/commission-settings" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
-            Commission rules
+          <Link to="/admin/subscriptions" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
+            Owner subscriptions
           </Link>
-          <Link to="/admin/commissions" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
-            Commissions
-          </Link>
-          <Link to="/admin/settlements" className="min-h-[34px] px-3 rounded-full bg-[#E6F7F2] text-[#006A62] font-semibold inline-flex items-center">
-            Settlements →
+          <Link to="/admin/expenses" className="min-h-[34px] px-3 rounded-full bg-[#E6F7F2] text-[#006A62] font-semibold inline-flex items-center">
+            Expenses &amp; profit →
           </Link>
         </div>
       </div>
@@ -773,7 +770,7 @@ export function AdminFinanceDashboardPage() {
         <div className="flex items-start gap-2.5 text-[#06281F]">
           <ShieldCheck className="w-5 h-5 text-[#006A62] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            Hostelzzz revenue reflects owner subscriptions and eligible first-month commissions only. Owner rent and deposits ({formatINR(summary.ownerCollectedRentNotePaise)} logged) are the owner&apos;s money and are not counted here.
+            Hostelzzz revenue reflects real owner subscription collections only (no commissions, no free-trial estimates). Owner rent and deposits ({formatINR(summary.ownerCollectedRentNotePaise)} logged) are the owner&apos;s money and are not counted here.
           </p>
         </div>
       </div>
@@ -781,21 +778,24 @@ export function AdminFinanceDashboardPage() {
       {/* Hero Billing Summary Card */}
       <section className="bg-[#06281F] text-white rounded-2xl p-5 border border-[#153D32] grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <div className="text-xs text-[#C4DDD6]">Total platform revenue</div>
+          <div className="text-xs text-[#C4DDD6]">Plan money collected</div>
           <div className="font-heading text-3xl font-bold text-white mt-1 tabular-nums">
-            {formatINR(summary.totalPlatformRevenuePaise)}
+            {formatINR(summary.subscriptionRevenuePaise)}
           </div>
           <div className="text-xs text-[#02D8B4] mt-1 tabular-nums">
-            Subscriptions: {formatINR(summary.subscriptionRevenuePaise)} · Commissions: {formatINR(summary.commissionRevenuePaise)}
+            Expenses: {formatINR(summary.platformExpensesTotalPaise || 0)} · Profit:{' '}
+            {(summary.netProfitPaise ?? 0) < 0
+              ? `−${formatINR(Math.abs(summary.netProfitPaise || 0))}`
+              : formatINR(summary.netProfitPaise || 0)}
           </div>
         </div>
         <div className="sm:border-l sm:border-[#31574B] sm:pl-5 flex flex-col justify-center">
-          <div className="text-xs text-[#C4DDD6]">Committed monthly (active plans)</div>
+          <div className="text-xs text-[#C4DDD6]">Committed monthly (paying owners only)</div>
           <div className="font-heading text-2xl font-bold text-[#02D8B4] mt-1 tabular-nums">
             {formatINR(summary.committedMonthlyPaise)} <span className="text-xs font-normal text-[#C4DDD6]">+ tax / mo</span>
           </div>
           <div className="text-xs text-[#C4DDD6] mt-1 tabular-nums">
-            Pending commissions: {formatINR(summary.pendingCommissionsPaise)}
+            Paying: {summary.payingOwnersCount ?? 0} · On free period: {summary.freePeriodOwnersCount ?? 0}
           </div>
         </div>
       </section>
@@ -803,13 +803,13 @@ export function AdminFinanceDashboardPage() {
       {/* 4-Metric Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4">
-          <div className="text-xs text-[#52655F]">Collected</div>
+          <div className="text-xs text-[#52655F]">Plan revenue collected</div>
           <div className="font-heading text-xl font-bold text-[#06281F] mt-1 tabular-nums">
             {formatINR(summary.completedCollectionsPaise)}
           </div>
         </div>
         <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4">
-          <div className="text-xs text-[#52655F]">AutoPay set up</div>
+          <div className="text-xs text-[#52655F]">AutoPay active</div>
           <div className="font-heading text-xl font-bold text-[#006A62] mt-1 tabular-nums">
             {summary.autopayActiveCount ?? 0} of {summary.paidOwnersCount ?? 0}
           </div>
@@ -821,9 +821,9 @@ export function AdminFinanceDashboardPage() {
           </div>
         </div>
         <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4">
-          <div className="text-xs text-[#52655F]">Refunds</div>
+          <div className="text-xs text-[#52655F]">Platform expenses</div>
           <div className="font-heading text-xl font-bold text-[#06281F] mt-1 tabular-nums">
-            {formatINR(summary.refundAdjustmentsPaise)}
+            {formatINR(summary.platformExpensesTotalPaise || 0)}
           </div>
         </div>
       </div>
@@ -859,8 +859,8 @@ export function AdminFinanceDashboardPage() {
                 <YAxis tick={{ fontSize: 11, fill: '#52655F' }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="subscriptionRupees" name="Subscriptions (₹)" fill="#06281F" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="commissionRupees" name="Commissions (₹)" fill="#006A62" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="planRevenueRupees" name="Plan collected (₹)" fill="#006A62" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="expensesRupees" name="Expenses (₹)" fill="#06281F" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -959,9 +959,8 @@ export function AdminFinanceDashboardPage() {
               <tr>
                 <th className="p-3.5 font-medium">Owner organisation</th>
                 <th className="p-3.5 font-medium">City</th>
-                <th className="p-3.5 font-medium">Subscriptions</th>
-                <th className="p-3.5 font-medium">Commissions</th>
-                <th className="p-3.5 font-medium">Total value</th>
+                <th className="p-3.5 font-medium">Plan</th>
+                <th className="p-3.5 font-medium">Plan collected</th>
                 <th className="p-3.5 font-medium text-right">AutoPay</th>
               </tr>
             </thead>
@@ -977,14 +976,18 @@ export function AdminFinanceDashboardPage() {
                     </Link>
                   </td>
                   <td className="p-3.5 text-[#52655F]">{o.city}</td>
-                  <td className="p-3.5 tabular-nums">{formatINR(o.subscriptionPaise)}</td>
-                  <td className="p-3.5 tabular-nums text-[#006A62] font-medium">{formatINR(o.commissionPaise)}</td>
-                  <td className="p-3.5 tabular-nums font-semibold text-[#06281F]">{formatINR(o.totalPlatformRevenuePaise)}</td>
+                  <td className="p-3.5">
+                    {o.planLabel}
+                    {o.inFreePeriod ? ' (Free period)' : ''}
+                  </td>
+                  <td className="p-3.5 tabular-nums font-semibold text-[#006A62]">
+                    {formatINR(o.subscriptionPaise)}
+                  </td>
                   <td className="p-3.5 text-right">
                     <AdminStatusBadge
                       tone={o.autopayStatus === 'SET_UP' ? 'mint' : o.autopayStatus === 'FAILED' ? 'error' : 'warning'}
                     >
-                      {o.autopayStatus === 'SET_UP' ? 'Set up' : o.autopayStatus === 'FAILED' ? 'Failed' : 'Missing'}
+                      {o.autopayStatus === 'SET_UP' ? 'Active' : o.autopayStatus === 'FAILED' ? 'Failed' : 'Pending'}
                     </AdminStatusBadge>
                   </td>
                 </tr>

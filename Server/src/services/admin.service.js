@@ -31,12 +31,14 @@ import Review from '../models/Review.js';
 import SupportTicket from '../models/SupportTicket.js';
 import AuditLog from '../models/AuditLog.js';
 import PlatformSetting from '../models/PlatformSetting.js';
+import PlatformExpense, { PLATFORM_EXPENSE_CATEGORIES } from '../models/PlatformExpense.js';
 import PropertyLead from '../models/PropertyLead.js';
 import OwnerLead from '../models/OwnerLead.js';
 import OnboardingTask from '../models/OnboardingTask.js';
 import {
   BED_STATUS,
   BOOKING_STATUS,
+  OWNER_PORTAL_ROLES,
   PAYMENT_STATUS,
   PLATFORM_ROLES,
   REQUIRED_VERIFICATION_CHECKLIST,
@@ -62,21 +64,64 @@ function resolveRangeStart(range) {
 
 function classifyPlanTier(plan) {
   const label = `${plan?.code || ''} ${plan?.name || ''}`.toUpperCase();
-  if (label.includes('DIAMOND') || label.includes('ENTERPRISE')) return 'Diamond';
-  if (label.includes('PREMIUM') || label.includes('PRO')) return 'Premium';
-  if (label.includes('BASIC') || label.includes('PLUS') || label.includes('STARTER') || label.includes('GROWTH')) return 'Basic';
-  if ((plan?.billingCycles?.monthlyPaise || 0) === 0 || label.includes('FREE')) return 'Free';
-  return 'Basic';
+  if (label.includes('ELITE') || label.includes('DIAMOND') || label.includes('ENTERPRISE')) return 'Elite';
+  if (label.includes('PRO') || label.includes('PREMIUM')) return 'Pro';
+  if (label.includes('PLUS') || label.includes('BASIC') || label.includes('STARTER') || label.includes('GROWTH')) return 'Plus';
+  return 'Start';
+}
+
+function isSubscriptionInFreePeriod(sub, now = new Date()) {
+  if (!sub) return false;
+  if (sub.status === 'TRIAL') return true;
+  if (['ACTIVE', 'GRACE_PERIOD'].includes(sub.status) && sub.freePeriodEndsAt) {
+    return new Date(sub.freePeriodEndsAt) > now;
+  }
+  return false;
+}
+
+function getMonthlyEquivalentPaise(sub) {
+  const fromPlan = sub?.plan?.billingCycles?.monthlyPaise;
+  if (typeof fromPlan === 'number' && fromPlan >= 0) return fromPlan;
+  if (sub?.billingCycle === 'ANNUAL') return Math.round((sub.pricePaise || 0) / 12);
+  return sub?.pricePaise || 0;
+}
+
+function buildRealPlanCollections(paidSubInvoices = [], paidSubPayments = []) {
+  const linkedInvoiceIds = new Set(paidSubInvoices.map((inv) => String(inv._id)));
+  const events = [];
+  for (const inv of paidSubInvoices) {
+    events.push({
+      organization: inv.organization ? String(inv.organization) : '',
+      amountPaise: inv.totalAmountPaise || 0,
+      paidAt: inv.paidAt || inv.createdAt || new Date(),
+    });
+  }
+  for (const p of paidSubPayments) {
+    if (p.subscriptionInvoice && linkedInvoiceIds.has(String(p.subscriptionInvoice))) continue;
+    events.push({
+      organization: p.organization ? String(p.organization) : '',
+      amountPaise: p.amountPaise || 0,
+      paidAt: p.paidAt || p.createdAt || new Date(),
+    });
+  }
+  return events;
 }
 
 export async function getSuperAdminOverview(query = {}) {
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   const cityFilter = String(query.city || '').trim();
   const rangeStart = resolveRangeStart(query.range);
 
-  const allProperties = await Property.find({ status: { $ne: 'DELETED' } }).select('name city locality totalBedsCount availableBedsCount isVerified isPublished status organization reviewsCount viewsCount').lean();
+  const allProperties = await Property.find({ status: { $ne: 'DELETED' } })
+    .select('name city locality totalBedsCount availableBedsCount isVerified isPublished status organization reviewsCount viewsCount')
+    .lean();
   const allLocations = await Location.find({ isActive: { $ne: false } }).select('city').lean();
   const cities = Array.from(
     new Set([
+      'Visakhapatnam',
       ...allProperties.map((p) => p.city).filter(Boolean),
       ...allLocations.map((l) => l.city).filter(Boolean),
     ])
@@ -92,6 +137,7 @@ export async function getSuperAdminOverview(query = {}) {
   const [
     totalUsers,
     activeCustomers,
+    ownerUsersCount,
     activeResidents,
     totalOwners,
     totalBrands,
@@ -102,17 +148,25 @@ export async function getSuperAdminOverview(query = {}) {
     allBookings,
     beds,
     paidSubInvoices,
-    commissions,
-    refunds,
+    paidSubPayments,
+    platformExpenses,
     openTickets,
     escalatedReports,
     openLeadsCount,
+    allPropertyLeads,
     propertyLeadsCount,
     flaggedReviewsCount,
     recentActivities,
   ] = await Promise.all([
     User.countDocuments({ status: 'ACTIVE' }),
-    User.countDocuments({ roles: ROLES.CUSTOMER, status: 'ACTIVE' }),
+    User.countDocuments({
+      status: 'ACTIVE',
+      roles: {
+        $in: [ROLES.CUSTOMER, ROLES.RESIDENT],
+        $nin: [...OWNER_PORTAL_ROLES, ...PLATFORM_ROLES],
+      },
+    }),
+    User.countDocuments({ status: 'ACTIVE', roles: { $in: OWNER_PORTAL_ROLES } }),
     Stay.countDocuments({ status: { $in: ['ACTIVE', 'NOTICE_PERIOD'] }, ...propFilter }),
     Organization.countDocuments({ status: 'ACTIVE' }),
     Brand.countDocuments({}),
@@ -126,10 +180,10 @@ export async function getSuperAdminOverview(query = {}) {
       .sort({ createdAt: 1 })
       .lean(),
     Booking.find({ source: 'MARKETPLACE', ...propFilter, ...createdFilter }).select('status createdAt property').lean(),
-    Bed.find(propFilter).select('status').lean(),
-    SubscriptionInvoice.find({ status: 'PAID' }).select('totalAmountPaise paidAt').lean(),
-    Commission.find({}).select('netCommissionPaise status createdAt').lean(),
-    Refund.find({}).select('amountPaise status').lean(),
+    Bed.find(propFilter).select('status property').lean(),
+    SubscriptionInvoice.find({ status: 'PAID' }).select('organization totalAmountPaise paidAt createdAt').lean(),
+    Payment.find({ purpose: 'SUBSCRIPTION', status: PAYMENT_STATUS.PAID }).select('organization subscriptionInvoice amountPaise paidAt createdAt').lean(),
+    PlatformExpense.find({}).select('amountPaise expenseDate').lean(),
     SupportTicket.find({ status: { $in: ['OPEN', 'IN_PROGRESS', 'WAITING_USER'] } })
       .populate('user', 'fullName')
       .sort({ createdAt: 1 })
@@ -139,6 +193,7 @@ export async function getSuperAdminOverview(query = {}) {
       .sort({ createdAt: 1 })
       .lean(),
     OwnerLead.countDocuments({ status: { $in: ['NEW', 'CONTACTED', 'DEMO_SCHEDULED'] } }),
+    PropertyLead.find(propFilter).select('property').lean(),
     PropertyLead.countDocuments({ ...propFilter, ...createdFilter }),
     Review.countDocuments({ moderationStatus: { $in: ['PENDING', 'FLAGGED'] } }),
     AuditLog.find({}).populate('actor', 'fullName email').sort({ createdAt: -1 }).limit(6).lean(),
@@ -146,10 +201,12 @@ export async function getSuperAdminOverview(query = {}) {
 
   const activeStatuses = ['ACTIVE', 'TRIAL', 'GRACE_PERIOD'];
   const activeSubs = allSubscriptions.filter((s) => activeStatuses.includes(s.status));
+  const cancelledPlansCount = allSubscriptions.filter((s) => s.status === 'CANCELLED').length;
   const expiredSubscriptions = allSubscriptions.filter((s) => ['EXPIRED', 'CANCELLED'].includes(s.status)).length;
 
   const totalProperties = scopedProperties.length;
   const verifiedProperties = scopedProperties.filter((p) => p.isVerified && p.status === 'ACTIVE').length;
+  const liveProperties = scopedProperties.filter((p) => p.isVerified && p.isPublished && p.status === 'ACTIVE').length;
   const pendingVerifications = pendingVerifDocs.filter((v) => ['PENDING', 'IN_REVIEW'].includes(v.status)).length;
 
   const overallBedMap = groupBedCountsByProperty(beds, scopedProperties);
@@ -173,43 +230,64 @@ export async function getSuperAdminOverview(query = {}) {
   const platformOccupancyPercent = overallBedCounts.occupancyPercent;
   const bookingConversionRate = totalBookings ? Math.round((convertedBookings / totalBookings) * 1000) / 10 : 0;
 
-  const subscriptionRevenuePaise = paidSubInvoices.reduce((s, i) => s + i.totalAmountPaise, 0);
-  const commissionRevenuePaise = commissions
-    .filter((c) => c.status !== 'REVERSED' && c.status !== 'WAIVED')
-    .reduce((s, c) => s + c.netCommissionPaise, 0);
-  const outstandingCommissionsPaise = commissions
-    .filter((c) => ['PENDING', 'INVOICED'].includes(c.status))
-    .reduce((s, c) => s + c.netCommissionPaise, 0);
-  const refundsTotalPaise = refunds
-    .filter((r) => r.status === 'PROCESSED')
-    .reduce((s, r) => s + r.amountPaise, 0);
-  const pendingRefundsCount = refunds.filter((r) => ['REQUESTED', 'PENDING'].includes(r.status)).length;
-  const pendingSettlementsCount = await Settlement.countDocuments({ status: 'PENDING' });
-  const monthlyPlatformRevenuePaise = subscriptionRevenuePaise + commissionRevenuePaise;
+  const revenueEvents = buildRealPlanCollections(paidSubInvoices, paidSubPayments);
+  const planRevenueTotalPaise = revenueEvents.reduce((s, e) => s + e.amountPaise, 0);
+  const planRevenueThisMonthPaise = revenueEvents
+    .filter((e) => new Date(e.paidAt).toISOString().slice(0, 7) === monthKey)
+    .reduce((s, e) => s + e.amountPaise, 0);
+  const platformExpensesTotalPaise = platformExpenses.reduce((s, e) => s + (e.amountPaise || 0), 0);
+  const platformExpensesThisMonthPaise = platformExpenses
+    .filter((e) => new Date(e.expenseDate).toISOString().slice(0, 7) === monthKey)
+    .reduce((s, e) => s + (e.amountPaise || 0), 0);
 
   const pendingKycOrgs = allOrgs.filter((o) => o.verificationStatus === 'PENDING');
-  const failedAutopaySubs = allSubscriptions.filter((s) => s.status === 'GRACE_PERIOD' || (s.status === 'EXPIRED' && s.autoRenew === false));
-  const tierCounts = { Free: 0, Basic: 0, Premium: 0, Diamond: 0 };
+  const failedAutopaySubs = allSubscriptions.filter(
+    (s) => s.status === 'GRACE_PERIOD' || s.autoPayStatus === 'FAILED'
+  );
+  const tierCounts = { Start: 0, Plus: 0, Pro: 0, Elite: 0 };
   let expectedMonthlyRevenuePaise = 0;
-  let paidOwnersCount = 0;
+  let payingOwnersCount = 0;
+  let freePeriodOwnersCount = 0;
   let autopayActiveCount = 0;
+  let freePeriodEndingIn30d = 0;
+  let freePeriodEndingIn7d = 0;
+  let convertedAfterFreeCount = 0;
+  let eligibleForConversionCount = 0;
   const autopayMissing = [];
   const ownerMap = new Map(allOrgs.map((o) => [String(o._id), o]));
+
+  for (const sub of allSubscriptions) {
+    const tier = classifyPlanTier(sub.plan);
+    const monthly = getMonthlyEquivalentPaise(sub);
+    if (tier !== 'Start' && monthly > 0) {
+      const freeEnd = sub.freePeriodEndsAt ? new Date(sub.freePeriodEndsAt) : null;
+      const pastFree = !freeEnd || freeEnd <= now;
+      if (pastFree) {
+        eligibleForConversionCount += 1;
+        if (sub.status === 'ACTIVE') convertedAfterFreeCount += 1;
+      }
+    }
+  }
 
   for (const sub of activeSubs) {
     const tier = classifyPlanTier(sub.plan);
     tierCounts[tier] = (tierCounts[tier] || 0) + 1;
-    const monthly =
-      sub.plan?.billingCycles?.monthlyPaise ??
-      (sub.billingCycle === 'ANNUAL'
-        ? Math.round((sub.pricePaise || 0) / 12)
-        : sub.billingCycle === 'QUARTERLY'
-          ? Math.round((sub.pricePaise || 0) / 3)
-          : sub.pricePaise || 0);
-    if (tier !== 'Free' && monthly > 0) {
-      paidOwnersCount += 1;
-      expectedMonthlyRevenuePaise += monthly;
-      if (sub.autoRenew && sub.status !== 'GRACE_PERIOD') {
+    const monthly = getMonthlyEquivalentPaise(sub);
+    if (tier !== 'Start' && monthly > 0) {
+      const inFree = isSubscriptionInFreePeriod(sub, now);
+      if (inFree) {
+        freePeriodOwnersCount += 1;
+        const endDate = sub.freePeriodEndsAt ? new Date(sub.freePeriodEndsAt) : sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : null;
+        if (endDate && endDate > now) {
+          if (endDate <= in30Days) freePeriodEndingIn30d += 1;
+          if (endDate <= in7Days) freePeriodEndingIn7d += 1;
+        }
+      } else {
+        payingOwnersCount += 1;
+        expectedMonthlyRevenuePaise += monthly;
+      }
+
+      if (sub.autoPayStatus === 'ACTIVE' && sub.status !== 'GRACE_PERIOD') {
         autopayActiveCount += 1;
       } else {
         const orgDoc = ownerMap.get(String(sub.organization?._id || sub.organization));
@@ -221,13 +299,60 @@ export async function getSuperAdminOverview(query = {}) {
           ownerName: orgDoc?.ownerUser?.fullName || 'Owner',
           planName: sub.plan?.name || tier,
           monthlyPaise: monthly,
-          periodEnd: sub.currentPeriodEnd,
+          periodEnd: sub.freePeriodEndsAt || sub.currentPeriodEnd,
         });
       }
     }
   }
 
-  const planBreakdown = Object.entries(tierCounts).map(([tier, count]) => ({ tier, count }));
+  const paidOwnersCount = payingOwnersCount + freePeriodOwnersCount;
+  const freeToPaidConversionPercent =
+    eligibleForConversionCount > 0
+      ? Math.round((convertedAfterFreeCount / eligibleForConversionCount) * 1000) / 10
+      : 0;
+
+  const planBreakdown = ['Start', 'Plus', 'Pro', 'Elite'].map((tier) => ({
+    tier,
+    count: tierCounts[tier] || 0,
+  }));
+  const mostPopularEntry = [...planBreakdown].sort((a, b) => b.count - a.count)[0];
+  const mostPopularPlan = mostPopularEntry && mostPopularEntry.count > 0 ? mostPopularEntry.tier : 'Start';
+
+  const hostelsPerOwner = allOrgs.map((org) => {
+    const oid = String(org._id);
+    const orgProps = scopedProperties.filter((p) => String(p.organization) === oid);
+    const liveCount = orgProps.filter((p) => p.isVerified && p.isPublished && p.status === 'ACTIVE').length;
+    const totalOrgBeds = orgProps.reduce((sum, p) => sum + (overallBedMap.get(String(p._id))?.total || 0), 0);
+    return {
+      organizationId: org._id,
+      organizationName: org.name,
+      ownerName: org.ownerUser?.fullName || org.name,
+      city: org.address?.city || orgProps[0]?.city || '—',
+      totalHostels: orgProps.length,
+      liveHostels: liveCount,
+      totalBeds: totalOrgBeds,
+    };
+  }).sort((a, b) => b.totalHostels - a.totalHostels);
+
+  const leadsByProp = new Map();
+  for (const l of allPropertyLeads) {
+    const pid = String(l.property);
+    leadsByProp.set(pid, (leadsByProp.get(pid) || 0) + 1);
+  }
+  const areaMap = new Map();
+  for (const p of scopedProperties) {
+    const city = p.city || 'Other';
+    const locality = p.locality || 'Central';
+    const key = `${city}::${locality}`;
+    const entry = areaMap.get(key) || { city, locality, hostelsCount: 0, liveHostelsCount: 0, leadsCount: 0 };
+    entry.hostelsCount += 1;
+    if (p.isVerified && p.isPublished && p.status === 'ACTIVE') entry.liveHostelsCount += 1;
+    entry.leadsCount += leadsByProp.get(String(p._id)) || 0;
+    areaMap.set(key, entry);
+  }
+  const areaBreakdown = Array.from(areaMap.values()).sort(
+    (a, b) => b.hostelsCount - a.hostelsCount || b.leadsCount - a.leadsCount
+  );
 
   const firstVerif = pendingVerifDocs[0];
   const firstKyc = pendingKycOrgs[0];
@@ -286,26 +411,28 @@ export async function getSuperAdminOverview(query = {}) {
   const ownerValue = {
     listingViews: scopedProperties.reduce((s, p) => s + (p.viewsCount || 0), 0),
     leadsCount: propertyLeadsCount,
+    customerLeadsCount: propertyLeadsCount,
+    ownerOnboardingLeadsCount: openLeadsCount,
     requestsAndHolds: pendingBookings + onHoldBeds,
     confirmedStays: convertedBookings,
   };
 
-  const now = new Date();
   const revenueSeries = [];
   for (let i = 5; i >= 0; i -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const label = d.toLocaleString('en-IN', { month: 'short' });
-    const subRev = paidSubInvoices
-      .filter((inv) => inv.paidAt && new Date(inv.paidAt).toISOString().slice(0, 7) === key)
-      .reduce((s, inv) => s + inv.totalAmountPaise, 0);
-    const commRev = commissions
-      .filter((c) => c.status !== 'REVERSED' && new Date(c.createdAt).toISOString().slice(0, 7) === key)
-      .reduce((s, c) => s + c.netCommissionPaise, 0);
+    const subRev = revenueEvents
+      .filter((e) => new Date(e.paidAt).toISOString().slice(0, 7) === key)
+      .reduce((s, e) => s + e.amountPaise, 0);
+    const expSum = platformExpenses
+      .filter((e) => new Date(e.expenseDate).toISOString().slice(0, 7) === key)
+      .reduce((s, e) => s + (e.amountPaise || 0), 0);
     revenueSeries.push({
       month: label,
       subscriptionRupees: Math.round(subRev / 100),
-      commissionRupees: Math.round(commRev / 100),
+      expensesRupees: Math.round(expSum / 100),
+      profitRupees: Math.round((subRev - expSum) / 100),
     });
   }
 
@@ -313,10 +440,12 @@ export async function getSuperAdminOverview(query = {}) {
     metrics: {
       totalUsers,
       activeCustomers,
+      ownerUsersCount,
       activeResidents,
       totalOwners,
       totalBrands,
       totalProperties,
+      liveProperties,
       totalRooms: allRoomsCount,
       totalBeds,
       occupiedBeds,
@@ -326,6 +455,12 @@ export async function getSuperAdminOverview(query = {}) {
       blockedBeds,
       bedCounts: overallBedCounts,
       activeSubscriptions: activeSubs.length,
+      payingOwnersCount,
+      freePeriodOwnersCount,
+      freePeriodEndingIn30d,
+      freePeriodEndingIn7d,
+      freeToPaidConversionPercent,
+      cancelledPlansCount,
       expiredSubscriptions,
       verifiedProperties,
       pendingVerifications,
@@ -333,13 +468,14 @@ export async function getSuperAdminOverview(query = {}) {
       pendingBookings,
       bookingConversionRate,
       platformOccupancyPercent,
-      subscriptionRevenuePaise,
-      commissionRevenuePaise,
-      outstandingCommissionsPaise,
-      pendingSettlementsCount,
-      pendingRefundsCount,
-      refundsTotalPaise,
-      monthlyPlatformRevenuePaise,
+      subscriptionRevenuePaise: planRevenueTotalPaise,
+      planRevenueTotalPaise,
+      planRevenueThisMonthPaise,
+      platformExpensesTotalPaise,
+      platformExpensesThisMonthPaise,
+      monthlyPlatformRevenuePaise: planRevenueThisMonthPaise,
+      profitThisMonthPaise: planRevenueThisMonthPaise - platformExpensesThisMonthPaise,
+      mostPopularPlan,
     },
     bedBreakdown: {
       occupied: occupiedBeds,
@@ -359,10 +495,15 @@ export async function getSuperAdminOverview(query = {}) {
     triage,
     triagePreviews,
     planBreakdown,
+    mostPopularPlan,
     expectedMonthlyRevenuePaise,
+    payingOwnersCount,
+    freePeriodOwnersCount,
     paidOwnersCount,
     autopayActiveCount,
     autopayMissing: autopayMissing.slice(0, 10),
+    hostelsPerOwner,
+    areaBreakdown,
     ownerValue,
     cities,
     charts: { revenueSeries },
@@ -662,20 +803,21 @@ export async function createSettlementRecord({
 }
 
 export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } = {}) {
-  const [orgs, properties, subscriptions, subInvoices, commissions, settlements, payments, refunds] =
+  const now = new Date();
+  const [orgs, properties, subscriptions, subInvoices, subPayments, platformExpenses, payments] =
     await Promise.all([
       Organization.find({}).populate('ownerUser', 'fullName email phone').lean(),
-      Property.find({}).select('organization city isPublished isVerified status').lean(),
+      Property.find({ status: { $ne: 'DELETED' } }).select('organization city isPublished isVerified status').lean(),
       Subscription.find({}).populate('plan', 'name code billingCycles').lean(),
       SubscriptionInvoice.find({}).lean(),
-      Commission.find({}).lean(),
-      Settlement.find({}).lean(),
+      Payment.find({ purpose: 'SUBSCRIPTION', status: PAYMENT_STATUS.PAID }).lean(),
+      PlatformExpense.find({}).lean(),
       Payment.find({ purpose: 'RENT_INVOICE', status: PAYMENT_STATUS.PAID }).select('amountPaise property').lean(),
-      Refund.find({}).select('amountPaise status').lean(),
     ]);
 
   const cities = Array.from(
     new Set([
+      'Visakhapatnam',
       ...properties.map((p) => p.city).filter(Boolean),
       ...orgs.map((o) => o.address?.city).filter(Boolean),
     ])
@@ -687,7 +829,11 @@ export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } 
         orgs
           .filter((o) => {
             if (String(o.address?.city || '').toLowerCase() === cityFilter) return true;
-            return properties.some((p) => String(p.organization) === String(o._id) && String(p.city || '').toLowerCase() === cityFilter);
+            return properties.some(
+              (pr) =>
+                String(pr.organization) === String(o._id) &&
+                String(pr.city || '').toLowerCase() === cityFilter
+            );
           })
           .map((o) => String(o._id))
       )
@@ -695,21 +841,26 @@ export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } 
 
   const scopedOrgs = orgAllowed ? orgs.filter((o) => orgAllowed.has(String(o._id))) : orgs;
   const scopedOrgIds = new Set(scopedOrgs.map((o) => String(o._id)));
-  const scopedSubs = subscriptions.filter((s) => scopedOrgIds.has(String(s.organization)));
-  const scopedSubInvoices = subInvoices.filter((i) => scopedOrgIds.has(String(i.organization)));
-  const scopedComms = commissions.filter((c) => scopedOrgIds.has(String(c.organization)));
-  const scopedSettlements = settlements.filter((s) => scopedOrgIds.has(String(s.organization)));
+  const scopedSubs = subscriptions.filter((sub) => scopedOrgIds.has(String(sub.organization)));
+  const scopedPaidSubInvoices = subInvoices.filter(
+    (inv) => inv.status === 'PAID' && scopedOrgIds.has(String(inv.organization))
+  );
+  const scopedPaidSubPayments = subPayments.filter((pay) =>
+    scopedOrgIds.has(String(pay.organization))
+  );
+  const revenueEvents = buildRealPlanCollections(scopedPaidSubInvoices, scopedPaidSubPayments);
 
   const activeStatuses = ['ACTIVE', 'TRIAL', 'GRACE_PERIOD'];
-  const activeSubs = scopedSubs.filter((s) => activeStatuses.includes(s.status));
+  const activeSubs = scopedSubs.filter((sub) => activeStatuses.includes(sub.status));
   const tierBuckets = {
-    Free: { tier: 'Free', count: 0, monthlyPaise: 0 },
-    Basic: { tier: 'Basic', count: 0, monthlyPaise: 0 },
-    Premium: { tier: 'Premium', count: 0, monthlyPaise: 0 },
-    Diamond: { tier: 'Diamond', count: 0, monthlyPaise: 0 },
+    Start: { tier: 'Start', count: 0, monthlyPaise: 0 },
+    Plus: { tier: 'Plus', count: 0, monthlyPaise: 0 },
+    Pro: { tier: 'Pro', count: 0, monthlyPaise: 0 },
+    Elite: { tier: 'Elite', count: 0, monthlyPaise: 0 },
   };
   let committedMonthlyPaise = 0;
-  let paidOwnersCount = 0;
+  let payingOwnersCount = 0;
+  let freePeriodOwnersCount = 0;
   let autopayActiveCount = 0;
   let autopayFailedCount = 0;
   const needsAttention = [];
@@ -717,20 +868,20 @@ export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } 
 
   for (const sub of activeSubs) {
     const tier = classifyPlanTier(sub.plan);
-    const monthly =
-      sub.plan?.billingCycles?.monthlyPaise ??
-      (sub.billingCycle === 'ANNUAL'
-        ? Math.round((sub.pricePaise || 0) / 12)
-        : sub.billingCycle === 'QUARTERLY'
-          ? Math.round((sub.pricePaise || 0) / 3)
-          : sub.pricePaise || 0);
+    const monthly = getMonthlyEquivalentPaise(sub);
+    const inFree = isSubscriptionInFreePeriod(sub, now);
     tierBuckets[tier].count += 1;
-    tierBuckets[tier].monthlyPaise += monthly;
-    if (tier !== 'Free' && monthly > 0) {
-      paidOwnersCount += 1;
+    if (!inFree && tier !== 'Start' && monthly > 0) {
+      tierBuckets[tier].monthlyPaise += monthly;
+      payingOwnersCount += 1;
       committedMonthlyPaise += monthly;
+    } else if (tier !== 'Start' && monthly > 0) {
+      freePeriodOwnersCount += 1;
+    }
+
+    if (tier !== 'Start' && monthly > 0) {
       const orgDoc = orgMap.get(String(sub.organization));
-      if (sub.status === 'GRACE_PERIOD') {
+      if (sub.status === 'GRACE_PERIOD' || sub.autoPayStatus === 'FAILED') {
         autopayFailedCount += 1;
         needsAttention.push({
           subscriptionId: sub._id,
@@ -742,7 +893,7 @@ export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } 
           amountPaise: monthly,
           issueType: 'FAILED',
         });
-      } else if (sub.autoRenew) {
+      } else if (sub.autoPayStatus === 'ACTIVE') {
         autopayActiveCount += 1;
       } else {
         needsAttention.push({
@@ -759,58 +910,44 @@ export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } 
     }
   }
 
-  const paidSubRev = scopedSubInvoices
-    .filter((i) => i.status === 'PAID')
-    .reduce((s, i) => s + (i.totalAmountPaise || 0), 0);
-  const commissionRev = scopedComms
-    .filter((c) => c.status !== 'REVERSED' && c.status !== 'WAIVED')
-    .reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
-  const pendingCommissions = scopedComms
-    .filter((c) => ['PENDING', 'INVOICED'].includes(c.status))
-    .reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
-  const settledAmount = scopedSettlements
-    .filter((s) => s.status === 'SETTLED')
-    .reduce((s, x) => s + (x.netAmountPaise || 0), 0);
-  const refundAdjustmentsPaise = refunds
-    .filter((r) => r.status === 'PROCESSED')
-    .reduce((s, r) => s + (r.amountPaise || 0), 0);
-  const ownerCollectedRentNotePaise = payments.reduce((s, p) => s + (p.amountPaise || 0), 0);
+  const paidSubRev = revenueEvents.reduce((sum, e) => sum + e.amountPaise, 0);
+  const platformExpensesTotalPaise = platformExpenses.reduce((sum, e) => sum + (e.amountPaise || 0), 0);
+  const ownerCollectedRentNotePaise = payments.reduce((sum, pay) => sum + (pay.amountPaise || 0), 0);
 
-  const now = new Date();
   const bucketCount = period === 'YEARLY' ? 12 : period === 'QUARTERLY' ? 4 : 6;
   const series = [];
-  for (let i = bucketCount - 1; i >= 0; i -= 1) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+  for (let idx = bucketCount - 1; idx >= 0; idx -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - idx, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const label = d.toLocaleString('en-IN', { month: 'short' });
-    const subSum = scopedSubInvoices
-      .filter((inv) => inv.status === 'PAID' && inv.paidAt && new Date(inv.paidAt).toISOString().slice(0, 7) === key)
-      .reduce((s, inv) => s + (inv.totalAmountPaise || 0), 0);
-    const commSum = scopedComms
-      .filter((c) => c.status !== 'REVERSED' && new Date(c.createdAt).toISOString().slice(0, 7) === key)
-      .reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
+    const subSum = revenueEvents
+      .filter((e) => new Date(e.paidAt).toISOString().slice(0, 7) === key)
+      .reduce((sum, e) => sum + e.amountPaise, 0);
+    const expSum = platformExpenses
+      .filter((e) => new Date(e.expenseDate).toISOString().slice(0, 7) === key)
+      .reduce((sum, e) => sum + (e.amountPaise || 0), 0);
     series.push({
       period: label,
-      subscriptionRupees: Math.round(subSum / 100),
-      commissionRupees: Math.round(commSum / 100),
+      planRevenueRupees: Math.round(subSum / 100),
+      expensesRupees: Math.round(expSum / 100),
+      profitRupees: Math.round((subSum - expSum) / 100),
     });
   }
 
   const ownerBreakdown = scopedOrgs.map((org) => {
     const oid = String(org._id);
-    const subPaid = scopedSubInvoices
-      .filter((i) => String(i.organization) === oid && i.status === 'PAID')
-      .reduce((s, i) => s + (i.totalAmountPaise || 0), 0);
-    const commSum = scopedComms
-      .filter((c) => String(c.organization) === oid && c.status !== 'REVERSED')
-      .reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
-    const sub = activeSubs.find((s) => String(s.organization) === oid) || scopedSubs.find((s) => String(s.organization) === oid);
-    const orgProps = properties.filter((p) => String(p.organization) === oid);
+    const subPaid = revenueEvents
+      .filter((e) => e.organization === oid)
+      .reduce((sum, e) => sum + e.amountPaise, 0);
+    const sub =
+      activeSubs.find((x) => String(x.organization) === oid) ||
+      scopedSubs.find((x) => String(x.organization) === oid);
+    const orgProps = properties.filter((pr) => String(pr.organization) === oid);
     const autopayStatus = !sub
       ? 'NONE'
-      : sub.status === 'GRACE_PERIOD'
+      : sub.status === 'GRACE_PERIOD' || sub.autoPayStatus === 'FAILED'
         ? 'FAILED'
-        : sub.autoRenew
+        : sub.autoPayStatus === 'ACTIVE'
           ? 'SET_UP'
           : 'MISSING';
     return {
@@ -819,10 +956,10 @@ export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } 
       organizationName: org.name,
       city: org.address?.city || orgProps[0]?.city || 'India',
       propertiesCount: orgProps.length,
-      planLabel: sub?.plan?.name || 'Trial',
+      planLabel: sub?.plan?.name || 'Start',
       subscriptionPaise: subPaid,
-      commissionPaise: commSum,
-      totalPlatformRevenuePaise: subPaid + commSum,
+      totalPlatformRevenuePaise: subPaid,
+      inFreePeriod: isSubscriptionInFreePeriod(sub, now),
       autopayStatus,
       status: org.status,
     };
@@ -830,15 +967,16 @@ export async function getAdminFinanceOverview({ period = 'MONTHLY', city = '' } 
 
   return {
     summary: {
-      totalPlatformRevenuePaise: paidSubRev + commissionRev,
+      totalPlatformRevenuePaise: paidSubRev,
       subscriptionRevenuePaise: paidSubRev,
-      commissionRevenuePaise: commissionRev,
+      platformExpensesTotalPaise,
+      netProfitPaise: paidSubRev - platformExpensesTotalPaise,
       committedMonthlyPaise,
-      pendingCommissionsPaise: pendingCommissions,
-      completedCollectionsPaise: paidSubRev + settledAmount,
-      refundAdjustmentsPaise,
+      completedCollectionsPaise: paidSubRev,
       ownerCollectedRentNotePaise,
-      paidOwnersCount,
+      payingOwnersCount,
+      freePeriodOwnersCount,
+      paidOwnersCount: payingOwnersCount + freePeriodOwnersCount,
       autopayActiveCount,
       autopayFailedCount,
     },
@@ -1061,13 +1199,90 @@ export async function createInternalTeamMember(payload, actorId, req) {
   };
 }
 
-const VALID_SETTING_CATEGORIES = ['COMMISSION', 'BOOKING', 'PAYMENT', 'GENERAL', 'FOOD', 'PRIVACY'];
+const DEPRECATED_SETTING_KEYS = new Set([
+  'commission_rate_percent',
+  'commission_trigger',
+  'commission_recurring_exempt',
+  'commission_grace_days',
+  'commission_auto_invoice',
+  'new_user_offer_paise',
+  'cms_pages_registry',
+  'admin_roles_registry',
+  'admin_broadcasts_registry',
+]);
+const VALID_SETTING_CATEGORIES = ['BOOKING', 'PAYMENT', 'GENERAL', 'FOOD', 'PRIVACY'];
 const DEFAULT_CMS_PAGES = [
-  { _id: 'cms-cancellation', slug: 'cancellation-policy', group: 'Legal', title: 'Cancellation & Refund Policy', status: 'PUBLISHED', version: 'v2', summary: 'Full refund review for cancellations made 3+ days before move-in. Owners settle refunds within 7 days.', updatedAt: '2026-12-03T00:00:00.000Z' },
-  { _id: 'cms-terms', slug: 'terms', group: 'Legal', title: 'Terms & Conditions', status: 'PUBLISHED', version: 'v1', summary: 'Platform usage terms, booking rules, and partner owner responsibilities.', updatedAt: '2026-11-30T00:00:00.000Z' },
-  { _id: 'cms-privacy', slug: 'privacy', group: 'Legal', title: 'Privacy Policy', status: 'PUBLISHED', version: 'v1', summary: 'Data collection, KYC document masking, Wi-Fi credential controls, and audit log retention.', updatedAt: '2026-11-30T00:00:00.000Z' },
-  { _id: 'cms-faqs', slug: 'help', group: 'Help & info', title: 'Help & FAQs', status: 'PUBLISHED', version: 'v1', summary: 'Answers covering bed holds, owner direct payments, meal RSVPs, and refund timelines.', updatedAt: '2026-12-05T00:00:00.000Z' },
-  { _id: 'cms-about', slug: 'about', group: 'Help & info', title: 'About Hostelzzz', status: 'PUBLISHED', version: 'v1', summary: 'Book · Stay · Manage — India’s trusted digital platform for verified shared living.', updatedAt: '2026-12-01T00:00:00.000Z' },
+  {
+    _id: 'cms-terms',
+    slug: 'terms',
+    group: 'Legal',
+    title: 'Terms & Conditions',
+    subtitle: 'Draft terms for lawyer review covering free bed holds, direct owner payments, leads, and Connect.',
+    status: 'PUBLISHED',
+    isDraftForLegalReview: true,
+    version: 'v2-draft',
+    summary: 'Draft — pending legal review. Holds are instant, last 3 hours (8 AM–9 PM IST), and are free. Rent, advance, and deposits are settled directly with hostel owners.',
+    sections: [
+      { heading: 'Free 3-Hour Bed Holds', body: 'Customers can place one instant bed hold at a time on eligible Pro and Elite hostels. Holds are completely free and remain active for 3 hours counted strictly between 8:00 AM and 9:00 PM IST (pausing overnight).' },
+      { heading: 'Direct Rent & Deposit Settlement', body: 'Hostelzzz does not collect rent, booking advances, or security deposits from customers. All stay payments and refunds are agreed upon and settled directly between the customer and the hostel owner.' },
+      { heading: 'Contact Reveal & Owner Leads', body: 'To protect hostel owners from spam, phone numbers, exact addresses, and map directions require login. When a logged-in customer views a hostel phone number or directions, their name and mobile number are shared with that hostel owner as a lead.' },
+      { heading: 'Hostelzzz Connect (Adults 18+)', body: 'Connect is open to nearby adult users (18+) who explicitly turn discovery on. It is not limited to a single hostel. Users may block or report abusive profiles or messages at any time.' },
+    ],
+    updatedAt: '2026-12-30T00:00:00.000Z',
+  },
+  {
+    _id: 'cms-privacy',
+    slug: 'privacy',
+    group: 'Legal',
+    title: 'Privacy Policy',
+    subtitle: 'Draft privacy policy for lawyer review explaining how Hostelzzz handles contact details, rough Connect areas, and account deletion.',
+    status: 'PUBLISHED',
+    isDraftForLegalReview: true,
+    version: 'v2-draft',
+    summary: 'Draft — pending legal review. We hide owner contact details until login, share your name and mobile with a hostel when you tap Call or Directions, and keep Connect discovery OFF by default.',
+    sections: [
+      { heading: 'Data Shared When Contacting a Hostel', body: 'When you log in and request a hostel phone number, WhatsApp, or directions, your name and mobile number are shared with that hostel owner so they can respond to your stay inquiry.' },
+      { heading: 'Nearby Connect Privacy', body: 'Connect discovery is OFF until you switch it on and confirm you are 18 or older. We store only a rough area label and approximate distance (never sharing your exact GPS coordinates with other users).' },
+      { heading: 'Private Verification Documents', body: 'Owner ID and ownership/lease proofs are stored privately and opened only by authorized Hostelzzz staff using expiring secure links.' },
+      { heading: 'Account Deletion & Retention', body: 'You may delete your account anytime from Profile → Manage or delete account (provided you have no active stay or active bed hold). Legal or billing records may be retained as required by law.' },
+    ],
+    updatedAt: '2026-12-30T00:00:00.000Z',
+  },
+  {
+    _id: 'cms-faqs',
+    slug: 'help',
+    group: 'Help & info',
+    title: 'Help & FAQs',
+    subtitle: 'Draft FAQ guide for lawyer review answering common questions about holds, direct owner payments, and Connect.',
+    status: 'PUBLISHED',
+    isDraftForLegalReview: true,
+    version: 'v2-draft',
+    summary: 'Draft — pending legal review. Answers covering free 3-hour bed holds, direct owner settlements, lead sharing, and nearby Connect.',
+    sections: [
+      { heading: 'How does the 3-hour bed hold work?', body: 'Pick a bed on a Pro or Elite hostel and tap Request for Hold. The bed is locked free of cost for 3 hours counted between 8 AM and 9 PM IST (for example, a hold placed at 8 PM ends at 10 AM the next day).' },
+      { heading: 'Do I pay rent, advance, or deposit in the app?', body: 'No. Customers and hostel owners settle advance, security deposit, and monthly rent directly (UPI, Cash, or Bank transfer).' },
+      { heading: 'Why do I need to log in to see phone numbers or directions?', body: 'Logging in keeps hostel owners safe from spam. When you check a hostel phone number or directions, your name and number are sent to that hostel owner as a lead.' },
+      { heading: 'Who can use Connect?', body: 'Connect is for all nearby adult users (18+) who opt into discovery — not just residents of one hostel. Discovery stays off until you enable it.' },
+    ],
+    updatedAt: '2026-12-30T00:00:00.000Z',
+  },
+  {
+    _id: 'cms-about',
+    slug: 'about',
+    group: 'Help & info',
+    title: 'About Hostelzzz',
+    subtitle: 'Draft overview — Book · Stay · Manage for students, working professionals, and hostel owners.',
+    status: 'PUBLISHED',
+    isDraftForLegalReview: true,
+    version: 'v2-draft',
+    summary: 'Draft — pending legal review. Hostelzzz helps students and professionals find verified hostels, PGs, and co-livings, place free 3-hour bed holds, settle stays directly with owners, and connect with nearby adults.',
+    sections: [
+      { heading: 'Our Mission', body: 'Hostelzzz makes discovering and running hostels, PGs, and co-living spaces simple, transparent, and trustworthy — starting with Visakhapatnam and growing across India.' },
+      { heading: 'Free 3-Hour Holds & Direct Settlements', body: 'Place instant, free 3-hour bed holds (8 AM–9 PM IST) with live countdown timers. Rent, advance, and security deposits are settled directly between customers and hostel owners.' },
+      { heading: 'Verified Hostels & Hostelzzz Connect', body: 'Listings marked Verified pass owner KYC, real photo checks, mobile OTP verification, and admin checklists. Connect brings nearby adult users (18+) together safely with opt-in discovery, blocking, and moderation.' },
+    ],
+    updatedAt: '2026-12-30T00:00:00.000Z',
+  },
 ];
 const DEFAULT_BROADCAST_TEMPLATES = [
   { _id: 'tpl-autopay', name: 'AutoPay reminder (owners)', audience: 'OWNERS', channel: 'IN_APP', subject: 'Set up AutoPay before your trial ends', body: 'Hi, please link AutoPay in your Owner Portal so your Hostelzzz listings stay live without interruption.' },
@@ -1277,24 +1492,85 @@ export async function sendAdminBroadcast(payload, actorId, req) {
   return entry;
 }
 
+function hydrateCmsPages(stored = []) {
+  const defaultBySlug = new Map(DEFAULT_CMS_PAGES.map((p) => [p.slug, p]));
+  const rawList = Array.isArray(stored) && stored.length > 0 ? stored : DEFAULT_CMS_PAGES;
+  const filtered = rawList
+    .filter((p) => p && p.slug !== 'cancellation-policy')
+    .map((p) => {
+      const def = defaultBySlug.get(p.slug);
+      return {
+        ...(def || {}),
+        ...p,
+        subtitle: p.subtitle !== undefined ? p.subtitle : def?.subtitle || '',
+        isDraftForLegalReview:
+          typeof p.isDraftForLegalReview === 'boolean'
+            ? p.isDraftForLegalReview
+            : Boolean(def?.isDraftForLegalReview),
+        sections:
+          Array.isArray(p.sections) && p.sections.length > 0
+            ? p.sections
+            : def?.sections || [],
+      };
+    });
+  for (const def of DEFAULT_CMS_PAGES) {
+    if (!filtered.some((p) => p.slug === def.slug)) {
+      filtered.push(def);
+    }
+  }
+  return filtered;
+}
+
 export async function listAdminContentPages() {
   const doc = await PlatformSetting.findOne({ key: 'cms_pages_registry' }).lean();
-  const pages = Array.isArray(doc?.value) && doc.value.length > 0 ? doc.value : DEFAULT_CMS_PAGES;
+  const pages = hydrateCmsPages(doc?.value);
   return { pages };
+}
+
+export async function listPublicContentPages() {
+  const doc = await PlatformSetting.findOne({ key: 'cms_pages_registry' }).lean();
+  const pages = hydrateCmsPages(doc?.value).filter((p) => p.status === 'PUBLISHED');
+  return { pages };
+}
+
+export async function getPublicContentPageBySlug(slug) {
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  if (!cleanSlug || cleanSlug === 'cancellation-policy' || cleanSlug === 'refund-policy') {
+    throw notFound('Page not found');
+  }
+  const doc = await PlatformSetting.findOne({ key: 'cms_pages_registry' }).lean();
+  const pages = hydrateCmsPages(doc?.value);
+  const page = pages.find((p) => p.slug === cleanSlug);
+  if (!page) throw notFound('Page not found');
+  return page;
 }
 
 export async function updateAdminContentPage(pageId, payload, actorId, req) {
   const doc = await PlatformSetting.findOne({ key: 'cms_pages_registry' }).lean();
-  const pages = Array.isArray(doc?.value) && doc.value.length > 0 ? [...doc.value] : DEFAULT_CMS_PAGES.map((p) => ({ ...p }));
-  const idx = pages.findIndex((p) => p._id === pageId);
+  const pages = hydrateCmsPages(doc?.value).map((p) => ({ ...p }));
+  const idx = pages.findIndex((p) => p._id === pageId || p.slug === pageId);
   if (idx === -1) throw notFound('Content page not found');
+
+  const cleanSections = Array.isArray(payload.sections)
+    ? payload.sections
+        .map((s) => ({
+          heading: String(s?.heading || '').trim(),
+          body: String(s?.body || '').trim(),
+        }))
+        .filter((s) => s.heading || s.body)
+    : undefined;
 
   pages[idx] = {
     ...pages[idx],
-    ...(payload.title !== undefined ? { title: payload.title } : {}),
-    ...(payload.summary !== undefined ? { summary: payload.summary } : {}),
+    ...(payload.title !== undefined ? { title: String(payload.title).trim() } : {}),
+    ...(payload.subtitle !== undefined ? { subtitle: String(payload.subtitle).trim() } : {}),
+    ...(payload.summary !== undefined ? { summary: String(payload.summary).trim() } : {}),
     ...(payload.status !== undefined ? { status: payload.status } : {}),
     ...(payload.version !== undefined ? { version: payload.version } : {}),
+    ...(typeof payload.isDraftForLegalReview === 'boolean'
+      ? { isDraftForLegalReview: payload.isDraftForLegalReview }
+      : {}),
+    ...(cleanSections !== undefined ? { sections: cleanSections } : {}),
     updatedAt: new Date().toISOString(),
   };
 
@@ -1310,10 +1586,173 @@ export async function updateAdminContentPage(pageId, payload, actorId, req) {
     action: 'ADMIN_UPDATE_CMS_PAGE',
     resourceType: 'ContentPage',
     resourceId: pageId,
-    changes: { status: pages[idx].status },
+    changes: { status: pages[idx].status, title: pages[idx].title },
   });
 
   return pages[idx];
+}
+
+export async function listPlatformExpensesAndProfit({ month = '', category = '' } = {}) {
+  const filter = {};
+  if (category && PLATFORM_EXPENSE_CATEGORIES.includes(String(category).toUpperCase())) {
+    filter.category = String(category).toUpperCase();
+  }
+  if (month && /^\d{4}-\d{2}$/.test(month)) {
+    const start = new Date(`${month}-01T00:00:00.000Z`);
+    const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+    filter.expenseDate = { $gte: start, $lt: end };
+  }
+
+  const now = new Date();
+  const thisMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+  const [expenses, allExpenses, paidSubInvoices, paidSubPayments] = await Promise.all([
+    PlatformExpense.find(filter)
+      .populate('createdBy', 'fullName')
+      .sort({ expenseDate: -1, createdAt: -1 })
+      .lean(),
+    PlatformExpense.find({}).select('amountPaise expenseDate category').lean(),
+    SubscriptionInvoice.find({ status: 'PAID' }).select('organization totalAmountPaise paidAt createdAt').lean(),
+    Payment.find({ purpose: 'SUBSCRIPTION', status: PAYMENT_STATUS.PAID }).select('organization subscriptionInvoice amountPaise paidAt createdAt').lean(),
+  ]);
+
+  const revenueEvents = buildRealPlanCollections(paidSubInvoices, paidSubPayments);
+  const planRevenueTotalPaise = revenueEvents.reduce((s, e) => s + e.amountPaise, 0);
+  const planRevenueThisMonthPaise = revenueEvents
+    .filter((e) => new Date(e.paidAt).toISOString().slice(0, 7) === thisMonthKey)
+    .reduce((s, e) => s + e.amountPaise, 0);
+
+  const expensesTotalPaise = allExpenses.reduce((s, e) => s + (e.amountPaise || 0), 0);
+  const expensesThisMonthPaise = allExpenses
+    .filter((e) => new Date(e.expenseDate).toISOString().slice(0, 7) === thisMonthKey)
+    .reduce((s, e) => s + (e.amountPaise || 0), 0);
+
+  const monthlySeries = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-IN', { month: 'short', year: '2-digit' });
+    const revPaise = revenueEvents
+      .filter((e) => new Date(e.paidAt).toISOString().slice(0, 7) === key)
+      .reduce((s, e) => s + e.amountPaise, 0);
+    const expPaise = allExpenses
+      .filter((e) => new Date(e.expenseDate).toISOString().slice(0, 7) === key)
+      .reduce((s, e) => s + (e.amountPaise || 0), 0);
+    monthlySeries.push({
+      monthKey: key,
+      month: label,
+      planRevenuePaise: revPaise,
+      expensesPaise: expPaise,
+      profitPaise: revPaise - expPaise,
+      planRevenueRupees: Math.round(revPaise / 100),
+      expensesRupees: Math.round(expPaise / 100),
+      profitRupees: Math.round((revPaise - expPaise) / 100),
+    });
+  }
+
+  return {
+    expenses,
+    categories: PLATFORM_EXPENSE_CATEGORIES,
+    summary: {
+      planRevenueTotalPaise,
+      planRevenueThisMonthPaise,
+      expensesTotalPaise,
+      expensesThisMonthPaise,
+      profitTotalPaise: planRevenueTotalPaise - expensesTotalPaise,
+      profitThisMonthPaise: planRevenueThisMonthPaise - expensesThisMonthPaise,
+    },
+    monthlySeries,
+  };
+}
+
+export async function createPlatformExpense(payload = {}, actorId, req) {
+  const title = String(payload.title || '').trim();
+  if (!title) throw badRequest('Expense title is required');
+  const amountPaise = Math.round(Number(payload.amountPaise || 0));
+  if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+    throw badRequest('Expense amount must be greater than zero');
+  }
+  const rawCat = String(payload.category || 'OTHER').toUpperCase();
+  const category = PLATFORM_EXPENSE_CATEGORIES.includes(rawCat) ? rawCat : 'OTHER';
+  const expenseDate = payload.expenseDate ? new Date(payload.expenseDate) : new Date();
+  if (Number.isNaN(expenseDate.getTime())) throw badRequest('Invalid expense date');
+
+  const expense = await PlatformExpense.create({
+    title,
+    category,
+    amountPaise,
+    expenseDate,
+    note: String(payload.note || '').trim(),
+    createdBy: actorId,
+    updatedBy: actorId,
+  });
+
+  await recordAudit({
+    req,
+    actorId,
+    action: 'ADMIN_CREATE_PLATFORM_EXPENSE',
+    resourceType: 'PlatformExpense',
+    resourceId: expense._id,
+    changes: { title, category, amountPaise },
+  });
+
+  return expense;
+}
+
+export async function updatePlatformExpense(expenseId, payload = {}, actorId, req) {
+  const expense = await PlatformExpense.findById(expenseId);
+  if (!expense) throw notFound('Platform expense not found');
+
+  if (payload.title !== undefined) {
+    const t = String(payload.title).trim();
+    if (!t) throw badRequest('Expense title cannot be empty');
+    expense.title = t;
+  }
+  if (payload.category !== undefined) {
+    const rawCat = String(payload.category).toUpperCase();
+    if (!PLATFORM_EXPENSE_CATEGORIES.includes(rawCat)) throw badRequest('Invalid expense category');
+    expense.category = rawCat;
+  }
+  if (payload.amountPaise !== undefined) {
+    const amt = Math.round(Number(payload.amountPaise));
+    if (!Number.isFinite(amt) || amt <= 0) throw badRequest('Expense amount must be greater than zero');
+    expense.amountPaise = amt;
+  }
+  if (payload.expenseDate !== undefined) {
+    const d = new Date(payload.expenseDate);
+    if (Number.isNaN(d.getTime())) throw badRequest('Invalid expense date');
+    expense.expenseDate = d;
+  }
+  if (payload.note !== undefined) expense.note = String(payload.note).trim();
+  expense.updatedBy = actorId;
+  await expense.save();
+
+  await recordAudit({
+    req,
+    actorId,
+    action: 'ADMIN_UPDATE_PLATFORM_EXPENSE',
+    resourceType: 'PlatformExpense',
+    resourceId: expense._id,
+    changes: { title: expense.title, category: expense.category, amountPaise: expense.amountPaise },
+  });
+
+  return expense;
+}
+
+export async function deletePlatformExpense(expenseId, actorId, req) {
+  const expense = await PlatformExpense.findByIdAndDelete(expenseId);
+  if (!expense) throw notFound('Platform expense not found');
+
+  await recordAudit({
+    req,
+    actorId,
+    action: 'ADMIN_DELETE_PLATFORM_EXPENSE',
+    resourceType: 'PlatformExpense',
+    resourceId: expense._id,
+    changes: { title: expense.title, amountPaise: expense.amountPaise },
+  });
+
+  return { deleted: true, _id: expense._id };
 }
 
 function buildDefaultAdminRoles(teamUsers = []) {
@@ -2095,7 +2534,10 @@ export async function listAdminResource(resourceName, query = {}) {
     case 'banners':
       return Banner.find({}).sort({ displayOrder: 1 }).lean();
     case 'offers':
-      return Promise.all([Offer.find({}).sort({ createdAt: -1 }).lean(), Coupon.find({}).sort({ createdAt: -1 }).lean()]).then(([offers, coupons]) => ({ offers, coupons }));
+      return Promise.all([
+        Offer.find({ scope: 'ORGANIZATION' }).sort({ createdAt: -1 }).lean(),
+        Coupon.find({ scope: 'ORGANIZATION' }).sort({ createdAt: -1 }).lean(),
+      ]).then(([offers, coupons]) => ({ offers, coupons }));
     case 'reviews':
       return Review.find({})
         .populate('property', 'name city')
@@ -2117,7 +2559,9 @@ export async function listAdminResource(resourceName, query = {}) {
     case 'audit-logs':
       return AuditLog.find({}).populate('actor', 'fullName email').sort({ createdAt: -1 }).limit(Number(query.limit || 200)).lean();
     case 'settings':
-      return PlatformSetting.find({}).sort({ category: 1, key: 1 }).lean();
+      return PlatformSetting.find({ key: { $nin: Array.from(DEPRECATED_SETTING_KEYS) } })
+        .sort({ category: 1, key: 1 })
+        .lean();
     default:
       throw badRequest(`Unknown admin resource: ${resourceName}`);
   }

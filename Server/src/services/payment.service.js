@@ -79,6 +79,13 @@ async function resolvePayableEntity({ purpose, targetId, userId, organizationId 
 }
 
 export async function createRazorpayOrder({ userId, organizationId = null, purpose, targetId, idempotencyKey }) {
+  if (purpose === 'BOOKING_ADVANCE' || purpose === 'RENT_INVOICE') {
+    throw badRequest(
+      'Rent, advance, and deposits are settled directly with the hostel owner. Hostelzzz does not collect customer payments.',
+      'IN_APP_CUSTOMER_PAYMENTS_DISABLED'
+    );
+  }
+
   const client = getRazorpayClient();
   if (!client) {
     throw serviceUnavailable(

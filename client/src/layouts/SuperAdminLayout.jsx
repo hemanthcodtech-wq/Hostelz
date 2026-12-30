@@ -6,13 +6,13 @@ import {
   BedDouble,
   Bell,
   Building2,
-  Calculator,
   CreditCard,
   FileBarChart,
   FileText,
   Headphones,
   Home,
   Image,
+  IndianRupee,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -52,7 +52,7 @@ const ADMIN_SECTIONS = [
     items: [
       { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, color: 'text-[#008B80]', exact: true },
       { to: '/admin/leads', label: 'Owner leads & onboarding', icon: UserPlus, color: 'text-[#008B80]', badgeKey: 'openLeads' },
-      { to: '/admin/offers', label: 'Platform offers & promotions', icon: Tag, color: 'text-[#008B80]' },
+      { to: '/admin/offers', label: 'Owner offers', icon: Tag, color: 'text-[#008B80]' },
       { to: '/admin/banners', label: 'Banners & featured listings', icon: Image, color: 'text-[#008B80]' },
     ],
   },
@@ -77,12 +77,10 @@ const ADMIN_SECTIONS = [
     title: 'Billing',
     items: [
       { to: '/admin/finance', label: 'Platform finance', icon: Landmark, color: 'text-[#008B80]' },
+      { to: '/admin/expenses', label: 'Expenses & profit', icon: IndianRupee, color: 'text-[#008B80]' },
       { to: '/admin/subscriptions', label: 'Owner subscriptions', icon: CreditCard, color: 'text-[#008B80]', badgeKey: 'autopayFailed' },
       { to: '/admin/transactions', label: 'Subscription payments', icon: ReceiptText, color: 'text-[#008B80]' },
       { to: '/admin/plans', label: 'Plans & pricing', icon: CreditCard, color: 'text-[#008B80]' },
-      { to: '/admin/commission-settings', label: 'Commission settings', icon: Calculator, color: 'text-[#008B80]' },
-      { to: '/admin/commissions', label: 'Commissions', icon: Landmark, color: 'text-[#008B80]' },
-      { to: '/admin/settlements', label: 'Settlements', icon: Landmark, color: 'text-[#008B80]' },
     ],
   },
   {
@@ -124,13 +122,10 @@ function resolveAdminMobileTitle(pathname) {
   if (pathname.startsWith('/admin/customers') || pathname.startsWith('/admin/residents')) return 'Customers & residents';
   if (pathname.startsWith('/admin/bookings')) return 'Bookings';
   if (pathname.startsWith('/admin/finance')) return 'Finance';
+  if (pathname.startsWith('/admin/expenses')) return 'Expenses & profit';
   if (pathname.startsWith('/admin/plans')) return 'Plans & pricing';
   if (pathname.startsWith('/admin/subscriptions')) return 'Subscriptions';
-  if (pathname.startsWith('/admin/commission-settings')) return 'Commission rules';
-  if (pathname.startsWith('/admin/commissions')) return 'Commissions';
-  if (pathname.startsWith('/admin/settlements')) return 'Settlements';
   if (pathname.startsWith('/admin/transactions')) return 'Payments';
-  if (pathname.startsWith('/admin/refunds')) return 'Refunds';
   if (pathname.startsWith('/admin/leads')) return 'Owner leads';
   if (pathname.startsWith('/admin/offers')) return 'Offers';
   if (pathname.startsWith('/admin/banners')) return 'Banners';
@@ -176,12 +171,10 @@ const ADMIN_BOTTOM_TABS = [
     icon: Landmark,
     match: (p) =>
       p.startsWith('/admin/finance') ||
+      p.startsWith('/admin/expenses') ||
       p.startsWith('/admin/plans') ||
       p.startsWith('/admin/subscriptions') ||
-      p.startsWith('/admin/commission') ||
-      p.startsWith('/admin/settlements') ||
-      p.startsWith('/admin/transactions') ||
-      p.startsWith('/admin/refunds'),
+      p.startsWith('/admin/transactions'),
   },
   {
     to: '/admin/settings',
@@ -424,7 +417,7 @@ export default function SuperAdminLayout() {
 
       {/* Desktop Branded Wavy Forest-Teal Footer */}
       <PortalWaveFooter
-        description="Hostelzzz Central Platform Administration for marketplace governance, subscription plan enforcement, first-month commissions & audit telemetry."
+        description="Hostelzzz Central Platform Administration for marketplace governance, owner subscription plans, platform expenses & audit telemetry."
         columns={[
           {
             heading: 'Marketplace Governance',
@@ -436,12 +429,12 @@ export default function SuperAdminLayout() {
             ],
           },
           {
-            heading: 'Plans & Commissions',
+            heading: 'Plans & Finance',
             links: [
               { to: '/admin/plans', label: 'Subscription Plans' },
-              { to: '/admin/commissions', label: 'Commission Ledger' },
-              { to: '/admin/settlements', label: 'Owner Settlements' },
-              { to: '/admin/refunds', label: 'Refund Moderation' },
+              { to: '/admin/finance', label: 'Platform Finance' },
+              { to: '/admin/expenses', label: 'Expenses & Profit' },
+              { to: '/admin/subscriptions', label: 'Owner Subscriptions' },
             ],
           },
           {

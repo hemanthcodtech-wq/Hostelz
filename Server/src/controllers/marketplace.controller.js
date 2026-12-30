@@ -13,6 +13,11 @@ import {
   searchMarketplaceProperties,
   toggleSavedProperty,
 } from '../services/property.service.js';
+import {
+  getPublicContentPageBySlug,
+  listPublicContentPages,
+} from '../services/admin.service.js';
+import logger from '../utils/logger.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { badRequest, notFound } from '../utils/ApiError.js';
 import { BOOKING_STATUS } from '../constants/index.js';
@@ -59,13 +64,33 @@ export const revealPropertyContactCtrl = asyncHandler(async (req, res) => {
 
 export const listPublicOffersAndCouponsCtrl = asyncHandler(async (req, res) => {
   const now = new Date();
-  const [offers, coupons] = await Promise.all([
-    Offer.find({ isActive: true, validFrom: { $lte: now }, validUntil: { $gte: now } }).lean(),
-    Coupon.find({ isActive: true, validFrom: { $lte: now }, validUntil: { $gte: now } })
-      .select('code discountType discountValue maxDiscountPaise minBookingAmountPaise newUsersOnly validUntil')
-      .lean(),
-  ]);
-  return sendResponse(res, { data: { offers, coupons } });
+  const offers = await Offer.find({
+    scope: 'ORGANIZATION',
+    isActive: true,
+    validFrom: { $lte: now },
+    validUntil: { $gte: now },
+  }).lean();
+  return sendResponse(res, { data: { offers, coupons: [] } });
+});
+
+export const listPublicContentPagesCtrl = asyncHandler(async (req, res) => {
+  const data = await listPublicContentPages();
+  return sendResponse(res, { data });
+});
+
+export const getPublicContentPageCtrl = asyncHandler(async (req, res) => {
+  const page = await getPublicContentPageBySlug(req.params.slug);
+  return sendResponse(res, { data: { page } });
+});
+
+export const reportClientErrorCtrl = asyncHandler(async (req, res) => {
+  logger.error('Client UI error', {
+    path: String(req.body?.path || '').slice(0, 200),
+    message: String(req.body?.message || '').slice(0, 500),
+    stack: String(req.body?.stack || '').slice(0, 1500),
+    userId: req.user?._id ? String(req.user._id) : null,
+  });
+  return sendResponse(res, { statusCode: 202, data: { logged: true } });
 });
 
 export const listPublicPlansCtrl = asyncHandler(async (req, res) => {

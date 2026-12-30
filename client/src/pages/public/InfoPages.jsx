@@ -26,13 +26,37 @@ import { authService } from '../../services/auth.service';
 import { propertyService } from '../../services/property.service';
 import { formatINR, getErrorMessage } from '../../utils/format';
 
-export function StaticInfoPage({ title, subtitle, sections }) {
+export function StaticInfoPage({ slug, title, subtitle, sections }) {
   const navigate = useNavigate();
   const [showTop, setShowTop] = useState(false);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
 
-  const isAbout = /about/i.test(title || '');
-  const isPrivacy = /privacy/i.test(title || '');
+  const cmsQuery = useQuery({
+    queryKey: ['public', 'content', slug],
+    queryFn: () => propertyService.getContentPage(slug),
+    enabled: Boolean(slug),
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
+  const livePage = cmsQuery.data?.page || null;
+  const effectiveTitle = livePage?.title || title;
+  const effectiveSubtitle = livePage?.subtitle || subtitle;
+  const effectiveSections =
+    Array.isArray(livePage?.sections) && livePage.sections.length > 0
+      ? livePage.sections
+      : sections || [];
+  const isDraft = Boolean(livePage?.isDraftForLegalReview || livePage?.status === 'DRAFT');
+  const updatedLabel = livePage?.updatedAt
+    ? new Date(livePage.updatedAt).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : '30 Dec 2026';
+
+  const isAbout = /about/i.test(effectiveTitle || '');
+  const isPrivacy = /privacy/i.test(effectiveTitle || '');
 
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 500);
@@ -108,10 +132,19 @@ export function StaticInfoPage({ title, subtitle, sections }) {
 
             {/* Our Mission */}
             <section className="bg-white border border-[#DEE5E1] rounded-3xl p-5 shadow-sm flex flex-col gap-2">
-              <h2 className="font-headline text-lg font-semibold text-[#06281F]">Our Mission</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-headline text-lg font-semibold text-[#06281F]">
+                  {effectiveSections[0]?.heading || 'Our Mission'}
+                </h2>
+                {isDraft && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#FFF4DB] text-[#79510E] text-[11px] font-semibold">
+                    Draft — pending legal review
+                  </span>
+                )}
+              </div>
               <p className="text-sm leading-relaxed text-[#52655F]">
-                Hostelzzz brings hostel, PG and co-living discovery, transparent digital payments,
-                resident stay management and property operations into one connected platform.
+                {effectiveSections[0]?.body ||
+                  'Hostelzzz makes discovering and running hostels, PGs, and co-living spaces simple, transparent, and trustworthy — with free 3-hour bed holds, direct owner settlements, and nearby adult Connect.'}
               </p>
             </section>
 
@@ -125,17 +158,17 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                   {
                     Icon: ShieldCheck,
                     title: 'Verified Properties',
-                    desc: "Properties marked Verified have completed Hostelzzz's document and on-site checks.",
+                    desc: 'Verified hostels pass owner KYC, real photo checks, mobile OTP verification, and admin checklists.',
                   },
                   {
                     Icon: Home,
-                    title: 'One App for Your Stay',
-                    desc: 'Rent invoices, maintenance complaints and announcements in My Stay.',
+                    title: 'Free 3-Hour Holds & Direct Rent',
+                    desc: 'Hold a bed free for 3 hours (8 AM–9 PM IST). Customers and owners settle rent, advance, and deposit directly.',
                   },
                   {
                     Icon: Users,
-                    title: 'Resident Community',
-                    desc: 'Connect with residents of your own hostel, with privacy controls you manage.',
+                    title: 'Hostelzzz Connect (Adults 18+)',
+                    desc: 'Connect is for all nearby adult users who opt into discovery — not restricted to a single hostel.',
                   },
                 ].map((item) => (
                   <div key={item.title} className="px-5 py-4 flex items-start gap-3.5">
@@ -241,10 +274,10 @@ export function StaticInfoPage({ title, subtitle, sections }) {
 
               <div className="flex flex-col min-w-0">
                 <h1 className="font-headline text-xl font-semibold text-white truncate">
-                  {title}
+                  {effectiveTitle}
                 </h1>
                 <p className="text-xs text-[#ABCEC0] tabular-nums truncate">
-                  Last updated 15 Dec 2026
+                  Last updated {updatedLabel}{isDraft ? ' · Draft for legal review' : ''}
                 </p>
               </div>
             </div>
@@ -271,11 +304,18 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                   <p className="text-sm text-[#06281F]">
-                    {isPrivacy
-                      ? "Your privacy matters. Here's a short summary — the full policy is below."
-                      : subtitle}
+                    {livePage?.summary || effectiveSubtitle}
                   </p>
-                  <span className="text-xs text-[#52655F] tabular-nums">Version 1.0</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-[#52655F] tabular-nums">
+                      Version {livePage?.version || '1.0'}
+                    </span>
+                    {isDraft && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#79510E] text-[10px] font-semibold">
+                        Draft — for lawyer review
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -306,7 +346,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                 </h2>
               </div>
               <ol className="divide-y divide-[#DEE5E1]">
-                {sections.map((s, idx) => (
+                {effectiveSections.map((s, idx) => (
                   <li key={s.heading}>
                     <a
                       href={`#section-${idx + 1}`}
@@ -326,7 +366,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
           {/* RIGHT: Sections + Privacy Actions / Help Card */}
           <div className="lg:col-span-8 space-y-4">
             <article className="bg-white border border-[#DEE5E1] rounded-3xl p-5 sm:p-6 shadow-sm divide-y divide-[#DEE5E1]">
-              {sections.map((s, idx) => (
+              {effectiveSections.map((s, idx) => (
                 <section
                   key={s.heading}
                   id={`section-${idx + 1}`}
@@ -489,7 +529,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                 Cancel
               </button>
               <Link
-                to="/support"
+                to="/profile?action=delete"
                 className="flex-1 min-h-12 rounded-2xl bg-[#B42318] text-white font-semibold text-sm flex items-center justify-center hover:opacity-90"
               >
                 Continue

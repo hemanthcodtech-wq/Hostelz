@@ -20,21 +20,11 @@ import {
 import { formatDateIN, formatINR, getErrorMessage } from '../../utils/format';
 
 /* ============================================================
-   SA-OFF-01 — PLATFORM OFFERS & PROMOTIONS (/admin/offers)
+   SA-OFF-01 — OWNER OFFERS (/admin/offers)
    ============================================================ */
 export function AdminOffersPage() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState('platform');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({
-    title: '',
-    badgeText: '',
-    subtitle: '',
-    discountType: 'FLAT_PAISE',
-    discountRupees: 500,
-    scope: 'PLATFORM',
-    newUsersOnly: true,
-  });
+  const [tab, setTab] = useState('active');
 
   const q = useQuery({
     queryKey: ['admin', 'resource', 'offers'],
@@ -43,65 +33,43 @@ export function AdminOffersPage() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'resource', 'offers'] });
 
-  const createMut = useMutation({
-    mutationFn: () =>
-      adminService.createCatalogItem('offers', {
-        title: form.title,
-        badgeText: form.badgeText || 'OFFER',
-        subtitle: form.subtitle,
-        scope: form.scope,
-        discountType: form.discountType,
-        discountValue: form.discountType === 'PERCENT' ? Number(form.discountRupees || 10) : Number(form.discountRupees || 500) * 100,
-        newUsersOnly: form.newUsersOnly,
-      }),
-    onSuccess: () => {
-      toast.success('Platform offer created');
-      setCreateOpen(false);
-      setForm({ title: '', badgeText: '', subtitle: '', discountType: 'FLAT_PAISE', discountRupees: 500, scope: 'PLATFORM', newUsersOnly: true });
-      refresh();
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
   const toggleMut = useMutation({
     mutationFn: ({ id, isActive }) => adminService.updateCatalogItem('offers', id, { isActive }),
-    onSuccess: () => { toast.success('Offer updated'); refresh(); },
+    onSuccess: () => { toast.success('Owner offer updated'); refresh(); },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   if (q.isLoading) return <PageSkeleton rows={4} />;
   const raw = q.data?.items;
-  const offers = Array.isArray(raw) ? raw : raw?.offers || [];
+  const allOffers = Array.isArray(raw) ? raw : raw?.offers || [];
+  const ownerOffers = allOffers.filter((o) => o.scope === 'ORGANIZATION');
 
-  const platformOffers = offers.filter((o) => o.scope !== 'ORGANIZATION');
-  const ownerOffers = offers.filter((o) => o.scope === 'ORGANIZATION');
-  const flaggedOffers = offers.filter((o) => o.discountType === 'PERCENT' && o.discountValue >= 50);
+  const activeOffers = ownerOffers.filter((o) => o.isActive !== false && !(o.discountType === 'PERCENT' && o.discountValue >= 50));
+  const pausedOffers = ownerOffers.filter((o) => o.isActive === false);
+  const flaggedOffers = ownerOffers.filter((o) => o.discountType === 'PERCENT' && o.discountValue >= 50);
 
-  const visible = tab === 'platform' ? platformOffers : tab === 'owner' ? ownerOffers : flaggedOffers;
+  const visible = tab === 'active' ? activeOffers : tab === 'paused' ? pausedOffers : flaggedOffers;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="hidden md:block">
-          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Offers &amp; promotions</h1>
-          <p className="text-xs text-[#52655F] mt-0.5">Manage platform and owner promotions, caps, and flagged discounts.</p>
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Owner offers</h1>
+          <p className="text-xs text-[#52655F] mt-0.5">Monitor hostel-funded discounts created by owners and pause unusually high or misleading offers.</p>
         </div>
-        <button type="button" onClick={() => setCreateOpen(true)} className="ml-auto min-h-[40px] px-4 rounded-full bg-[#006A62] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-          <Plus className="w-4 h-4" /> New platform offer
-        </button>
       </div>
 
       <div className="p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-xs text-[#06281F]">
-        One offer per booking. Redemptions count on confirmed bookings only.
+        Hostelzzz no longer runs platform promo codes or coupons. This view monitors owner-funded discounts only.
       </div>
 
       <AdminSegmentedTabs
-        ariaLabel="Offer categories"
+        ariaLabel="Owner offer status"
         activeKey={tab}
         onChange={setTab}
         items={[
-          { key: 'platform', label: 'Platform offers', count: platformOffers.length },
-          { key: 'owner', label: 'Owner offers', count: ownerOffers.length },
+          { key: 'active', label: 'Active', count: activeOffers.length },
+          { key: 'paused', label: 'Paused', count: pausedOffers.length },
           { key: 'flagged', label: 'Flagged', count: flaggedOffers.length },
         ]}
       />
@@ -114,7 +82,7 @@ export function AdminOffersPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="font-heading text-base font-semibold text-[#06281F] truncate">{o.title}</h2>
-                  <p className="text-xs text-[#52655F]">{o.subtitle || (o.newUsersOnly ? 'New customers only' : 'All stays')}</p>
+                  <p className="text-xs text-[#52655F]">{o.subtitle || (o.newUsersOnly ? 'New residents only' : 'All eligible stays')}</p>
                 </div>
                 <AdminStatusBadge tone={isHigh ? 'error' : o.isActive !== false ? 'mint' : 'neutral'}>
                   {isHigh ? 'Flagged' : o.isActive !== false ? 'Active' : 'Paused'}
@@ -131,9 +99,7 @@ export function AdminOffersPage() {
                 )}
               </div>
               <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                <span className="text-[#52655F] tabular-nums">
-                  {o.scope === 'ORGANIZATION' ? 'Owner-funded' : 'Hostelzzz platform'}
-                </span>
+                <span className="text-[#52655F] tabular-nums">Owner-funded</span>
                 <button
                   type="button"
                   onClick={() => toggleMut.mutate({ id: o._id, isActive: o.isActive === false })}
@@ -151,46 +117,9 @@ export function AdminOffersPage() {
 
       {visible.length === 0 && (
         <div className="bg-white border border-[#DEE5E1] rounded-2xl p-8 text-center text-xs text-[#52655F]">
-          No offers in this tab right now.
+          No owner offers in this tab right now.
         </div>
       )}
-
-      <AdminSheet open={createOpen} onClose={() => setCreateOpen(false)} title="New platform offer" maxWidth="max-w-md">
-        <form onSubmit={(e) => { e.preventDefault(); createMut.mutate(); }} className="flex flex-col gap-3 text-xs">
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Offer name</span>
-            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Promo code / badge</span>
-            <input required value={form.badgeText} onChange={(e) => setForm({ ...form, badgeText: e.target.value.toUpperCase() })} placeholder="FIRST1000" className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] font-mono" />
-          </label>
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="block">
-              <span className="font-medium text-[#06281F]">Discount type</span>
-              <select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
-                <option value="FLAT_PAISE">Flat ₹ off</option>
-                <option value="PERCENT">% off</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="font-medium text-[#06281F]">Value ({form.discountType === 'PERCENT' ? '%' : '₹'})</span>
-              <input required type="number" min={1} value={form.discountRupees} onChange={(e) => setForm({ ...form, discountRupees: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-            </label>
-          </div>
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Subtitle / eligibility</span>
-            <input value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} placeholder="New customers · All cities" className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={form.newUsersOnly} onChange={(e) => setForm({ ...form, newUsersOnly: e.target.checked })} className="accent-[#006A62]" />
-            New customers only
-          </label>
-          <button type="submit" disabled={createMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Create offer
-          </button>
-        </form>
-      </AdminSheet>
     </div>
   );
 }

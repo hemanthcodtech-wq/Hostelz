@@ -6,17 +6,13 @@ import {
   ArrowRight,
   Bell,
   Calendar,
-  Check,
   CheckCircle2,
-  Copy,
   Heart,
   MapPin,
   Sparkles,
   Tag,
-  Ticket,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { propertyService } from '../../services/property.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
@@ -29,7 +25,6 @@ export function OffersDealsPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const city = useAppStore((s) => s.city);
-  const [copiedCode, setCopiedCode] = useState('');
   const [termsTarget, setTermsTarget] = useState(null);
 
   const offersQuery = useQuery({
@@ -49,17 +44,6 @@ export function OffersDealsPage() {
       queryClient.invalidateQueries({ queryKey: ['saved-stays'] });
     },
   });
-
-  const handleCopy = async (code) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(code);
-      toast.success(`Code ${code} copied`);
-      setTimeout(() => setCopiedCode(''), 1800);
-    } catch {
-      toast.info(`Use code: ${code}`);
-    }
-  };
 
   const offers = (offersQuery.data?.offers || []).filter((o) => o.scope === 'ORGANIZATION');
   const coupons = (offersQuery.data?.coupons || []).filter((c) => c.scope === 'ORGANIZATION');
@@ -189,26 +173,9 @@ export function OffersDealsPage() {
                       </div>
 
                       <div className="border-t border-[#DEE5E1] pt-3.5 flex flex-wrap items-center gap-2.5">
-                        {code ? (
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(code)}
-                            aria-label={`Copy coupon code ${code}`}
-                            className="flex-1 min-w-0 min-h-12 px-3 rounded-2xl border-[1.5px] border-dashed border-[#006A62] bg-[#E6F7F2] flex items-center justify-between gap-1.5 hover:bg-[#DDF3EA] transition cursor-pointer"
-                          >
-                            <span className="flex items-center gap-1.5 min-w-0">
-                              <Ticket className="w-4 h-4 text-[#006A62] shrink-0" />
-                              <span className="font-semibold text-sm tracking-wide text-[#06281F] truncate">
-                                {code}
-                              </span>
-                            </span>
-                            {copiedCode === code ? (
-                              <Check className="w-4 h-4 text-[#006A62] shrink-0" />
-                            ) : (
-                              <Copy className="w-4 h-4 text-[#006A62] shrink-0" />
-                            )}
-                          </button>
-                        ) : null}
+                        <span className="flex-1 min-w-0 text-xs text-[#52655F]">
+                          Mention this offer when you contact or visit the hostel owner directly.
+                        </span>
 
                         <Link
                           to="/explore?sort=rent_asc"

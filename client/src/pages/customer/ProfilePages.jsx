@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -78,6 +78,7 @@ function maskPhone(phone) {
 export function ProfilePage({ initialSection = 'overview' }) {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, setAuth, clearAuth } = useAuthStore();
   const section = initialSection;
   const [editFullName, setEditFullName] = useState(null);
@@ -87,7 +88,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
   const [company, setCompany] = useState('');
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(() => searchParams.get('action') === 'delete');
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   const fullName = editFullName ?? user?.fullName ?? '';
@@ -1843,8 +1844,8 @@ function PaymentMethodsSection() {
                 <History className="w-4 h-4" />
               </span>
               <div>
-                <div className="text-sm font-medium text-[#06281F]">Payment history &amp; receipts</div>
-                <div className="text-xs text-[#52655F]">View rent invoices and advance receipts</div>
+                <div className="text-sm font-medium text-[#06281F]">Rent &amp; deposit records</div>
+                <div className="text-xs text-[#52655F]">View receipts recorded directly by your hostel owner</div>
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-[#81958E]" />
@@ -1858,8 +1859,8 @@ function PaymentMethodsSection() {
                 <FileText className="w-4 h-4" />
               </span>
               <div>
-                <div className="text-sm font-medium text-[#06281F]">Refund status</div>
-                <div className="text-xs text-[#52655F]">Track security deposit and booking refunds</div>
+                <div className="text-sm font-medium text-[#06281F]">My Holds</div>
+                <div className="text-xs text-[#52655F]">View your active, expired, and cancelled bed holds</div>
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-[#81958E]" />
