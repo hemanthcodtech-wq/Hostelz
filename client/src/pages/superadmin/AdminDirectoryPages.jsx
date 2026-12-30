@@ -40,11 +40,6 @@ export function AdminOwnersPage() {
   const [stage, setStage] = useState('all');
   const inspectIdParam = searchParams.get('inspect');
   const [inspectOverride, setInspectOrg] = useState(null);
-  const inspectOrg =
-    inspectOverride ||
-    (inspectIdParam && q.data?.items?.length
-      ? q.data.items.find((o) => o._id === inspectIdParam) || null
-      : null);
   const [actionsOrg, setActionsOrg] = useState(null);
   const [messageOrg, setMessageOrg] = useState(null);
   const [messageText, setMessageText] = useState('');
@@ -54,6 +49,12 @@ export function AdminOwnersPage() {
     queryKey: ['admin', 'resource', 'owners'],
     queryFn: () => adminService.listResource('owners'),
   });
+
+  const inspectOrg =
+    inspectOverride ||
+    (inspectIdParam && q.data?.items?.length
+      ? q.data.items.find((o) => o._id === inspectIdParam) || null
+      : null);
 
   const detailQ = useQuery({
     queryKey: ['admin', 'owner-detail', inspectOrg?._id],

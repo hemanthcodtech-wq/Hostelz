@@ -4,6 +4,7 @@ import {
   createPartnerLeadCtrl,
   createSupportTicketCtrl,
   deleteAddressCtrl,
+  deleteMyAccountCtrl,
   listMySupportTicketsCtrl,
   listNotificationsCtrl,
   markNotificationsReadCtrl,
@@ -24,6 +25,7 @@ const router = Router();
 router.post('/leads/partner', createPartnerLeadCtrl);
 
 router.patch('/users/profile', requireAuth, updateProfileCtrl);
+router.delete('/users/me', requireAuth, deleteMyAccountCtrl);
 router.post('/users/addresses', requireAuth, addAddressCtrl);
 router.delete('/users/addresses/:addressId', requireAuth, deleteAddressCtrl);
 

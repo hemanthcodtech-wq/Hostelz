@@ -242,7 +242,8 @@ export default function MyBookingsPage() {
               {bookings.map((b) => {
                 const meta = getBadgeMeta(b);
                 const TagIcon = meta.TagIcon;
-                const img = b.property?.images?.[0]?.url || '/images/room-lakeview.jpg';
+                const rawImg = b.property?.images?.[0]?.url || '';
+                const hasPhoto = Boolean(rawImg) && !rawImg.includes('/images/room-lakeview.jpg');
 
                 return (
                   <article
@@ -251,12 +252,18 @@ export default function MyBookingsPage() {
                   >
                     <div className="flex items-start gap-3">
                       {/* Thumbnail + Phase Tag */}
-                      <div className="relative w-28 h-24 rounded-2xl overflow-hidden shrink-0 border border-[#DEE5E1] bg-slate-100">
-                        <img
-                          src={img}
-                          alt={b.property?.name}
-                          className="w-28 h-24 object-cover"
-                        />
+                      <div className="relative w-28 h-24 rounded-2xl overflow-hidden shrink-0 border border-[#DEE5E1] bg-[#F3FFF9]">
+                        {hasPhoto ? (
+                          <img
+                            src={rawImg}
+                            alt={b.property?.name}
+                            className="w-28 h-24 object-cover"
+                          />
+                        ) : (
+                          <div className="w-28 h-24 flex items-center justify-center text-[11px] text-[#52655F]">
+                            No photo yet
+                          </div>
+                        )}
                         <span
                           style={meta.tagStyle}
                           className={`absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${meta.tagCls}`}

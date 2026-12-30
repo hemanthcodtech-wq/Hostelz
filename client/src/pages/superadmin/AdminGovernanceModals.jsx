@@ -303,11 +303,17 @@ export default function AdminGovernanceModal({ resource, record, onClose }) {
           {resource === 'properties' && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <img
-                  src={record.images?.[0]?.url || '/images/room-lakeview.jpg'}
-                  alt={record.name}
-                  className="w-full h-44 object-cover rounded-2xl border border-slate-200"
-                />
+                {record.images?.[0]?.url && !String(record.images[0].url).includes('/images/room-lakeview.jpg') ? (
+                  <img
+                    src={record.images[0].url}
+                    alt={record.name}
+                    className="w-full h-44 object-cover rounded-2xl border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-full h-44 rounded-2xl border border-slate-200 bg-[#F3FFF9] flex items-center justify-center text-xs text-[#52655F]">
+                    No photo uploaded yet
+                  </div>
+                )}
                 <div className="space-y-2">
                   <div className="font-heading font-bold text-base text-[#06281F]">{record.name}</div>
                   <div className="text-[#64748B] flex items-center gap-1">

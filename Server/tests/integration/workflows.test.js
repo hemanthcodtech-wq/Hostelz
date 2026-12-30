@@ -30,10 +30,26 @@ import { hashToken } from '../../src/utils/security.js';
 let replSet;
 
 async function loginAs(identifier, password, portal) {
-  const res = await request(app)
+  let res = await request(app)
     .post('/api/v1/auth/login')
     .send({ identifier, password, portal });
   expect(res.status).toBe(200);
+  if (res.body.data?.mfaRequired) {
+    const cleanId = identifier.toLowerCase();
+    const otpDoc = await OtpVerification.findOne({
+      identifier: cleanId,
+      purpose: 'ADMIN_MFA',
+      verifiedAt: null,
+    }).sort({ createdAt: -1 });
+    expect(otpDoc).toBeTruthy();
+    otpDoc.otpHash = hashToken(`${cleanId}:654321`);
+    await otpDoc.save();
+
+    res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier, password, portal, mfaCode: '654321' });
+    expect(res.status).toBe(200);
+  }
   return {
     token: res.body.data.accessToken,
     user: res.body.data.user,

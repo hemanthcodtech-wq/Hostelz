@@ -23,6 +23,12 @@ export const authService = {
   },
   logout: async (allDevices = false) =>
     (await api.post(allDevices ? '/auth/logout-all' : '/auth/logout')).data,
+  listSessions: async () => (await api.get('/auth/sessions')).data.data,
+  revokeSession: async (sessionId) => (await api.delete(`/auth/sessions/${sessionId}`)).data.data,
+  logoutOtherSessions: async () => (await api.post('/auth/logout-others')).data.data,
+  requestPhoneOtp: async (phone) => (await api.post('/auth/phone/request-otp', { phone })).data.data,
+  verifyPhoneOtp: async (payload) => (await api.post('/auth/phone/verify-otp', payload)).data.data,
+  deleteMyAccount: async () => (await api.delete('/users/me')).data,
   me: async () => (await api.get('/auth/me')).data.data,
   requestOtp: async (payload) => (await api.post('/auth/otp/request', payload)).data.data,
   verifyOtp: async (payload) => (await api.post('/auth/otp/verify', payload)).data.data,

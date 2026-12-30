@@ -26,6 +26,7 @@ import {
 import { toast } from 'sonner';
 import { mapsService } from '../../services/maps.service';
 import { propertyService } from '../../services/property.service';
+import { formatINR } from '../../utils/format';
 import { formatAccuracy, formatPlaceLocation } from '../../utils/geolocation';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -234,7 +235,21 @@ export default function ExplorePage() {
   const [userCoords, setUserCoords] = useState(null);
   const [approxDismissed, setApproxDismissed] = useState(false);
   const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || '');
+  const [compareItems, setCompareItems] = useState([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const debounceRef = useRef(null);
+
+  const toggleCompare = (property) => {
+    setCompareItems((prev) => {
+      const exists = prev.some((item) => item._id === property._id);
+      if (exists) return prev.filter((item) => item._id !== property._id);
+      if (prev.length >= 3) {
+        toast.info('You can compare up to 3 hostels at a time.');
+        return prev;
+      }
+      return [...prev, property];
+    });
+  };
 
   useEffect(() => () => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -735,6 +750,8 @@ export default function ExplorePage() {
                     key={p._id}
                     property={p}
                     showBedsBadge
+                    isCompared={compareItems.some((item) => item._id === p._id)}
+                    onToggleCompare={toggleCompare}
                     onToggleSave={(id) => {
                       if (!user) {
                         toast.info('Login to save favorite properties');
@@ -828,6 +845,164 @@ export default function ExplorePage() {
             >
               Show {meta.total} stays →
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sticky Compare Bar (up to 3 hostels) */}
+      {compareItems.length > 0 && (
+        <div className="fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-2xl bg-[#06281F] text-white border border-[#2D4D42] rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-white truncate">
+              Compare ({compareItems.length}/3):{' '}
+              <span className="text-[#ABCEC0] font-normal">
+                {compareItems.map((i) => i.name).join(' · ')}
+              </span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCompareItems([])}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#ABCEC0] hover:text-white cursor-pointer"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              disabled={compareItems.length < 2}
+              onClick={() => setCompareOpen(true)}
+              className="px-4 py-1.5 rounded-xl bg-[#02D8B4] text-[#06281F] text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Compare
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Side-by-side Compare Modal */}
+      {compareOpen && compareItems.length >= 2 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Compare selected hostels"
+          className="fixed inset-0 z-50 bg-[#06281F]/65 flex items-center justify-center p-4"
+          onClick={() => setCompareOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[88dvh] overflow-y-auto bg-white rounded-3xl border border-[#DEE5E1] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 bg-[#06281F] text-white px-5 py-4 flex items-center justify-between gap-3 rounded-t-3xl">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#02D8B4]">
+                  Side-by-side comparison
+                </p>
+                <h2 className="font-heading text-lg font-semibold">
+                  Comparing {compareItems.length} stays
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareOpen(false)}
+                aria-label="Close comparison"
+                className="w-9 h-9 rounded-full bg-[#16362C] text-white flex items-center justify-center hover:bg-[#003732] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#DEE5E1] bg-[#F3FFF9]">
+                    <th className="p-3.5 font-semibold text-[#52655F] w-36">Feature</th>
+                    {compareItems.map((p) => (
+                      <th key={p._id} className="p-3.5 font-heading text-sm font-semibold text-[#06281F] min-w-[180px]">
+                        <div className="flex items-start justify-between gap-2">
+                          <span>{p.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleCompare(p)}
+                            aria-label={`Remove ${p.name} from compare`}
+                            className="text-[#52655F] hover:text-[#B42318] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="text-[11px] font-normal text-[#52655F] mt-0.5">
+                          {p.locality}, {p.city}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DEE5E1]">
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Starting rent</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 font-semibold text-[#06281F] tabular-nums">
+                        {formatINR(p.startingRentPaise)}/mo
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Deposit</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F] tabular-nums">
+                        {p.securityDepositPaise ? formatINR(p.securityDepositPaise) : 'Not listed'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Category</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F]">
+                        {p.propertyType === 'CO_LIVING' ? 'Co-living' : p.propertyType === 'HOSTEL' ? 'Hostel' : 'PG'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Food</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F]">
+                        {p.hasFood ? 'Included' : 'Not included'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">AC / Wi-Fi / CCTV</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F]">
+                        {[p.hasAc ? 'AC' : null, p.hasWifi ? 'Wi-Fi' : null, p.hasCctv ? 'CCTV' : null]
+                          .filter(Boolean)
+                          .join(', ') || 'Not listed'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Free beds</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F] tabular-nums">
+                        {typeof p.availableBedsCount === 'number' ? p.availableBedsCount : '—'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Action</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5">
+                        <Link
+                          to={`/properties/${p.slug || p._id}`}
+                          className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#06281F] text-white font-medium hover:bg-[#006A62] transition"
+                        >
+                          View stay
+                        </Link>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

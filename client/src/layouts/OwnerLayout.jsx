@@ -17,9 +17,7 @@ import {
   HelpCircle,
   Home,
   IndianRupee,
-  KeyRound,
   Landmark,
-  Layers,
   LayoutGrid,
   LogOut,
   Megaphone,
@@ -72,7 +70,6 @@ const OWNER_SECTIONS = [
         color: 'text-[#008B80]',
         badgeKey: 'upcomingCheckouts',
       },
-      { to: '/owner/brands', label: 'Brands', icon: Layers, color: 'text-[#008B80]' },
     ],
   },
   {
@@ -95,7 +92,7 @@ const OWNER_SECTIONS = [
   },
   {
     title: 'Resident experience',
-    sectionPill: 'Diamond',
+    sectionPill: 'Elite',
     items: [
       { to: '/owner/food', label: 'Food menu & RSVP', icon: Utensils, color: 'text-[#008B80]' },
       { to: '/owner/property-services', label: 'Wi-Fi & services', icon: Wifi, color: 'text-[#008B80]' },
@@ -115,13 +112,6 @@ const OWNER_SECTIONS = [
     items: [
       { to: '/owner/offers', label: 'Offers & promotions', icon: Tag, color: 'text-[#008B80]' },
       { to: '/owner/vacancy', label: 'Vacant beds & leads', icon: TrendingUp, color: 'text-[#008B80]' },
-    ],
-  },
-  {
-    title: 'Team',
-    items: [
-      { to: '/owner/staff', label: 'Staff & attendance', icon: Users, color: 'text-[#008B80]' },
-      { to: '/owner/roles', label: 'Staff roles & access', icon: KeyRound, color: 'text-[#008B80]' },
     ],
   },
   {

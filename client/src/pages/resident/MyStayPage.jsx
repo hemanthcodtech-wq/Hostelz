@@ -42,7 +42,7 @@ export default function MyStayPage() {
   const outletCtx = useOutletContext() || {};
   const unreadCount = outletCtx.unreadCount || 0;
   const user = useAuthStore((s) => s.user);
-  const firstName = (user?.fullName || user?.name || 'Aarav').split(' ')[0];
+  const firstName = (user?.fullName || user?.name || '').split(' ')[0] || 'there';
 
   const [tab, setTab] = useState('CURRENT');
   const [showWifiPwd, setShowWifiPwd] = useState(false);
@@ -300,11 +300,17 @@ export default function MyStayPage() {
 
                     <article className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden flex flex-col">
                       <div className="relative aspect-video sm:aspect-[16/9] bg-[#F3FFF9] overflow-hidden">
-                        <img
-                          src={active.property?.images?.[0]?.url || '/images/room-lakeview.jpg'}
-                          alt={active.property?.name}
-                          className="w-full h-full object-cover"
-                        />
+                        {active.property?.images?.[0]?.url && !String(active.property.images[0].url).includes('/images/room-lakeview.jpg') ? (
+                          <img
+                            src={active.property.images[0].url}
+                            alt={active.property?.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xs text-[#52655F]">
+                            No photo yet
+                          </div>
+                        )}
                         <span className="absolute top-3 left-3 inline-flex items-center gap-1 bg-[#06281F] text-white rounded-full px-2.5 py-1 text-xs font-medium">
                           <CheckCircle2 className="w-3.5 h-3.5 text-[#02D8B4]" />
                           Active stay

@@ -24,7 +24,7 @@ function escapeRegex(value) {
     .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null }) {
+export async function getMarketplaceHomeData({ city = 'Visakhapatnam', userId = null }) {
   const now = new Date();
   const baseFilter = { isPublished: true, status: 'ACTIVE' };
   const safeCity = city ? escapeRegex(city) : '';
@@ -104,6 +104,11 @@ export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null
       .lean();
   }
 
+  const popularIds = new Set(popularProperties.map((p) => String(p._id)));
+  const uniqueRecommended = recommendedProperties.filter((p) => !popularIds.has(String(p._id)));
+  const seenIds = new Set([...popularIds, ...uniqueRecommended.map((p) => String(p._id))]);
+  const uniqueBudget = budgetProperties.filter((p) => !seenIds.has(String(p._id)));
+
   return {
     city,
     categories,
@@ -113,8 +118,8 @@ export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null
     offers: activeOffers,
     popularProperties,
     featuredProperties,
-    budgetProperties,
-    recommendedProperties,
+    budgetProperties: uniqueBudget,
+    recommendedProperties: uniqueRecommended,
     recentlyViewed,
     savedPropertyIds: savedIds.map((s) => s.property.toString()),
   };

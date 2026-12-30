@@ -16,15 +16,23 @@ import ScrollToTop from './components/common/ScrollToTop';
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorMessage: '', errorPath: '' };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || '',
+      errorPath: typeof window !== 'undefined' ? window.location.pathname : '',
+    };
   }
 
-  componentDidCatch(error) {
-    console.error('Unhandled UI error:', error);
+  componentDidCatch(error, info) {
+    console.error('Unhandled UI error:', {
+      path: typeof window !== 'undefined' ? window.location.pathname : '',
+      message: error?.message,
+      stack: info?.componentStack,
+    });
   }
 
   render() {
@@ -38,6 +46,12 @@ class AppErrorBoundary extends Component {
             <p className="text-sm text-[#52655F]">
               Please reload the page or return to the Hostelzzz home page.
             </p>
+            {this.state.errorMessage && (
+              <p className="text-[11px] font-mono text-[#B42318] bg-[#FCEDEA] rounded-lg px-3 py-2 break-words">
+                {this.state.errorPath ? `${this.state.errorPath}: ` : ''}
+                {this.state.errorMessage}
+              </p>
+            )}
             <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
@@ -48,7 +62,7 @@ class AppErrorBoundary extends Component {
               </button>
               <a
                 href="/"
-                onClick={() => this.setState({ hasError: false })}
+                onClick={() => this.setState({ hasError: false, errorMessage: '', errorPath: '' })}
                 className="px-5 py-2.5 rounded-full border border-[#D2E7DF] text-[#06281F] text-sm font-medium"
               >
                 Go Home

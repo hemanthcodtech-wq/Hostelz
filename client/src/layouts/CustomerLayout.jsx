@@ -389,7 +389,6 @@ export default function CustomerLayout() {
               { to: '/explore?propertyType=HOSTEL', label: 'Hostels' },
               { to: '/explore?propertyType=PG', label: 'Paying Guests (PGs)' },
               { to: '/explore?propertyType=CO_LIVING', label: 'Co-Living Spaces' },
-              { to: '/explore?propertyType=LONG_STAY', label: 'Long Stays' },
             ],
           },
           {
@@ -398,7 +397,6 @@ export default function CustomerLayout() {
               { to: '/partner-with-us', label: 'Partner With Hostelzzz' },
               { to: '/owner/plans', label: 'Partner Subscription Plans' },
               { to: '/owner/login', label: 'Owner Portal Login' },
-              { to: '/admin/login', label: 'Platform Operations Login' },
             ],
           },
           {
@@ -406,7 +404,7 @@ export default function CustomerLayout() {
             links: [
               { to: '/about', label: 'About Us' },
               { to: '/help', label: 'Help & FAQ' },
-              { to: '/cancellation-policy', label: 'Cancellation & Refund Policy' },
+              { to: '/support', label: 'Help & Support' },
               { to: '/terms', label: 'Terms & Privacy' },
             ],
           },

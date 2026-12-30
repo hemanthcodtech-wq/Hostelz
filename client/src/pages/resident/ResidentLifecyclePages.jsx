@@ -36,7 +36,7 @@ function StitchPageHeader({ eyebrow, title, subtitle, backTo = '/my-stay' }) {
 export function ResidentIdPage() {
   const user = useAuthStore((s) => s.user);
   const residentId = 'HZ-RES-260001';
-  const name = user?.fullName || 'Alex Sharma';
+  const name = user?.fullName || 'Resident';
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(residentId);
@@ -119,7 +119,7 @@ export function MoveInPrepPage() {
     <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
       <StitchPageHeader
         eyebrow="YOUR NEXT CHAPTER"
-        title={`Almost home, ${user?.fullName?.split(' ')[0] || 'Alex'}.`}
+        title={`Almost home${user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}.`}
         subtitle={`Pre-arrival preparation: ${completedCount} of 2 completed`}
         backTo="/bookings"
       />
@@ -340,7 +340,7 @@ export function LeaveAndVisitorsPage() {
 /* HZ-RES-050 / 051 / 052: Existing Resident Onboarding (Join Your Property) */
 export function JoinPropertyPage() {
   const navigate = useNavigate();
-  const [inviteCode, setInviteCode] = useState('HZ-NEST-204');
+  const [inviteCode, setInviteCode] = useState('');
   const [step, setStep] = useState(1);
 
   return (

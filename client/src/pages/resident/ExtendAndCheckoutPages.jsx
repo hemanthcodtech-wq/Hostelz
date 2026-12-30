@@ -156,45 +156,14 @@ export function AnnouncementsAndHistoryPage({ mode = 'announcements' }) {
         _id: a._id || `ann-${idx}`,
         title: a.title,
         body: a.body,
-        category: a.category || (idx === 0 ? 'EVENT' : idx === 1 ? 'MAINTENANCE' : 'RULES'),
-        priority: a.priority || (idx === 0 ? 'HIGH' : 'NORMAL'),
-        pinned: Boolean(a.pinned ?? idx === 0),
-        dateLabel: a.createdAt ? formatDateIN(a.createdAt) : idx === 0 ? '20 Dec, 6:15 PM' : idx === 1 ? '19 Dec, 10:00 AM' : '15 Dec 2026',
+        category: a.category || 'GENERAL',
+        priority: a.priority || 'NORMAL',
+        pinned: Boolean(a.pinned),
+        dateLabel: a.createdAt ? formatDateIN(a.createdAt) : '',
         author: a.author || 'Hostel Management',
       }));
     }
-    return [
-      {
-        _id: 'ann-1',
-        title: 'Sunday Community Movie & Dinner Night',
-        body: 'Join fellow residents at the 4th-floor rooftop terrace this Sunday at 7:30 PM for chai, snacks and a screening.',
-        category: 'EVENT',
-        priority: 'HIGH',
-        pinned: true,
-        dateLabel: '20 Dec, 6:15 PM',
-        author: 'Hostel Management',
-      },
-      {
-        _id: 'ann-2',
-        title: 'Solar Heater Preventive Maintenance',
-        body: 'Brief 30-minute hot water maintenance scheduled Tuesday 11:00 AM – 11:30 AM.',
-        category: 'MAINTENANCE',
-        priority: 'NORMAL',
-        pinned: false,
-        dateLabel: '19 Dec, 10:00 AM',
-        author: 'Hostel Management',
-      },
-      {
-        _id: 'ann-3',
-        title: 'Updated Visitor Timings',
-        body: 'Visitors are allowed between 10:00 AM and 8:00 PM in the ground-floor lounge.',
-        category: 'RULES',
-        priority: 'NORMAL',
-        pinned: false,
-        dateLabel: '15 Dec 2026',
-        author: 'Hostel Management',
-      },
-    ];
+    return [];
   }, [active]);
 
   if (q.isLoading) return <div className="max-w-4xl mx-auto p-4"><PageSkeleton rows={3} /></div>;
@@ -325,7 +294,7 @@ export function AnnouncementsAndHistoryPage({ mode = 'announcements' }) {
                   Announcements
                 </h1>
                 <p className="text-xs text-[#ABCEC0] truncate">
-                  {active?.property?.name || 'Lakeview Hostel'}
+                  {active?.property?.name || 'Your hostel'}
                 </p>
               </div>
             </div>

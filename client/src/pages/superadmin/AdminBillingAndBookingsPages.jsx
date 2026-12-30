@@ -1335,43 +1335,47 @@ export function AdminTransactionsPage() {
       </AdminSheet>
 
       <AdminSheet open={Boolean(creditPay)} onClose={() => setCreditPay(null)} title="Issue credit note" maxWidth="max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            txMut.mutate({ id: creditPay._id, payload: { creditNotePaise: Number(creditRupees || 0) * 100, notes: creditReason } });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Credit amount (₹)</span>
-            <input required type="number" min={1} value={creditRupees} onChange={(e) => setCreditRupees(e.target.value)} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Reason (required &amp; audited)</span>
-            <textarea required rows={3} value={creditReason} onChange={(e) => setCreditReason(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Confirm &amp; issue credit note
-          </button>
-        </form>
+        {creditPay && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              txMut.mutate({ id: creditPay._id, payload: { creditNotePaise: Number(creditRupees || 0) * 100, notes: creditReason } });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Credit amount (₹)</span>
+              <input required type="number" min={1} value={creditRupees} onChange={(e) => setCreditRupees(e.target.value)} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+            </label>
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Reason (required &amp; audited)</span>
+              <textarea required rows={3} value={creditReason} onChange={(e) => setCreditReason(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DEE5E1]" />
+            </label>
+            <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Confirm &amp; issue credit note
+            </button>
+          </form>
+        )}
       </AdminSheet>
 
       <AdminSheet open={Boolean(reconPay)} onClose={() => setReconPay(null)} title="Mark manually reconciled" maxWidth="max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            txMut.mutate({ id: reconPay._id, payload: { reconciled: true, reconciledReference: reconRef, status: 'PAID' } });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Settlement reference / reason (audited)</span>
-            <input required value={reconRef} onChange={(e) => setReconRef(e.target.value)} placeholder="UTR / Bank ref" className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Save &amp; audit
-          </button>
-        </form>
+        {reconPay && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              txMut.mutate({ id: reconPay._id, payload: { reconciled: true, reconciledReference: reconRef, status: 'PAID' } });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Settlement reference / reason (audited)</span>
+              <input required value={reconRef} onChange={(e) => setReconRef(e.target.value)} placeholder="UTR / Bank ref" className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+            </label>
+            <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Save &amp; audit
+            </button>
+          </form>
+        )}
       </AdminSheet>
     </div>
   );
@@ -1568,23 +1572,25 @@ export function AdminRefundsPage() {
       </AdminSheet>
 
       <AdminSheet open={Boolean(disputeRef)} onClose={() => setDisputeRef(null)} title="Open refund dispute" maxWidth="max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            auditMut.mutate({
-              action: 'REFUND_DISPUTE_OPENED',
-              resourceType: 'Refund',
-              resourceId: disputeRef._id,
-              description: disputeNotes,
-            });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <textarea required rows={3} value={disputeNotes} onChange={(e) => setDisputeNotes(e.target.value)} placeholder="Dispute notes (audited)" className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
-          <button type="submit" className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
-            Open dispute
-          </button>
-        </form>
+        {disputeRef && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              auditMut.mutate({
+                action: 'REFUND_DISPUTE_OPENED',
+                resourceType: 'Refund',
+                resourceId: disputeRef._id,
+                description: disputeNotes,
+              });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <textarea required rows={3} value={disputeNotes} onChange={(e) => setDisputeNotes(e.target.value)} placeholder="Dispute notes (audited)" className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
+            <button type="submit" className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
+              Open dispute
+            </button>
+          </form>
+        )}
       </AdminSheet>
     </div>
   );

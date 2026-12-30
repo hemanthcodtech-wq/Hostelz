@@ -24,11 +24,12 @@ export const registerOwnerSchema = z.object({
   fullName: z.string().min(2).max(100),
   email: z.string().email(),
   phone: z.string().min(8).max(16),
-  password: z.string().min(6).max(100),
-  organizationName: z.string().min(2).max(120),
+  password: z.string().min(6).max(100).optional().or(z.literal('')),
+  organizationName: z.string().min(2).max(120).optional().or(z.literal('')),
   brandName: z.string().optional(),
-  city: z.string().default('Hyderabad'),
-  state: z.string().default('Telangana'),
+  city: z.string().min(2).optional().or(z.literal('')),
+  state: z.string().optional().default('Andhra Pradesh'),
+  otpCode: z.string().trim().regex(/^\d{6}$/).optional().or(z.literal('')),
 });
 
 export const loginSchema = z.object({
@@ -42,7 +43,9 @@ export const otpRequestSchema = z
   .object({
     identifier: z.string().trim().min(4),
     channel: z.enum(['EMAIL', 'PHONE']).default('EMAIL'),
-    purpose: z.enum(['LOGIN', 'REGISTER', 'VERIFY_EMAIL', 'VERIFY_PHONE', 'PASSWORD_RESET']).default('LOGIN'),
+    purpose: z
+      .enum(['LOGIN', 'REGISTER', 'VERIFY_EMAIL', 'VERIFY_PHONE', 'PASSWORD_RESET', 'ADMIN_MFA'])
+      .default('LOGIN'),
   })
   .superRefine((data, ctx) => {
     if (data.channel === 'EMAIL' && !z.string().email().safeParse(data.identifier).success) {
@@ -52,13 +55,26 @@ export const otpRequestSchema = z
         message: 'Please enter a valid email address',
       });
     }
+    if (data.channel === 'PHONE') {
+      const digits = data.identifier.replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 12) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['identifier'],
+          message: 'Please enter a valid 10-digit Indian mobile number',
+        });
+      }
+    }
   });
 
 export const otpVerifySchema = z.object({
   identifier: z.string().trim().min(4),
-  purpose: z.enum(['LOGIN', 'REGISTER', 'VERIFY_EMAIL', 'VERIFY_PHONE', 'PASSWORD_RESET']).default('LOGIN'),
+  purpose: z
+    .enum(['LOGIN', 'REGISTER', 'VERIFY_EMAIL', 'VERIFY_PHONE', 'PASSWORD_RESET', 'ADMIN_MFA'])
+    .default('LOGIN'),
   code: z.string().trim().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
   preferredLanguage: z.enum(['en', 'hi', 'te']).optional(),
+  portal: z.enum(['CUSTOMER', 'OWNER', 'ADMIN']).optional(),
 });
 
 export const createPropertySchema = z.object({

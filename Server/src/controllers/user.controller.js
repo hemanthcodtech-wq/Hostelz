@@ -6,6 +6,9 @@ import OwnerLead from '../models/OwnerLead.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { generateReference } from '../utils/security.js';
 import { conflict, notFound } from '../utils/ApiError.js';
+import env from '../config/env.js';
+import { normalizeIndianPhone } from '../utils/phone.js';
+import { deleteUserAccount } from '../services/auth.service.js';
 
 export const updateProfileCtrl = asyncHandler(async (req, res) => {
   const allowed = ['occupation', 'gender', 'preferredCity', 'preferredLanguage', 'avatarUrl', 'notificationPreferences'];
@@ -20,14 +23,15 @@ export const updateProfileCtrl = asyncHandler(async (req, res) => {
     }
   }
   if (typeof req.body.phone === 'string') {
-    const cleanPhone = req.body.phone.trim();
-    if (cleanPhone) {
-      const existing = await User.findOne({ phone: cleanPhone, _id: { $ne: req.user._id } }).select('_id');
+    const rawPhone = req.body.phone.trim();
+    if (rawPhone) {
+      const normalized = normalizeIndianPhone(rawPhone) || rawPhone;
+      const existing = await User.findOne({ phone: normalized, _id: { $ne: req.user._id } }).select('_id');
       if (existing) {
         throw conflict('This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
       }
-      update.phone = cleanPhone;
-      if (cleanPhone !== req.user.phone) {
+      update.phone = normalized;
+      if (normalized !== req.user.phone) {
         update.isPhoneVerified = false;
       }
     }
@@ -108,7 +112,7 @@ export const createPartnerLeadCtrl = asyncHandler(async (req, res) => {
     propertyName: String(req.body.propertyName || req.body.organizationName || '').trim(),
     email: String(req.body.email || '').toLowerCase().trim(),
     phone: String(req.body.phone || '').trim(),
-    city: String(req.body.city || 'Hyderabad').trim(),
+    city: String(req.body.city || 'Visakhapatnam').trim(),
     propertyCount: Math.max(1, Number(req.body.propertyCount || 1) || 1),
     totalBedsEstimate: Math.max(1, Number(req.body.totalBedsEstimate || req.body.totalBeds || 20) || 20),
     notes: String(req.body.notes || req.body.message || '').trim().slice(0, 1000),
@@ -118,5 +122,19 @@ export const createPartnerLeadCtrl = asyncHandler(async (req, res) => {
     statusCode: 201,
     message: 'Thank you! Our Hostelzzz partner onboarding team will contact you shortly.',
     data: { lead },
+  });
+});
+
+export const deleteMyAccountCtrl = asyncHandler(async (req, res) => {
+  const result = await deleteUserAccount(req.user._id, req);
+  res.clearCookie('hz_refresh_token', {
+    httpOnly: true,
+    secure: env.COOKIE_SECURE,
+    sameSite: env.COOKIE_SAME_SITE,
+    path: '/api/v1/auth',
+  });
+  return sendResponse(res, {
+    message: 'Your account has been deleted and all active sessions have been revoked.',
+    data: result,
   });
 });

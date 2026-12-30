@@ -47,8 +47,8 @@ const LANGUAGES = [
 ];
 
 const POPULAR_CITIES = [
-  { name: 'Hyderabad', icon: Building2 },
   { name: 'Visakhapatnam', icon: Compass },
+  { name: 'Hyderabad', icon: Building2 },
   { name: 'Vijayawada', icon: MapPin },
   { name: 'Bengaluru', icon: Building2 },
   { name: 'Chennai', icon: MapPin },
@@ -93,6 +93,8 @@ export default function StitchCustomerAuthFlow({
 
   const [step, setStep] = useState(normalizedInitialStep);
   const [selectedRole, setSelectedRole] = useState(initialRole);
+  const [ownerAuthMode, setOwnerAuthMode] = useState('PASSWORD'); // 'PASSWORD' | 'OTP'
+  const [authError, setAuthError] = useState('');
   const [selectedLang, setSelectedLang] = useState(i18n.language || 'en');
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [email, setEmail] = useState('');
@@ -101,6 +103,12 @@ export default function StitchCustomerAuthFlow({
   const [showOwnerPassword, setShowOwnerPassword] = useState(false);
   const [isSigningInOwner, setIsSigningInOwner] = useState(false);
   const [phone, setPhone] = useState('');
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneOtpCode, setPhoneOtpCode] = useState('');
+  const [phoneOtpInfo, setPhoneOtpInfo] = useState(null);
+  const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
+  const [isVerifyingPhoneOtp, setIsVerifyingPhoneOtp] = useState(false);
+  const [pendingIsNewUser, setPendingIsNewUser] = useState(false);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [resendSeconds, setResendSeconds] = useState(30);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
@@ -110,7 +118,7 @@ export default function StitchCustomerAuthFlow({
   const [avatarPreview, setAvatarPreview] = useState('');
   const [fullName, setFullName] = useState('');
   const [occupation, setOccupation] = useState('Student');
-  const [selectedCity, setSelectedCity] = useState(city || 'Hyderabad');
+  const [selectedCity, setSelectedCity] = useState(city || 'Visakhapatnam');
   const [citySearch, setCitySearch] = useState('');
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
 
@@ -184,13 +192,14 @@ export default function StitchCustomerAuthFlow({
 
   const handleOwnerLogin = async (e) => {
     e.preventDefault();
+    setAuthError('');
     const cleanIdentifier = ownerIdentifier.trim();
     if (cleanIdentifier.length < 3) {
-      toast.error('Please enter your owner email or mobile number.');
+      setAuthError('Please enter your owner email or mobile number.');
       return;
     }
     if (!ownerPassword) {
-      toast.error('Please enter your password.');
+      setAuthError('Please enter your password.');
       return;
     }
 
@@ -212,7 +221,7 @@ export default function StitchCustomerAuthFlow({
         memberships.some((m) => OWNER_PORTAL_ROLES.includes(m.role));
 
       if (!hasOwnerAccess) {
-        toast.error(
+        setAuthError(
           'No property owner workspace found for this account. Register your property or sign in as a Customer.'
         );
         return;
@@ -232,7 +241,7 @@ export default function StitchCustomerAuthFlow({
         navigate('/owner/dashboard', { replace: true });
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Owner sign-in failed.'));
+      setAuthError(getErrorMessage(err, 'Owner sign-in failed.'));
     } finally {
       setIsSigningInOwner(false);
     }
@@ -250,6 +259,7 @@ export default function StitchCustomerAuthFlow({
   };
 
   const requestEmailOtp = async (cleanEmail, { isResend = false } = {}) => {
+    setAuthError('');
     setIsSendingOtp(true);
     try {
       const res = await authService.requestOtp({
@@ -260,7 +270,7 @@ export default function StitchCustomerAuthFlow({
       setDeliveryInfo({
         deliveryMode: res?.deliveryMode || (appEnv.standaloneDemo ? 'console' : 'smtp'),
         devOtp: res?.devOtp || (appEnv.standaloneDemo ? res?.otpPreview : undefined),
-        expiresInMinutes: res?.expiresInMinutes || Math.ceil((res?.expiresInSeconds || 300) / 60),
+        expiresInMinutes: res?.expiresInMinutes || Math.ceil((res?.expiresInSeconds || 600) / 60),
       });
       setOtpDigits(['', '', '', '', '', '']);
       setResendSeconds(30);
@@ -279,7 +289,7 @@ export default function StitchCustomerAuthFlow({
         toast.success(`Verification code sent to ${cleanEmail}`);
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to send verification code.'));
+      setAuthError(getErrorMessage(err, 'Failed to send verification code.'));
     } finally {
       setIsSendingOtp(false);
     }
@@ -289,7 +299,7 @@ export default function StitchCustomerAuthFlow({
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!isValidEmail(cleanEmail)) {
-      toast.error('Please enter a valid email address.');
+      setAuthError('Please enter a valid email address.');
       return;
     }
     setEmail(cleanEmail);
@@ -345,11 +355,45 @@ export default function StitchCustomerAuthFlow({
     }
   };
 
+  const finishAuthenticatedRedirect = (userObj, isNewUserFlag) => {
+    if (isNewUserFlag) {
+      setSelectedCity(userObj?.preferredCity || city || 'Visakhapatnam');
+      toast.success('Verified! Tell us a bit about you.');
+      setStep('profile');
+      return;
+    }
+
+    if (userObj?.preferredCity) {
+      setCity(userObj.preferredCity);
+    }
+    completeOnboarding();
+    toast.success(`Welcome back, ${userObj?.fullName || 'there'}!`);
+
+    const fromPath = getFromPath();
+    if (selectedRole === 'OWNER') {
+      if (fromPath && fromPath.startsWith('/owner')) {
+        navigate(fromPath, { replace: true });
+      } else {
+        navigate('/owner/dashboard', { replace: true });
+      }
+      return;
+    }
+
+    if (fromPath && !fromPath.startsWith('/owner') && !fromPath.startsWith('/admin')) {
+      navigate(fromPath, { replace: true });
+    } else if (onComplete) {
+      onComplete();
+    } else {
+      navigate('/', { replace: true });
+    }
+  };
+
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    setAuthError('');
     const code = otpDigits.join('');
     if (code.length !== 6) {
-      toast.error('Enter the 6-digit verification code.');
+      setAuthError('Enter the 6-digit verification code.');
       return;
     }
     const cleanEmail = email.trim().toLowerCase();
@@ -360,6 +404,7 @@ export default function StitchCustomerAuthFlow({
         purpose: 'LOGIN',
         code,
         preferredLanguage: selectedLang,
+        portal: selectedRole === 'OWNER' ? 'OWNER' : 'CUSTOMER',
       });
 
       setAuth({
@@ -368,31 +413,80 @@ export default function StitchCustomerAuthFlow({
         accessToken: data.accessToken,
       });
 
-      if (data.isNewUser) {
-        setSelectedCity(data.user?.preferredCity || city || 'Hyderabad');
-        toast.success('Email verified! Tell us a bit about you.');
-        setStep('profile');
+      if (!appEnv.standaloneDemo && !data.user?.isPhoneVerified) {
+        setPendingIsNewUser(Boolean(data.isNewUser));
+        const existingDigits = String(data.user?.phone || '').replace(/\D/g, '').slice(-10);
+        if (existingDigits.length === 10) setPhone(existingDigits);
+        setPhoneOtpSent(false);
+        setPhoneOtpCode('');
+        setPhoneOtpInfo(null);
+        setAuthError('');
+        toast.info('Please verify your mobile number to continue.');
+        setStep('phoneVerify');
         return;
       }
 
-      if (data.user?.preferredCity) {
-        setCity(data.user.preferredCity);
-      }
-      completeOnboarding();
-      toast.success(`Welcome back, ${data.user?.fullName || 'there'}!`);
-
-      const fromPath = getFromPath();
-      if (fromPath && !fromPath.startsWith('/owner') && !fromPath.startsWith('/admin')) {
-        navigate(fromPath, { replace: true });
-      } else if (onComplete) {
-        onComplete();
-      } else {
-        navigate('/', { replace: true });
-      }
+      finishAuthenticatedRedirect(data.user, Boolean(data.isNewUser));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Invalid or expired verification code.'));
+      setAuthError(getErrorMessage(err, 'Invalid or expired verification code.'));
     } finally {
       setIsVerifyingOtp(false);
+    }
+  };
+
+  const handleSendPhoneOtp = async () => {
+    setAuthError('');
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits)) {
+      setAuthError('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setIsSendingPhoneOtp(true);
+    try {
+      const res = await authService.requestPhoneOtp(digits);
+      setPhoneOtpSent(true);
+      setPhoneOtpInfo(res);
+      if (res?.devOtp) {
+        toast.info(`Dev / Test SMS OTP: ${res.devOtp}`, { duration: 10000 });
+      } else {
+        toast.success(`Verification code sent to +91 ${digits}`);
+      }
+    } catch (err) {
+      setAuthError(getErrorMessage(err, 'Could not send mobile OTP.'));
+    } finally {
+      setIsSendingPhoneOtp(false);
+    }
+  };
+
+  const handleVerifyPhoneOtp = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    const code = phoneOtpCode.replace(/\D/g, '').slice(0, 6);
+    if (digits.length !== 10) {
+      setAuthError('Enter your 10-digit mobile number first.');
+      return;
+    }
+    if (code.length !== 6) {
+      setAuthError('Enter the 6-digit SMS verification code.');
+      return;
+    }
+    setIsVerifyingPhoneOtp(true);
+    try {
+      const res = await authService.verifyPhoneOtp({ phone: digits, code });
+      const currentAuth = useAuthStore.getState();
+      const updatedUser = res?.user || { ...currentAuth.user, phone: `+91${digits}`, isPhoneVerified: true };
+      setAuth({
+        user: updatedUser,
+        memberships: currentAuth.memberships || [],
+        accessToken: currentAuth.accessToken,
+      });
+      toast.success('Mobile number verified!');
+      finishAuthenticatedRedirect(updatedUser, pendingIsNewUser);
+    } catch (err) {
+      setAuthError(getErrorMessage(err, 'Invalid or expired mobile OTP.'));
+    } finally {
+      setIsVerifyingPhoneOtp(false);
     }
   };
 
@@ -453,7 +547,7 @@ export default function StitchCustomerAuthFlow({
   };
 
   const handleFinishLocation = (chosenCity) => {
-    const finalCity = chosenCity || selectedCity || 'Hyderabad';
+    const finalCity = chosenCity || selectedCity || 'Visakhapatnam';
     setCity(finalCity);
     completeOnboarding();
     if (useAuthStore.getState().accessToken) {
@@ -481,7 +575,7 @@ export default function StitchCustomerAuthFlow({
         // Keep GPS coordinates even if reverse geocoding is unavailable
       }
       const formatted = formatPlaceLocation(place);
-      const detectedCity = formatted?.city || selectedCity || 'Hyderabad';
+      const detectedCity = formatted?.city || selectedCity || 'Visakhapatnam';
       setSelectedCity(detectedCity);
       if (formatted) {
         useAppStore.getState().setDetectedLocation({
@@ -922,7 +1016,10 @@ export default function StitchCustomerAuthFlow({
                   type="button"
                   role="radio"
                   aria-checked={isCustomer}
-                  onClick={() => setSelectedRole('CUSTOMER')}
+                  onClick={() => {
+                    setSelectedRole('CUSTOMER');
+                    setAuthError('');
+                  }}
                   className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer min-w-0 ${
                     isCustomer
                       ? 'bg-[#06281F] border-2 border-[#02D8B4] shadow-[0_6px_20px_rgba(2,216,180,0.16)]'
@@ -966,7 +1063,10 @@ export default function StitchCustomerAuthFlow({
                   type="button"
                   role="radio"
                   aria-checked={!isCustomer}
-                  onClick={() => setSelectedRole('OWNER')}
+                  onClick={() => {
+                    setSelectedRole('OWNER');
+                    setAuthError('');
+                  }}
                   className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer min-w-0 ${
                     !isCustomer
                       ? 'bg-[#06281F] border-2 border-[#02D8B4] shadow-[0_6px_20px_rgba(2,216,180,0.16)]'
@@ -1060,6 +1160,12 @@ export default function StitchCustomerAuthFlow({
                       </p>
                     </div>
 
+                    {authError && (
+                      <div role="alert" className="rounded-xl bg-[#FCEDEA] border border-[#F3B7B0] px-3.5 py-2.5 text-xs font-medium text-[#B42318]">
+                        {authError}
+                      </div>
+                    )}
+
                     {appEnv.standaloneDemo && (
                       <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between gap-2 text-[11px] text-[#06281F]">
                         <span className="inline-flex items-center gap-1.5">
@@ -1142,7 +1248,7 @@ export default function StitchCustomerAuthFlow({
                       Manage your property
                     </h1>
                     <p className="text-[13px] text-[#52655F] mt-1">
-                      Beds, bookings, residents, rent &amp; meals in one portal.
+                      List your hostel, get leads, manage beds. First 3 months free.
                     </p>
                   </div>
 
@@ -1150,21 +1256,110 @@ export default function StitchCustomerAuthFlow({
                   <div className="mt-4 rounded-xl bg-[#EBF8F4] px-3 py-2.5 flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-[#06281F]">
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       <Building2 className="w-3.5 h-3.5 text-[#008073] shrink-0" />
-                      <span className="truncate">Multi-property</span>
+                      <span className="truncate">List hostels</span>
                     </span>
                     <span className="w-px h-3.5 bg-[#CBE5DC] shrink-0" aria-hidden="true" />
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       <IndianRupee className="w-3.5 h-3.5 text-[#008073] shrink-0" />
-                      <span className="truncate">Rent &amp; dues</span>
+                      <span className="truncate">Get leads</span>
                     </span>
                     <span className="w-px h-3.5 bg-[#CBE5DC] shrink-0" aria-hidden="true" />
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       <UtensilsCrossed className="w-3.5 h-3.5 text-[#008073] shrink-0" />
-                      <span className="truncate">Meal RSVP</span>
+                      <span className="truncate">Manage beds</span>
                     </span>
                   </div>
 
-                  <form onSubmit={handleOwnerLogin} noValidate className="mt-5 space-y-3.5">
+                  {/* Owner Login Mode Toggle: Password | Email OTP */}
+                  <div className="mt-4 grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#EBF8F4] border border-[#D2E7DF]" role="tablist" aria-label="Owner sign in method">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={ownerAuthMode === 'PASSWORD'}
+                      onClick={() => {
+                        setOwnerAuthMode('PASSWORD');
+                        setAuthError('');
+                      }}
+                      className={`py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                        ownerAuthMode === 'PASSWORD'
+                          ? 'bg-[#06281F] text-white'
+                          : 'text-[#06281F] hover:bg-white/60'
+                      }`}
+                    >
+                      Password
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={ownerAuthMode === 'OTP'}
+                      onClick={() => {
+                        setOwnerAuthMode('OTP');
+                        setAuthError('');
+                      }}
+                      className={`py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                        ownerAuthMode === 'OTP'
+                          ? 'bg-[#06281F] text-white'
+                          : 'text-[#06281F] hover:bg-white/60'
+                      }`}
+                    >
+                      Email OTP
+                    </button>
+                  </div>
+
+                  {ownerAuthMode === 'OTP' ? (
+                    <form onSubmit={handleSendOtp} noValidate className="mt-4 space-y-3.5">
+                      <div>
+                        <label htmlFor="hz-owner-otp-email" className="block text-sm font-semibold text-[#06281F] mb-1.5">
+                          Owner email address
+                        </label>
+                        <div className="flex items-center rounded-2xl border border-[#D4DFDB] bg-white focus-within:border-[#008073] focus-within:ring-2 focus-within:ring-[#008073]/10 overflow-hidden transition">
+                          <Mail className="w-4 h-4 text-[#008073] ml-4 shrink-0 pointer-events-none" />
+                          <input
+                            id="hz-owner-otp-email"
+                            type="email"
+                            autoComplete="email"
+                            required
+                            value={email}
+                            onChange={(e) => {
+                              setEmail(e.target.value);
+                              if (authError) setAuthError('');
+                            }}
+                            placeholder="owner@yourhostel.in"
+                            className="flex-1 px-3 py-3.5 text-[15px] text-[#06281F] placeholder:text-[#7A8E87] bg-transparent focus:outline-none"
+                          />
+                        </div>
+                        <p className="mt-2 text-xs text-[#52655F] flex items-center gap-1.5">
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                          <span>We&apos;ll email a 6-digit code to your registered owner email.</span>
+                        </p>
+                      </div>
+
+                      {authError && (
+                        <div role="alert" className="rounded-xl bg-[#FCEDEA] border border-[#F3B7B0] px-3.5 py-2.5 text-xs font-medium text-[#B42318]">
+                          {authError}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={!emailReady || isSendingOtp}
+                        className="w-full py-3.5 rounded-2xl bg-[#008073] hover:bg-[#006A62] disabled:opacity-60 disabled:cursor-not-allowed text-white font-heading font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                      >
+                        {isSendingOtp ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Sending OTP...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Get Owner OTP</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  ) : (
+                  <form onSubmit={handleOwnerLogin} noValidate className="mt-4 space-y-3.5">
                     <div>
                       <label htmlFor="hz-owner-identifier" className="block text-sm font-semibold text-[#06281F] mb-1.5">
                         Owner email or mobile
@@ -1219,6 +1414,12 @@ export default function StitchCustomerAuthFlow({
                         </button>
                       </div>
                     </div>
+
+                    {authError && (
+                      <div role="alert" className="rounded-xl bg-[#FCEDEA] border border-[#F3B7B0] px-3.5 py-2.5 text-xs font-medium text-[#B42318]">
+                        {authError}
+                      </div>
+                    )}
 
                     <button
                       type="submit"
@@ -1282,6 +1483,7 @@ export default function StitchCustomerAuthFlow({
                       </div>
                     )}
                   </form>
+                  )}
 
                   <div className="mt-6 text-center space-y-1.5">
                     <div className="text-xs text-[#52655F]">New property owner?</div>
@@ -1294,7 +1496,7 @@ export default function StitchCustomerAuthFlow({
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     <p className="text-xs text-[#52655F] max-w-xs mx-auto leading-relaxed">
-                      Includes 14-day Partner trial with beds, rent receipts &amp; food RSVP.
+                      First 3 months free. List your hostel, get leads, and manage beds.
                     </p>
                   </div>
                 </>
@@ -1413,6 +1615,12 @@ export default function StitchCustomerAuthFlow({
               )}
             </div>
 
+            {authError && (
+              <div role="alert" className="rounded-xl bg-[#FCEDEA] border border-[#F3B7B0] px-3.5 py-2.5 text-xs font-medium text-[#B42318]">
+                {authError}
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={codeLen !== 6 || isVerifyingOtp}
@@ -1450,9 +1658,139 @@ export default function StitchCustomerAuthFlow({
             </div>
           ) : (
             <p className="mt-6 text-center text-[11px] text-[#52655F]">
-              Check your inbox and spam folder. Code expires in {deliveryInfo?.expiresInMinutes || 5} minutes.
+              Check your inbox and spam folder. Code expires in {deliveryInfo?.expiresInMinutes || 10} minutes.
             </p>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  // Mandatory Mobile OTP Verification Step (non-skippable)
+  if (step === 'phoneVerify') {
+    const cleanPhoneDigits = phone.replace(/\D/g, '').slice(-10);
+    return (
+      <div className={containerClass}>
+        <div className="px-5 pt-5 pb-5 text-white max-w-lg w-full mx-auto flex items-center justify-between">
+          <div className="w-9" />
+          <HostelzzzLogo theme="dark" size="sm" showTagline={false} />
+          <div className="w-9" />
+        </div>
+
+        <div className="flex-1 bg-white rounded-t-3xl px-6 pt-7 pb-8 flex flex-col justify-between max-w-lg w-full mx-auto">
+          <form onSubmit={handleVerifyPhoneOtp} className="space-y-5">
+            <div className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+              <Phone className="w-5 h-5" />
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#006A62]">
+                REQUIRED SECURITY STEP
+              </p>
+              <h1 className="font-heading text-2xl font-semibold text-[#06281F] mt-1">
+                Verify your mobile number.
+              </h1>
+              <p className="text-xs text-[#52655F] mt-1.5">
+                Every account must verify a 10-digit Indian mobile number before continuing.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="hz-phone-verify" className="block text-xs font-semibold text-[#06281F] mb-1.5">
+                Mobile number
+              </label>
+              <div className="flex gap-2">
+                <div className="flex-1 flex items-center rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus-within:border-[#006A62] focus-within:bg-white overflow-hidden transition">
+                  <span className="px-3 py-2.5 text-sm font-medium text-[#06281F] border-r border-[#D2E7DF] bg-white/70 shrink-0">
+                    +91
+                  </span>
+                  <input
+                    id="hz-phone-verify"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                      if (authError) setAuthError('');
+                    }}
+                    placeholder="9876543210"
+                    className="flex-1 px-3 py-2.5 text-sm text-[#06281F] bg-transparent focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={cleanPhoneDigits.length !== 10 || isSendingPhoneOtp}
+                  onClick={handleSendPhoneOtp}
+                  className="px-4 rounded-xl bg-[#06281F] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  {isSendingPhoneOtp ? 'Sending...' : phoneOtpSent ? 'Resend' : 'Send OTP'}
+                </button>
+              </div>
+            </div>
+
+            {phoneOtpSent && (
+              <div>
+                <label htmlFor="hz-phone-otp-code" className="block text-xs font-semibold text-[#06281F] mb-1.5">
+                  6-digit SMS OTP
+                </label>
+                <input
+                  id="hz-phone-otp-code"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={phoneOtpCode}
+                  onChange={(e) => {
+                    setPhoneOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (authError) setAuthError('');
+                  }}
+                  placeholder="Enter 6-digit code"
+                  className="w-full h-12 px-4 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-center font-heading font-semibold text-lg tracking-widest text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                />
+              </div>
+            )}
+
+            {phoneOtpInfo?.devOtp && (
+              <div className="p-3 rounded-xl bg-[#FFF8E6] border border-[#F2D58B] text-[11px] text-[#5B4300]">
+                SMS provider test mode — enter this code:{' '}
+                <strong className="font-mono text-sm tracking-widest text-[#06281F]">
+                  {phoneOtpInfo.devOtp}
+                </strong>
+              </div>
+            )}
+
+            {authError && (
+              <div role="alert" className="rounded-xl bg-[#FCEDEA] border border-[#F3B7B0] px-3.5 py-2.5 text-xs font-medium text-[#B42318]">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={!phoneOtpSent || phoneOtpCode.length !== 6 || isVerifyingPhoneOtp}
+              className={`w-full py-3.5 rounded-full font-medium text-sm inline-flex items-center justify-center gap-2 transition ${
+                phoneOtpSent && phoneOtpCode.length === 6 && !isVerifyingPhoneOtp
+                  ? 'bg-[#006A62] hover:bg-[#005049] text-white cursor-pointer'
+                  : 'bg-[#D2E7DF] text-[#52655F] cursor-not-allowed'
+              }`}
+            >
+              {isVerifyingPhoneOtp ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying mobile...</span>
+                </>
+              ) : (
+                <>
+                  <span>Verify mobile &amp; continue</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-[11px] text-[#52655F]">
+            Your number is only used for account security and booking coordination.
+          </p>
         </div>
       </div>
     );

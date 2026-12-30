@@ -51,9 +51,6 @@ const SupportPage = lazy(() =>
 const OffersDealsPage = lazy(() =>
   import('../pages/customer/ProfileFeaturePages').then((m) => ({ default: m.OffersDealsPage }))
 );
-const ReferAndEarnPage = lazy(() =>
-  import('../pages/customer/ProfileFeaturePages').then((m) => ({ default: m.ReferAndEarnPage }))
-);
 
 const MyStayPage = lazy(() => import('../pages/resident/MyStayPage'));
 const ResidentPaymentsPage = lazy(() => import('../pages/resident/ResidentPaymentsPage'));
@@ -184,9 +181,6 @@ const AdminSubscriptionsPage = lazy(() =>
 const AdminTransactionsPage = lazy(() =>
   import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminTransactionsPage }))
 );
-const AdminRefundsPage = lazy(() =>
-  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminRefundsPage }))
-);
 const AdminCommissionsPage = lazy(() =>
   import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminCommissionsPage }))
 );
@@ -314,7 +308,7 @@ export default function AppRoutes() {
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/search" element={<ExplorePage />} />
           <Route path="/offers" element={<OffersDealsPage />} />
-          <Route path="/refer-earn" element={<ReferAndEarnPage />} />
+          <Route path="/refer-earn" element={<Navigate to="/profile" replace />} />
           <Route path="/properties/:slug" element={<PropertyDetailsPage />} />
           <Route path="/partner-with-us" element={<PartnerWithUsPage />} />
           <Route path="/owner/plans" element={<PartnerWithUsPage />} />
@@ -413,11 +407,11 @@ export default function AppRoutes() {
           <Route path="/bookings/:bookingId/move-in" element={<ProtectedRoute><MoveInPrepPage /></ProtectedRoute>} />
           <Route path="/saved-stays" element={<ProtectedRoute><SavedStaysPage /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
-          <Route path="/support" element={<ProtectedRoute><SupportPage /></ProtectedRoute>} />
+          <Route path="/support" element={<SupportPage />} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage initialSection="overview" /></ProtectedRoute>} />
           <Route path="/profile/edit" element={<ProtectedRoute><ProfilePage initialSection="edit" /></ProtectedRoute>} />
-          <Route path="/profile/addresses" element={<ProtectedRoute><ProfilePage initialSection="addresses" /></ProtectedRoute>} />
-          <Route path="/profile/payment-methods" element={<ProtectedRoute><ProfilePage initialSection="payment-methods" /></ProtectedRoute>} />
+          <Route path="/profile/addresses" element={<Navigate to="/profile" replace />} />
+          <Route path="/profile/payment-methods" element={<Navigate to="/profile" replace />} />
           <Route path="/profile/settings" element={<ProtectedRoute><ProfilePage initialSection="settings" /></ProtectedRoute>} />
           <Route path="/profile/privacy" element={<ProtectedRoute><ProfilePage initialSection="privacy" /></ProtectedRoute>} />
 
@@ -522,7 +516,7 @@ export default function AppRoutes() {
           <Route path="settlements" element={<AdminSettlementsPage />} />
           <Route path="finance" element={<AdminFinanceDashboardPage />} />
           <Route path="transactions" element={<AdminTransactionsPage />} />
-          <Route path="refunds" element={<AdminRefundsPage />} />
+          <Route path="refunds" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="locations" element={<AdminLocationsPage />} />
           <Route path="categories" element={<AdminCatalogPage defaultTab="categories" />} />
           <Route path="amenities" element={<AdminCatalogPage defaultTab="amenities" />} />

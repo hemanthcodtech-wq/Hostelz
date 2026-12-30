@@ -191,7 +191,7 @@ export function ComplaintsPage() {
                 <h1 className="font-headline text-xl font-semibold text-white truncate">
                   Complaints
                 </h1>
-                <p className="text-xs text-[#ABCEC0] truncate">Lakeview Hostel · Room R-102</p>
+                <p className="text-xs text-[#ABCEC0] truncate">Raise and track hostel service requests</p>
               </div>
             </div>
 

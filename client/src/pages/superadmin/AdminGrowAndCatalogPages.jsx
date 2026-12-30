@@ -455,18 +455,20 @@ export function AdminLocationsPage() {
       </AdminSheet>
 
       <AdminSheet open={Boolean(localityCity)} onClose={() => setLocalityCity(null)} title={`Add locality · ${localityCity?.city || ''}`} maxWidth="max-w-sm">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            updateMut.mutate({ id: localityCity._id, payload: { addLocality: localityName.trim() } });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <input required placeholder="Locality name (e.g. Madhapur)" value={localityName} onChange={(e) => setLocalityName(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-          <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Save locality
-          </button>
-        </form>
+        {localityCity && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateMut.mutate({ id: localityCity._id, payload: { addLocality: localityName.trim() } });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <input required placeholder="Locality name (e.g. Madhapur)" value={localityName} onChange={(e) => setLocalityName(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+            <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Save locality
+            </button>
+          </form>
+        )}
       </AdminSheet>
 
       <AdminConfirmDialog
@@ -475,7 +477,10 @@ export function AdminLocationsPage() {
         title={confirmToggle?.isSupported !== false ? `Hide ${confirmToggle?.city}?` : `Show ${confirmToggle?.city}?`}
         message="This updates marketplace search visibility for this city and writes an audit entry."
         confirmLabel="Confirm & audit"
-        onConfirm={() => updateMut.mutate({ id: confirmToggle._id, payload: { isSupported: confirmToggle.isSupported === false } })}
+        onConfirm={() => {
+          if (!confirmToggle) return;
+          updateMut.mutate({ id: confirmToggle._id, payload: { isSupported: confirmToggle.isSupported === false } });
+        }}
       />
     </div>
   );
@@ -639,13 +644,14 @@ export function AdminCatalogPage({ defaultTab = 'amenities' }) {
         title={`Turn ${confirmItem?.item?.isActive !== false ? 'off' : 'on'} ${confirmItem?.item?.name}?`}
         message="This updates customer filter visibility across the marketplace."
         confirmLabel="Confirm"
-        onConfirm={() =>
+        onConfirm={() => {
+          if (!confirmItem?.item) return;
           toggleMut.mutate({
             kind: confirmItem.kind,
             id: confirmItem.item._id,
             isActive: confirmItem.item.isActive === false,
-          })
-        }
+          });
+        }}
       />
     </div>
   );
@@ -789,41 +795,45 @@ export function AdminSupportPage() {
       </div>
 
       <AdminSheet open={Boolean(replyTicket)} onClose={() => setReplyTicket(null)} title={replyTicket?.ticketNumber || 'Reply'} subtitle={replyTicket?.subject || ''} maxWidth="max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            updateMut.mutate({ id: replyTicket._id, payload: { replyMessage: replyText, status: 'WAITING_USER' } });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <div className="p-3 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-[#06281F]">{replyTicket?.description}</div>
-          <textarea required rows={3} value={replyText} onChange={(e) => setReplyText(e.target.value)} placeholder="Type your reply..." className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
-          <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Send reply
-          </button>
-        </form>
+        {replyTicket && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateMut.mutate({ id: replyTicket._id, payload: { replyMessage: replyText, status: 'WAITING_USER' } });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <div className="p-3 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-[#06281F]">{replyTicket.description}</div>
+            <textarea required rows={3} value={replyText} onChange={(e) => setReplyText(e.target.value)} placeholder="Type your reply..." className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
+            <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Send reply
+            </button>
+          </form>
+        )}
       </AdminSheet>
 
       <AdminSheet open={Boolean(assignTicket)} onClose={() => setAssignTicket(null)} title="Assign ticket" maxWidth="max-w-sm">
-        <div className="flex flex-col gap-2">
-          {(teamQ.data?.team || []).map((m) => (
+        {assignTicket && (
+          <div className="flex flex-col gap-2">
+            {(teamQ.data?.team || []).map((m) => (
+              <button
+                key={m._id}
+                type="button"
+                onClick={() => updateMut.mutate({ id: assignTicket._id, payload: { assignedTo: m._id } })}
+                className="min-h-[44px] px-3.5 rounded-lg border border-[#DEE5E1] text-sm font-medium text-[#06281F] text-left hover:bg-[#E6F7F2] cursor-pointer"
+              >
+                {m.fullName} ({m.roles?.[0]})
+              </button>
+            ))}
             <button
-              key={m._id}
               type="button"
-              onClick={() => updateMut.mutate({ id: assignTicket._id, payload: { assignedTo: m._id } })}
-              className="min-h-[44px] px-3.5 rounded-lg border border-[#DEE5E1] text-sm font-medium text-[#06281F] text-left hover:bg-[#E6F7F2] cursor-pointer"
+              onClick={() => updateMut.mutate({ id: assignTicket._id, payload: { assignedTo: null } })}
+              className="min-h-[44px] px-3.5 rounded-lg bg-[#F8FAF9] text-sm text-[#52655F] text-left cursor-pointer"
             >
-              {m.fullName} ({m.roles?.[0]})
+              Unassigned
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => updateMut.mutate({ id: assignTicket._id, payload: { assignedTo: null } })}
-            className="min-h-[44px] px-3.5 rounded-lg bg-[#F8FAF9] text-sm text-[#52655F] text-left cursor-pointer"
-          >
-            Unassigned
-          </button>
-        </div>
+          </div>
+        )}
       </AdminSheet>
     </div>
   );

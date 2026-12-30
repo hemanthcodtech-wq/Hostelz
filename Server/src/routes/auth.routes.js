@@ -4,18 +4,23 @@ import {
   forgotPasswordCtrl,
   googleAuthCallbackCtrl,
   integrationCapabilitiesCtrl,
+  listSessionsCtrl,
   loginCtrl,
   logoutCtrl,
+  logoutOtherSessionsCtrl,
   meCtrl,
   refreshCtrl,
   registerCustomerCtrl,
   registerOwnerCtrl,
   requestOtpCtrl,
+  requestPhoneOtpCtrl,
   resetPasswordCtrl,
+  revokeSessionCtrl,
   sessionCtrl,
   setupMfaCtrl,
   startGoogleAuthCtrl,
   verifyOtpCtrl,
+  verifyPhoneOtpCtrl,
 } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { authLimiter, otpLimiter } from '../middleware/rateLimit.middleware.js';
@@ -41,9 +46,14 @@ router.post('/logout-all', requireAuth, (req, res, next) => {
   req.body = { allDevices: true };
   return logoutCtrl(req, res, next);
 });
+router.get('/sessions', requireAuth, listSessionsCtrl);
+router.delete('/sessions/:sessionId', requireAuth, revokeSessionCtrl);
+router.post('/logout-others', requireAuth, logoutOtherSessionsCtrl);
 router.get('/me', requireAuth, meCtrl);
 router.post('/otp/request', otpLimiter, validate({ body: otpRequestSchema }), requestOtpCtrl);
 router.post('/otp/verify', otpLimiter, validate({ body: otpVerifySchema }), verifyOtpCtrl);
+router.post('/phone/request-otp', requireAuth, otpLimiter, requestPhoneOtpCtrl);
+router.post('/phone/verify-otp', requireAuth, otpLimiter, verifyPhoneOtpCtrl);
 router.post('/forgot-password', authLimiter, forgotPasswordCtrl);
 router.post('/reset-password', authLimiter, resetPasswordCtrl);
 router.get('/google', authLimiter, startGoogleAuthCtrl);

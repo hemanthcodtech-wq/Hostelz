@@ -22,7 +22,6 @@ import {
   CreditCard,
   Edit3,
   FileText,
-  Gift,
   GraduationCap,
   Headphones,
   Heart,
@@ -88,10 +87,12 @@ export function ProfilePage({ initialSection = 'overview' }) {
   const [company, setCompany] = useState('');
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   const fullName = editFullName ?? user?.fullName ?? '';
-  const firstName = (fullName || 'Aarav').split(' ')[0];
-  const preferredCity = editCity ?? user?.preferredCity ?? 'Hyderabad';
+  const firstName = fullName.split(' ')[0] || 'Welcome';
+  const preferredCity = editCity ?? user?.preferredCity ?? 'Visakhapatnam';
 
   const bookingsQuery = useQuery({ queryKey: ['bookings', 'ALL'], queryFn: () => bookingService.listMine('ALL') });
   const savedQuery = useQuery({ queryKey: ['saved-stays'], queryFn: propertyService.listSaved });
@@ -143,6 +144,21 @@ export function ProfilePage({ initialSection = 'overview' }) {
     navigate('/login');
   };
 
+  const deleteAccountMut = useMutation({
+    mutationFn: () => authService.deleteMyAccount(),
+    onSuccess: () => {
+      setDeleteModalOpen(false);
+      setDeleteConfirmText('');
+      clearAuth();
+      useAppStore.getState().resetOnboarding();
+      toast.success('Your account has been deleted.');
+      navigate('/', { replace: true });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Could not delete account. Please try again.'));
+    },
+  });
+
   const counts = bookingsQuery.data?.counts || {};
   const savedCount = savedQuery.data?.properties?.length || 0;
   const unreadNotifications = notifQuery.data?.unreadCount || 0;
@@ -153,9 +169,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
 
   const accountMenu = [
     { key: 'edit', label: 'Personal information', desc: 'Edit your profile and contact details.', to: '/profile/edit', icon: User },
-    { key: 'privacy', label: 'Account & security', desc: 'Manage verification and account protection.', to: '/profile/privacy', icon: ShieldCheck },
-    { key: 'addresses', label: 'Saved addresses', desc: 'Manage your saved locations.', to: '/profile/addresses', icon: MapPin },
-    { key: 'payment-methods', label: 'Payment methods', desc: 'Manage supported payment preferences.', to: '/profile/payment-methods', icon: CreditCard },
+    { key: 'privacy', label: 'Account & security', desc: 'Manage active devices and account protection.', to: '/profile/privacy', icon: ShieldCheck },
   ];
 
   const preferencesMenu = [
@@ -215,6 +229,70 @@ export function ProfilePage({ initialSection = 'overview' }) {
             className="w-full min-h-12 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] text-sm font-medium hover:bg-[#F3FFF9] transition cursor-pointer"
           >
             Stay signed in
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const deleteAccountDialog = deleteModalOpen && (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-account-modal-title"
+      className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-center justify-center p-4"
+      onClick={() => {
+        if (!deleteAccountMut.isPending) {
+          setDeleteModalOpen(false);
+          setDeleteConfirmText('');
+        }
+      }}
+    >
+      <div
+        className="w-full max-w-sm bg-white border border-[#DEE5E1] rounded-2xl p-6 flex flex-col gap-4 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="space-y-1.5">
+          <h3 id="delete-account-modal-title" className="font-headline text-lg font-semibold text-[#B42318]">
+            Delete your account?
+          </h3>
+          <p className="text-xs text-[#52655F] leading-relaxed">
+            This permanently anonymizes your profile and signs you out on all devices. Accounts with an active stay or active bed hold cannot be deleted until resolved.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="delete-confirm-input" className="block text-xs font-medium text-[#06281F]">
+            Type <span className="font-bold text-[#B42318]">DELETE</span> to confirm
+          </label>
+          <input
+            id="delete-confirm-input"
+            type="text"
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+            autoComplete="off"
+            className="w-full h-11 px-3.5 rounded-xl border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#B42318]"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={deleteConfirmText.trim() !== 'DELETE' || deleteAccountMut.isPending}
+            onClick={() => deleteAccountMut.mutate()}
+            className="w-full min-h-12 rounded-xl bg-[#B42318] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            {deleteAccountMut.isPending ? 'Deleting account...' : 'Permanently delete account'}
+          </button>
+          <button
+            type="button"
+            disabled={deleteAccountMut.isPending}
+            onClick={() => {
+              setDeleteModalOpen(false);
+              setDeleteConfirmText('');
+            }}
+            className="w-full min-h-12 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] text-sm font-medium hover:bg-[#F3FFF9] transition cursor-pointer"
+          >
+            Cancel
           </button>
         </div>
       </div>
@@ -293,7 +371,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                         <img src={user.avatarUrl} alt={fullName} className="w-full h-full object-cover" />
                       ) : (
                         <span className="font-headline text-xl font-semibold text-[#06281F]">
-                          {(fullName || 'AM').slice(0, 2).toUpperCase()}
+                          {(fullName || 'HZ').slice(0, 2).toUpperCase()}
                         </span>
                       )}
                     </div>
@@ -302,7 +380,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <h3 className="font-headline text-lg font-semibold text-white truncate">{fullName || 'Guest User'}</h3>
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#003732] border border-[#2D4D42] px-2 py-0.5 text-[11px] font-medium text-[#02D8B4] shrink-0">
-                          <ShieldCheck className="w-3 h-3" /> Mobile verified
+                          <ShieldCheck className="w-3 h-3" /> {user?.isPhoneVerified ? 'Mobile verified' : 'Mobile pending'}
                         </span>
                       </div>
                       <span className="block text-xs text-[#ABCEC0] truncate">{maskEmail(user?.email)}</span>
@@ -430,11 +508,17 @@ export function ProfilePage({ initialSection = 'overview' }) {
                 <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={activeStay?.property?.images?.[0]?.url || '/images/room-lakeview.jpg'}
-                        alt={activeStay?.property?.name || 'Your stay'}
-                        className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#DEE5E1]"
-                      />
+                      {activeStay?.property?.images?.[0]?.url && !String(activeStay.property.images[0].url).includes('/images/room-lakeview.jpg') ? (
+                        <img
+                          src={activeStay.property.images[0].url}
+                          alt={activeStay?.property?.name || 'Your stay'}
+                          className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#DEE5E1]"
+                        />
+                      ) : (
+                        <span className="w-14 h-14 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0 border border-[#DEE5E1]">
+                          <Building2 className="w-6 h-6" />
+                        </span>
+                      )}
                       <div className="min-w-0">
                         <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#006A62] block">
                           YOUR CURRENT HOME
@@ -508,33 +592,9 @@ export function ProfilePage({ initialSection = 'overview' }) {
                     to="/offers"
                     className="relative z-10 w-full min-h-12 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 text-sm font-semibold hover:opacity-90 transition"
                   >
-                    <span>Explore offers &amp; deals</span>
+                    <span>View hostel owner offers</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
-                </div>
-
-                {/* 8. Refer & Earn */}
-                <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <span className="w-11 h-11 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
-                      <Gift className="w-5 h-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="font-headline text-base font-semibold text-[#06281F]">Refer &amp; Earn</h3>
-                      <p className="text-xs text-[#06281F]">Good stays are worth sharing.</p>
-                      <p className="text-xs text-[#52655F]">Discover available referral benefits.</p>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-[#DEE5E1] pt-2.5">
-                    <Link
-                      to="/refer-earn"
-                      className="min-h-10 flex items-center justify-between gap-2 text-[#006A62] text-xs font-medium hover:opacity-80 transition"
-                    >
-                      <span>View referral programme</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </Link>
-                  </div>
                 </div>
               </section>
             </div>
@@ -729,16 +789,17 @@ export function ProfilePage({ initialSection = 'overview' }) {
                     <ChevronRight className="w-4 h-4 text-[#B42318] shrink-0" />
                   </button>
 
-                  <Link
-                    to="/profile/privacy"
-                    className="min-h-14 px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F3FFF9] transition"
+                  <button
+                    type="button"
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="w-full min-h-14 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FCEDEA]/50 transition cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <span className="block font-headline text-sm font-medium text-[#06281F]">Manage or delete account</span>
-                      <span className="block text-xs text-[#52655F]">Manage your account and personal data.</span>
+                      <span className="block font-headline text-sm font-medium text-[#B42318]">Manage or delete account</span>
+                      <span className="block text-xs text-[#52655F]">Permanently remove your profile and personal data.</span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-[#81958E] shrink-0" />
-                  </Link>
+                    <ChevronRight className="w-4 h-4 text-[#B42318] shrink-0" />
+                  </button>
                 </div>
               </section>
             </div>
@@ -766,6 +827,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
         </div>
 
         {logoutDialog}
+        {deleteAccountDialog}
       </div>
     );
   }
@@ -833,7 +895,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
             const nameValid = fullName.trim().length > 0;
             const isDirty =
               (editFullName !== null && editFullName.trim() !== (user?.fullName || '')) ||
-              (editCity !== null && editCity !== (user?.preferredCity || 'Hyderabad')) ||
+              (editCity !== null && editCity !== (user?.preferredCity || 'Visakhapatnam')) ||
               college.trim().length > 0 ||
               company.trim().length > 0;
             const canSave = nameValid && (isDirty || updateProfileMut.isPending);
@@ -908,7 +970,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                       <img src={user.avatarUrl} alt={fullName} className="w-full h-full object-cover" />
                     ) : (
                       <span className="font-headline text-2xl font-semibold text-[#06281F]">
-                        {(fullName || 'AM').slice(0, 2).toUpperCase()}
+                        {(fullName || 'HZ').slice(0, 2).toUpperCase()}
                       </span>
                     )}
                   </div>
@@ -1092,8 +1154,8 @@ export function ProfilePage({ initialSection = 'overview' }) {
                           <span className="block text-sm font-medium text-[#06281F] tabular-nums">{maskPhone(user?.phone)}</span>
                         </div>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#006A62] shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${user?.isPhoneVerified ? 'text-[#006A62]' : 'text-[#52655F]'}`}>
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {user?.isPhoneVerified ? 'Verified' : 'Pending'}
                       </span>
                     </div>
 
@@ -1224,9 +1286,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
             />
           )}
 
-          {section === 'privacy' && (
-            <ActiveSessionsSection onSignOutAll={() => handleLogout(true)} />
-          )}
+          {section === 'privacy' && <ActiveSessionsSection />}
         </section>
       </div>
     </div>
@@ -1244,38 +1304,7 @@ function SavedAddressesSection({ initialAddresses, onAddAddress, onDeleteAddress
         isDefault: Boolean(a.isDefault ?? idx === 0),
       }));
     }
-    return [
-      {
-        _id: 'demo-addr-1',
-        label: 'Home',
-        line1: 'Flat 302, Sai Nilayam, MVP Colony',
-        area: 'Sector 4, Near Rythu Bazaar',
-        city: 'Visakhapatnam',
-        state: 'Andhra Pradesh',
-        pincode: '530017',
-        isDefault: true,
-      },
-      {
-        _id: 'demo-addr-2',
-        label: 'Work',
-        line1: 'Tower B, 5th Floor, Mindspace IT Park',
-        area: 'HITEC City, Madhapur',
-        city: 'Hyderabad',
-        state: 'Telangana',
-        pincode: '500081',
-        isDefault: false,
-      },
-      {
-        _id: 'demo-addr-3',
-        label: 'Billing',
-        line1: '42-18-9, Ram Nagar Main Road',
-        area: 'Near RTC Complex',
-        city: 'Visakhapatnam',
-        state: 'Andhra Pradesh',
-        pincode: '530002',
-        isDefault: false,
-      },
-    ];
+    return [];
   });
 
   const [menuAddressId, setMenuAddressId] = useState(null);
@@ -1707,20 +1736,7 @@ function SavedAddressesSection({ initialAddresses, onAddAddress, onDeleteAddress
 
 function PaymentMethodsSection() {
   const navigate = useNavigate();
-  const [methods, setMethods] = useState([
-    {
-      id: 'pm-upi-1',
-      type: 'UPI',
-      title: 'aarav.mehta@okaxis',
-      subtitle: 'Google Pay UPI · Verified',
-    },
-    {
-      id: 'pm-card-1',
-      type: 'CARD',
-      title: 'HDFC Debit Card ···· 4821',
-      subtitle: 'Expires 09/28 · Tokenized',
-    },
-  ]);
+  const [methods, setMethods] = useState([]);
   const [removeTarget, setRemoveTarget] = useState(null);
 
   const handleConfirmRemove = () => {
@@ -2005,11 +2021,11 @@ function AppSettingsSection({ currentLanguage, onChangeLanguage }) {
             <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-[#F3FFF9]/60">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-sm font-medium text-[#06281F]">
-                  Bookings &amp; payments
+                  Holds &amp; alerts
                   <Lock className="w-3.5 h-3.5 text-[#006A62]" />
                 </div>
                 <div className="text-xs text-[#52655F]">
-                  Required for booking confirmations and receipts
+                  Required for bed hold confirmations and expiry reminders
                 </div>
               </div>
               <span
@@ -2143,35 +2159,67 @@ function AppSettingsSection({ currentLanguage, onChangeLanguage }) {
   );
 }
 
-function ActiveSessionsSection({ onSignOutAll }) {
+function ActiveSessionsSection() {
   const navigate = useNavigate();
-  const [otherSessions, setOtherSessions] = useState([
-    {
-      id: 'sess-1',
-      device: 'Chrome on Windows',
-      sub: 'Hostelzzz web · Hyderabad, IN (approx.)',
-      lastActive: 'Last active 20 Dec 2026, 9:42 PM',
-      type: 'desktop',
-    },
-    {
-      id: 'sess-2',
-      device: 'Samsung Galaxy S23',
-      sub: 'Hostelzzz Android app · Visakhapatnam, IN (approx.)',
-      lastActive: 'Last active 12 Dec 2026',
-      type: 'mobile',
-    },
-  ]);
+  const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
   const [confirmTarget, setConfirmTarget] = useState(null); // null | 'all' | sessionObj
+
+  const sessionsQuery = useQuery({
+    queryKey: ['auth', 'sessions'],
+    queryFn: authService.listSessions,
+    enabled: Boolean(user),
+  });
+
+  const revokeMut = useMutation({
+    mutationFn: (sessionId) => authService.revokeSession(sessionId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['auth', 'sessions'] });
+      toast.success('Device signed out');
+      setConfirmTarget(null);
+    },
+    onError: (err) => toast.error(getErrorMessage(err, 'Could not sign out that device.')),
+  });
+
+  const logoutOthersMut = useMutation({
+    mutationFn: () => authService.logoutOtherSessions(),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['auth', 'sessions'] });
+      const count = res?.revokedCount || 0;
+      toast.success(
+        count > 0 ? `Signed out of ${count} other ${count === 1 ? 'device' : 'devices'}.` : 'No other active devices.'
+      );
+      setConfirmTarget(null);
+    },
+    onError: (err) => toast.error(getErrorMessage(err, 'Could not sign out other devices.')),
+  });
+
+  const sessions = sessionsQuery.data?.sessions || [];
+  const currentSession = sessions.find((s) => s.isCurrent) || sessions[0] || null;
+  const otherSessions = sessions.filter((s) => (currentSession ? s._id !== currentSession._id : true));
+
+  const formatLastUsed = (value) => {
+    if (!value) return 'Recently active';
+    try {
+      return `Last active ${new Date(value).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
+    } catch {
+      return formatDateIN(value);
+    }
+  };
+
+  const isDesktopLabel = (label = '') => /Windows|macOS|Linux|Desktop/i.test(String(label));
 
   const handleConfirm = () => {
     if (confirmTarget === 'all') {
-      setOtherSessions([]);
-      setConfirmTarget(null);
-      onSignOutAll();
-    } else if (confirmTarget) {
-      setOtherSessions((prev) => prev.filter((s) => s.id !== confirmTarget.id));
-      toast.success('Device signed out');
-      setConfirmTarget(null);
+      logoutOthersMut.mutate();
+    } else if (confirmTarget?._id) {
+      revokeMut.mutate(confirmTarget._id);
     }
   };
 
@@ -2204,76 +2252,90 @@ function ActiveSessionsSection({ onSignOutAll }) {
           </p>
         </section>
 
-        {/* This Device */}
-        <section className="space-y-2">
-          <h2 className="font-headline font-semibold text-lg text-[#06281F]">This device</h2>
-          <div className="bg-white border border-[#DEE5E1] rounded-3xl p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-11 h-11 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
-                <Smartphone className="w-5 h-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-headline font-semibold text-base text-[#06281F] truncate">
-                  Current Browser / Device
-                </p>
-                <p className="text-xs text-[#52655F]">Hostelzzz web · Hyderabad, IN (approx.)</p>
-              </div>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium shrink-0">
-              Active now
-            </span>
-          </div>
-        </section>
-
-        {/* Other Devices */}
-        <section className="space-y-2">
-          <h2 className="font-headline font-semibold text-lg text-[#06281F]">Other devices</h2>
-          {otherSessions.length === 0 ? (
-            <div className="bg-white border border-[#DEE5E1] rounded-3xl p-5 text-center">
-              <p className="text-sm text-[#52655F]">No other active sessions</p>
-            </div>
-          ) : (
-            <div className="bg-white border border-[#DEE5E1] rounded-3xl divide-y divide-[#DEE5E1] overflow-hidden">
-              {otherSessions.map((sess) => (
-                <div key={sess.id} className="p-4 flex items-center justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <span className="w-11 h-11 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0 mt-0.5">
-                      {sess.type === 'desktop' ? (
-                        <Monitor className="w-5 h-5" />
-                      ) : (
-                        <Smartphone className="w-5 h-5" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-headline font-semibold text-base text-[#06281F] truncate">
-                        {sess.device}
-                      </p>
-                      <p className="text-xs text-[#52655F]">{sess.sub}</p>
-                      <p className="text-xs text-[#52655F] tabular-nums mt-0.5">{sess.lastActive}</p>
-                    </div>
+        {sessionsQuery.isLoading ? (
+          <PageSkeleton rows={2} />
+        ) : (
+          <>
+            {/* This Device */}
+            <section className="space-y-2">
+              <h2 className="font-headline font-semibold text-lg text-[#06281F]">This device</h2>
+              <div className="bg-white border border-[#DEE5E1] rounded-3xl p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-11 h-11 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0">
+                    {isDesktopLabel(currentSession?.deviceLabel) ? (
+                      <Monitor className="w-5 h-5" />
+                    ) : (
+                      <Smartphone className="w-5 h-5" />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-headline font-semibold text-base text-[#06281F] truncate">
+                      {currentSession?.deviceLabel || 'Current Browser / Device'}
+                    </p>
+                    <p className="text-xs text-[#52655F]">
+                      {currentSession?.ipAddress ? `IP ${currentSession.ipAddress}` : 'Current Hostelzzz session'}
+                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmTarget(sess)}
-                    className="min-h-10 px-3 rounded-2xl border border-[#DEE5E1] bg-white text-[#B42318] text-xs font-medium shrink-0 hover:bg-[#F4F8F6] cursor-pointer"
-                  >
-                    Sign out
-                  </button>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
+                <span className="px-2.5 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-medium shrink-0">
+                  Active now
+                </span>
+              </div>
+            </section>
 
-        {otherSessions.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setConfirmTarget('all')}
-            className="w-full min-h-12 rounded-2xl bg-white border-[1.5px] border-[#B42318] text-[#B42318] text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#F4F8F6] cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Sign out of all other devices</span>
-          </button>
+            {/* Other Devices */}
+            <section className="space-y-2">
+              <h2 className="font-headline font-semibold text-lg text-[#06281F]">Other devices</h2>
+              {otherSessions.length === 0 ? (
+                <div className="bg-white border border-[#DEE5E1] rounded-3xl p-5 text-center">
+                  <p className="text-sm text-[#52655F]">No other active sessions</p>
+                </div>
+              ) : (
+                <div className="bg-white border border-[#DEE5E1] rounded-3xl divide-y divide-[#DEE5E1] overflow-hidden">
+                  {otherSessions.map((sess) => (
+                    <div key={sess._id} className="p-4 flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className="w-11 h-11 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center shrink-0 mt-0.5">
+                          {isDesktopLabel(sess.deviceLabel) ? (
+                            <Monitor className="w-5 h-5" />
+                          ) : (
+                            <Smartphone className="w-5 h-5" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-headline font-semibold text-base text-[#06281F] truncate">
+                            {sess.deviceLabel || 'Signed-in device'}
+                          </p>
+                          {sess.ipAddress && <p className="text-xs text-[#52655F]">IP {sess.ipAddress}</p>}
+                          <p className="text-xs text-[#52655F] tabular-nums mt-0.5">
+                            {formatLastUsed(sess.lastUsedAt)}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmTarget(sess)}
+                        className="min-h-10 px-3 rounded-2xl border border-[#DEE5E1] bg-white text-[#B42318] text-xs font-medium shrink-0 hover:bg-[#F4F8F6] cursor-pointer"
+                      >
+                        Sign out
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {otherSessions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setConfirmTarget('all')}
+                className="w-full min-h-12 rounded-2xl bg-white border-[1.5px] border-[#B42318] text-[#B42318] text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#F4F8F6] cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign out of all other devices</span>
+              </button>
+            )}
+          </>
         )}
       </div>
 
@@ -2294,11 +2356,11 @@ function ActiveSessionsSection({ onSignOutAll }) {
                 ? `Sign out of ${otherSessions.length} other ${
                     otherSessions.length === 1 ? 'device' : 'devices'
                   }?`
-                : `Sign out ${confirmTarget.device}?`}
+                : `Sign out ${confirmTarget.deviceLabel || 'this device'}?`}
             </h2>
             <p className="text-sm text-[#52655F]">
               {confirmTarget === 'all'
-                ? "You'll stay signed in on this phone."
+                ? "You'll stay signed in on this device."
                 : 'This device will be signed out of your Hostelzzz account immediately.'}
             </p>
             <div className="flex items-center gap-2.5 pt-1">
@@ -2311,8 +2373,9 @@ function ActiveSessionsSection({ onSignOutAll }) {
               </button>
               <button
                 type="button"
+                disabled={revokeMut.isPending || logoutOthersMut.isPending}
                 onClick={handleConfirm}
-                className="flex-1 min-h-12 rounded-2xl border border-[#B42318] bg-white text-sm font-medium text-[#B42318] hover:bg-[#F4F8F6] cursor-pointer"
+                className="flex-1 min-h-12 rounded-2xl border border-[#B42318] bg-white text-sm font-medium text-[#B42318] hover:bg-[#F4F8F6] cursor-pointer disabled:opacity-50"
               >
                 Sign out
               </button>
@@ -2575,12 +2638,19 @@ export function SavedStaysPage() {
                         Property details
                       </th>
                       {compareItems.map((p) => {
-                        const thumb = p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url || '/images/room-lakeview.jpg';
+                        const rawThumb = p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url || '';
+                        const hasThumb = Boolean(rawThumb) && !rawThumb.includes('/images/room-lakeview.jpg');
                         return (
                           <th key={p._id} className="p-3.5 min-w-[185px] sm:min-w-[220px] align-top border-r border-[#DEE5E1] last:border-r-0">
                             <div className="space-y-2 font-normal">
                               <div className="relative h-24 rounded-xl overflow-hidden bg-[#E6F7F2] border border-[#D2E7DF]">
-                                <img src={thumb} alt={p.name} className="w-full h-full object-cover" />
+                                {hasThumb ? (
+                                  <img src={rawThumb} alt={p.name} className="w-full h-full object-cover" />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-[11px] text-[#52655F]">
+                                    No photo yet
+                                  </div>
+                                )}
                                 {p.isVerified && (
                                   <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#06281F]/90 text-white text-[10px] font-medium">
                                     <CheckCircle2 className="w-3 h-3 text-[#02D8B4]" />
@@ -2707,14 +2777,21 @@ export function SavedStaysPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredProps.map((p) => {
                 const isSelectedForCompare = activeCompareIds.includes(p._id);
-                const img = p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url || '/images/room-lakeview.jpg';
+                const rawImg = p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url || '';
+                const hasImg = Boolean(rawImg) && !rawImg.includes('/images/room-lakeview.jpg');
                 return (
                   <article
                     key={p._id}
                     className="bg-white border border-[#DEE5E1] rounded-xl overflow-hidden flex flex-col"
                   >
                     <div className="relative h-52 bg-[#F3FFF9] overflow-hidden">
-                      <img src={img} alt={p.name} className="w-full h-full object-cover" />
+                      {hasImg ? (
+                        <img src={rawImg} alt={p.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-[#52655F]">
+                          No photo yet
+                        </div>
+                      )}
                       {p.isVerified && (
                         <span className="absolute top-3 left-3 inline-flex items-center gap-1 bg-[#06281F] text-white rounded-full px-2.5 py-1 text-[11px] font-medium">
                           <CheckCircle2 className="w-3.5 h-3.5 text-[#02D8B4]" />
@@ -2838,66 +2915,8 @@ export function NotificationsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
-  const demoNotifications = [
-    {
-      _id: 'demo-ntf-1',
-      category: 'BOOKINGS',
-      group: 'TODAY',
-      title: 'Offer received from Urban Nest Living',
-      message: 'Your 2-sharing room request (HZ-REQ-260001) has been approved. Complete advance payment to lock your bed.',
-      timeLabel: '12m ago',
-      actionLabel: 'View offer',
-      actionTo: '/bookings',
-      isRead: false,
-    },
-    {
-      _id: 'demo-ntf-2',
-      category: 'MY_STAY',
-      group: 'TODAY',
-      title: 'Dinner RSVP closes at 5:30 PM',
-      message: 'Confirm Yes, No, or Maybe for tonight’s Paneer Butter Masala & Jeera Rice menu.',
-      timeLabel: '2h ago',
-      actionLabel: 'View menu',
-      actionTo: '/my-stay/food-menu',
-      isRead: false,
-    },
-    {
-      _id: 'demo-ntf-3',
-      category: 'CONNECT',
-      group: 'TODAY',
-      title: 'New poll in Hostel Community',
-      message: 'Rohan posted: "Sunday rooftop movie night — which movie should we screen?"',
-      timeLabel: '4h ago',
-      actionLabel: 'Open Connect',
-      actionTo: '/my-stay/community',
-      isRead: true,
-    },
-    {
-      _id: 'demo-ntf-4',
-      category: 'MY_STAY',
-      group: 'EARLIER',
-      title: 'Service request #SR-260014 in progress',
-      message: 'Technician assigned for your Room 204 ceiling fan maintenance request.',
-      timeLabel: 'Yesterday',
-      actionLabel: 'Track issue',
-      actionTo: '/my-stay/complaints',
-      isRead: true,
-    },
-    {
-      _id: 'demo-ntf-5',
-      category: 'BOOKINGS',
-      group: 'EARLIER',
-      title: 'January rent receipt ready',
-      message: 'Payment of ₹6,500 received via UPI. Your digital receipt is ready for download.',
-      timeLabel: '3 days ago',
-      actionLabel: 'View receipt',
-      actionTo: '/my-stay/payments',
-      isRead: true,
-    },
-  ];
-
   const apiList = q.data?.notifications || [];
-  const rawList = apiList.length > 0 ? apiList : demoNotifications;
+  const rawList = apiList;
 
   const normalizedList = rawList.map((n) => {
     const isRead = allMarkedRead || Boolean(n.isRead) || localReadIds.has(n._id);
@@ -3072,7 +3091,7 @@ export function NotificationsPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={Bell}
-              title="No notifications here"
+              title="No notifications yet"
               description={
                 filter === 'ALL'
                   ? 'You are all caught up on your stays and updates.'
@@ -3128,12 +3147,10 @@ export function SupportPage() {
   const queryClient = useQueryClient();
 
   const SUPPORT_CATEGORIES = [
-    { key: 'BOOKING', label: 'Booking' },
-    { key: 'PAYMENT', label: 'Payments & Refunds' },
+    { key: 'BOOKING', label: 'Booking / Bed hold' },
     { key: 'ACCOUNT', label: 'Account & Login' },
     { key: 'APP_ISSUE', label: 'App Issue' },
-    { key: 'OFFERS', label: 'Offers & Coupons' },
-    { key: 'OTHER', label: 'Other' },
+    { key: 'OTHER', label: 'Other help' },
   ];
 
   const [category, setCategory] = useState('');
@@ -3147,7 +3164,12 @@ export function SupportPage() {
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [convTicket, setConvTicket] = useState(null);
 
-  const q = useQuery({ queryKey: ['support-tickets'], queryFn: authService.listSupportTickets });
+  const user = useAuthStore((s) => s.user);
+  const q = useQuery({
+    queryKey: ['support-tickets'],
+    queryFn: authService.listSupportTickets,
+    enabled: Boolean(user),
+  });
 
   const createMut = useMutation({
     mutationFn: (payload) => authService.createSupportTicket(payload),
@@ -3297,6 +3319,22 @@ export function SupportPage() {
                 </h2>
               </div>
 
+              {!user ? (
+                <div className="rounded-2xl bg-[#F3FFF9] border border-[#D2E7DF] p-5 text-center space-y-3">
+                  <p className="text-sm text-[#06281F] font-medium">
+                    Sign in to submit and track support tickets.
+                  </p>
+                  <p className="text-xs text-[#52655F]">
+                    You can still call, email, or message us on WhatsApp directly above without signing in.
+                  </p>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center justify-center min-h-11 px-5 rounded-2xl bg-[#006A62] text-white text-sm font-semibold hover:bg-[#06281F] transition"
+                  >
+                    Sign in to continue
+                  </Link>
+                </div>
+              ) : (
               <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 {/* Category */}
                 <div className="flex flex-col gap-1.5">
@@ -3326,18 +3364,16 @@ export function SupportPage() {
                 {(category === 'BOOKING' || category === 'PAYMENT') && (
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="related-booking" className="text-xs font-medium text-[#06281F]">
-                      Related booking <span className="font-normal text-[#52655F]">(optional)</span>
+                      Related hold / booking <span className="font-normal text-[#52655F]">(optional)</span>
                     </label>
-                    <select
+                    <input
                       id="related-booking"
+                      type="text"
                       value={relatedBooking}
                       onChange={(e) => setRelatedBooking(e.target.value)}
+                      placeholder="Enter hold or booking reference (if any)"
                       className="w-full min-h-12 px-3.5 rounded-2xl border border-[#DEE5E1] bg-white text-sm text-[#06281F] focus:border-[#006A62] focus:outline-none"
-                    >
-                      <option value="">None selected</option>
-                      <option value="BK-2026-408">Lakeview Hostel · Bed B-206</option>
-                      <option value="BK-2026-512">CoLive Heights · Bed C-302</option>
-                    </select>
+                    />
                   </div>
                 )}
 
@@ -3444,6 +3480,7 @@ export function SupportPage() {
                   {createMut.isPending ? 'Submitting...' : 'Submit Ticket'}
                 </button>
               </form>
+              )}
             </section>
           </div>
 
@@ -3482,7 +3519,19 @@ export function SupportPage() {
                 })}
               </div>
 
-              {filteredTickets.length === 0 ? (
+              {!user ? (
+                <div className="bg-white border border-[#DEE5E1] rounded-3xl p-6 flex flex-col items-center text-center gap-2">
+                  <div className="w-12 h-12 rounded-full bg-[#E6F7F2] flex items-center justify-center text-[#006A62]">
+                    <Ticket className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-headline font-semibold text-base text-[#06281F]">
+                    Sign in to view your tickets
+                  </h3>
+                  <p className="text-xs text-[#52655F]">
+                    Once signed in, your tickets and replies from our team will appear here.
+                  </p>
+                </div>
+              ) : filteredTickets.length === 0 ? (
                 <div className="bg-white border border-[#DEE5E1] rounded-3xl p-6 flex flex-col items-center text-center gap-2">
                   <div className="w-12 h-12 rounded-full bg-[#E6F7F2] flex items-center justify-center text-[#006A62]">
                     <Ticket className="w-6 h-6" />

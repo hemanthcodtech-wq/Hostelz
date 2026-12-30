@@ -149,7 +149,10 @@ export function AdminCommunityModerationPage() {
         message="This suspends app access and hides the reported message. Recorded in audit log."
         confirmLabel="Suspend & audit"
         destructive
-        onConfirm={() => actMut.mutate({ id: confirmSuspend._id, payload: { status: 'ACTION_TAKEN', removeMessage: true, suspendAccount: true } })}
+        onConfirm={() => {
+          if (!confirmSuspend) return;
+          actMut.mutate({ id: confirmSuspend._id, payload: { status: 'ACTION_TAKEN', removeMessage: true, suspendAccount: true } });
+        }}
       />
     </div>
   );
@@ -297,12 +300,14 @@ export function AdminOwnerLeadsPage() {
       </AdminSheet>
 
       <AdminSheet open={Boolean(activityLead)} onClose={() => setActivityLead(null)} title="Log activity" subtitle={activityLead?.name || ''} maxWidth="max-w-md">
-        <form onSubmit={(e) => { e.preventDefault(); updateMut.mutate({ id: activityLead._id, payload: { notes: activityNote } }); }} className="flex flex-col gap-3 text-xs">
-          <textarea required rows={3} value={activityNote} onChange={(e) => setActivityNote(e.target.value)} placeholder="Call result, visit notes, next step..." className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
-          <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Save activity
-          </button>
-        </form>
+        {activityLead && (
+          <form onSubmit={(e) => { e.preventDefault(); updateMut.mutate({ id: activityLead._id, payload: { notes: activityNote } }); }} className="flex flex-col gap-3 text-xs">
+            <textarea required rows={3} value={activityNote} onChange={(e) => setActivityNote(e.target.value)} placeholder="Call result, visit notes, next step..." className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
+            <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Save activity
+            </button>
+          </form>
+        )}
       </AdminSheet>
     </div>
   );
@@ -597,17 +602,19 @@ export function AdminReviewsPage() {
       </div>
 
       <AdminSheet open={Boolean(removeTarget)} onClose={() => setRemoveTarget(null)} title="Remove review" maxWidth="max-w-sm">
-        <div className="flex flex-col gap-3 text-xs">
-          <select value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
-            <option>Abusive language</option>
-            <option>Personal information</option>
-            <option>Fake / conflict of interest</option>
-            <option>Off-topic</option>
-          </select>
-          <button type="button" onClick={() => modMut.mutate({ id: removeTarget._id, moderationStatus: 'HIDDEN' })} className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
-            Confirm removal
-          </button>
-        </div>
+        {removeTarget && (
+          <div className="flex flex-col gap-3 text-xs">
+            <select value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
+              <option>Abusive language</option>
+              <option>Personal information</option>
+              <option>Fake / conflict of interest</option>
+              <option>Off-topic</option>
+            </select>
+            <button type="button" onClick={() => modMut.mutate({ id: removeTarget._id, moderationStatus: 'HIDDEN' })} className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
+              Confirm removal
+            </button>
+          </div>
+        )}
       </AdminSheet>
     </div>
   );

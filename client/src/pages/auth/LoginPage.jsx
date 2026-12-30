@@ -3,12 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Eye, EyeOff, Globe, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Globe, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { useQuery } from '@tanstack/react-query';
 import { authService } from '../../services/auth.service';
-import { appEnv } from '../../config/env';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
 import HostelzzzLogo from '../../components/common/HostelzzzLogo';
@@ -32,19 +30,16 @@ export default function LoginPage({ portal = 'CUSTOMER' }) {
   return <PortalPasswordLogin portal={portal} />;
 }
 
-function PortalPasswordLogin({ portal = 'OWNER' }) {
+function PortalPasswordLogin({ portal = 'ADMIN' }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [showPassword, setShowPassword] = useState(false);
   const [mfaPrompt, setMfaPrompt] = useState(false);
-
-  const capabilitiesQuery = useQuery({
-    queryKey: ['auth', 'capabilities'],
-    queryFn: authService.getCapabilities,
-    staleTime: 60000,
-  });
+  const [mfaMeta, setMfaMeta] = useState(null);
+  const [authError, setAuthError] = useState('');
+  const [isResendingMfa, setIsResendingMfa] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -60,6 +55,7 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
   const {
     register,
     handleSubmit,
+    getValues,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -102,11 +98,22 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
   };
 
   const onSubmit = async (values) => {
+    setAuthError('');
     try {
       const data = await authService.login({ ...values, portal });
       if (data.mfaRequired) {
         setMfaPrompt(true);
-        toast.info('Enter the 6-digit authenticator code for your Admin account.');
+        setMfaMeta({
+          mfaChannel: data.mfaChannel || 'TOTP',
+          maskedEmail: data.maskedEmail || '',
+          expiresInMinutes: data.expiresInMinutes || 10,
+          devOtp: data.devOtp || '',
+        });
+        toast.info(
+          data.mfaChannel === 'EMAIL'
+            ? `Verification code sent to ${data.maskedEmail || 'your admin email'}.`
+            : 'Enter the 6-digit authenticator code for your Admin account.'
+        );
         return;
       }
       setAuth({
@@ -117,37 +124,38 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
       toast.success(`Welcome back, ${data.user.fullName}!`);
       redirectAfterLogin(data);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Login failed'));
+      setAuthError(getErrorMessage(err, 'Login failed'));
     }
   };
 
-  const handleGoogleLogin = () => {
-    if (import.meta.env.VITE_STANDALONE_DEMO === 'true') {
-      toast.info('Standalone UI Mode: Click one of the Demo Accounts below to sign in instantly.');
-      return;
+  const handleResendAdminOtp = async () => {
+    setAuthError('');
+    setIsResendingMfa(true);
+    try {
+      const vals = getValues();
+      const data = await authService.login({
+        identifier: vals.identifier,
+        password: vals.password,
+        portal,
+      });
+      if (data.mfaRequired) {
+        setMfaMeta({
+          mfaChannel: data.mfaChannel || 'EMAIL',
+          maskedEmail: data.maskedEmail || '',
+          expiresInMinutes: data.expiresInMinutes || 10,
+          devOtp: data.devOtp || '',
+        });
+        setValue('mfaCode', '');
+        toast.success(`New code sent to ${data.maskedEmail || 'your admin email'}.`);
+      }
+    } catch (err) {
+      setAuthError(getErrorMessage(err, 'Could not resend verification code.'));
+    } finally {
+      setIsResendingMfa(false);
     }
-    if (!capabilitiesQuery.data?.integrations?.googleOAuth) {
-      toast.warning(
-        import.meta.env.DEV
-          ? 'Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). Please login with email/mobile & password.'
-          : 'Google sign-in is currently unavailable. Please login with your email or mobile number and password.'
-      );
-      return;
-    }
-    window.location.href = `${appEnv.apiBaseUrl}/auth/google?portal=${portal}`;
   };
 
-  const fillDemo = (email, password) => {
-    setValue('identifier', email);
-    setValue('password', password);
-  };
-
-  const portalTitle =
-    portal === 'ADMIN'
-      ? 'Super Admin Portal'
-      : portal === 'OWNER'
-        ? 'Property Owner Portal'
-        : t('welcomeBack');
+  const portalTitle = 'Super Admin Portal';
 
   return (
     <div className="flex-1 flex flex-col justify-between bg-white overflow-x-hidden">
@@ -183,10 +191,7 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
       </div>
 
       {/* Desktop Top Controls */}
-      <div className="hidden lg:flex items-center justify-between px-10 pt-8">
-        <Link to="/" className="text-xs font-medium text-[#006A62] hover:underline">
-          ← Explore as guest
-        </Link>
+      <div className="hidden lg:flex items-center justify-end px-10 pt-8">
         <select
           aria-label="Language"
           value={i18n.language}
@@ -269,25 +274,67 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
           </div>
 
           {mfaPrompt && (
-            <div>
+            <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#E6F7F2] border border-[#D2E7DF]">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-medium text-[#06281F]">
+                  {mfaMeta?.mfaChannel === 'EMAIL'
+                    ? `We sent a 6-digit code to ${mfaMeta?.maskedEmail || 'your admin email'}.`
+                    : 'Enter the 6-digit code from your authenticator app.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMfaPrompt(false);
+                    setMfaMeta(null);
+                    setValue('mfaCode', '');
+                    setAuthError('');
+                  }}
+                  className="text-[11px] font-semibold text-[#006A62] hover:underline shrink-0 cursor-pointer"
+                >
+                  Change
+                </button>
+              </div>
               <div className="relative">
-                <ShieldCheck className="w-5 h-5 text-[#007F80] absolute left-4 top-1/2 -translate-y-1/2" />
+                <ShieldCheck className="w-5 h-5 text-[#006A62] absolute left-4 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
+                  inputMode="numeric"
                   maxLength={6}
-                  placeholder="6-digit Authenticator Code"
+                  placeholder={mfaMeta?.mfaChannel === 'EMAIL' ? '6-digit Email OTP' : '6-digit Authenticator Code'}
                   {...register('mfaCode')}
-                  className="w-full pl-12 pr-4 py-3.5 rounded-[14px] border border-[#007F80] bg-[#EAF9F6]/50 text-sm tracking-widest font-semibold"
+                  className="w-full pl-12 pr-4 py-3 rounded-xl border border-[#006A62] bg-white text-sm tracking-widest font-semibold text-[#06281F] focus:outline-none"
                 />
               </div>
+              {mfaMeta?.devOtp && (
+                <p className="text-[11px] text-[#5B4300] bg-[#FFF8E6] border border-[#F2D58B] rounded-lg px-2.5 py-1.5">
+                  Dev/Test OTP:{' '}
+                  <strong className="font-mono tracking-widest text-[#06281F]">{mfaMeta.devOtp}</strong>
+                </p>
+              )}
+              {mfaMeta?.mfaChannel === 'EMAIL' && (
+                <div className="flex items-center justify-between text-[11px] text-[#52655F]">
+                  <span>Expires in {mfaMeta?.expiresInMinutes || 10} min</span>
+                  <button
+                    type="button"
+                    disabled={isResendingMfa}
+                    onClick={handleResendAdminOtp}
+                    className="font-semibold text-[#006A62] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {isResendingMfa ? 'Sending...' : 'Resend code'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
-          <div className="flex items-center justify-between text-xs">
-            <Link to="/verify-otp" className="text-[#64748B] hover:text-[#007F80] font-medium">
-              Login with OTP
-            </Link>
-            <Link to="/forgot-password" className="text-[#007F80] font-semibold hover:underline">
+          {authError && (
+            <div role="alert" className="rounded-xl bg-[#FCEDEA] border border-[#F3B7B0] px-3.5 py-2.5 text-xs font-medium text-[#B42318]">
+              {authError}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end text-xs">
+            <Link to="/forgot-password" className="text-[#006A62] font-semibold hover:underline">
               {t('forgotPassword')}
             </Link>
           </div>
@@ -297,102 +344,10 @@ function PortalPasswordLogin({ portal = 'OWNER' }) {
             disabled={isSubmitting}
             className="w-full py-3.5 rounded-full bg-[#006A62] hover:bg-[#005049] text-white font-heading font-semibold text-sm transition inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
           >
-            <span>{isSubmitting ? 'Signing in...' : t('loginBtn')}</span>
+            <span>{isSubmitting ? 'Verifying...' : mfaPrompt ? 'Verify & Sign In' : t('loginBtn')}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
-
-        {/* Divider & Google OAuth */}
-        <div className="my-5 flex items-center gap-3">
-          <div className="flex-1 h-px bg-slate-200" />
-          <span className="text-xs text-[#64748B]">or continue with</span>
-          <div className="flex-1 h-px bg-slate-200" />
-        </div>
-
-        <button
-          type="button"
-          onClick={handleGoogleLogin}
-          className="w-full py-3 rounded-[14px] border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-[#101820] flex items-center justify-center gap-2.5 shadow-xs transition cursor-pointer"
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z" />
-            <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.6 9.7 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.5 14.6 2.5 12 2.5c-3.7 0-6.9 2.1-8.4 4.9z" />
-            <path fill="#FBBC05" d="M12 21.5c2.5 0 4.6-.8 6.2-2.3l-2.9-2.4c-.8.5-1.9.9-3.3.9-2.5 0-4.7-1.7-5.5-4l-3.2 2.5c1.5 3 4.7 5.3 8.7 5.3z" />
-            <path fill="#4285F4" d="M21.1 14.2c0-.5-.1-.9-.1-1.3H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3l2.9 2.4c1.7-1.6 2.9-4.1 2.9-8z" />
-          </svg>
-          {t('continueGoogle')}
-        </button>
-
-        <div className="mt-5 text-center text-sm text-[#64748B]">
-          {t('newToHostelzzz')}{' '}
-          <Link
-            to={portal === 'OWNER' ? '/owner/register' : '/register'}
-            className="text-[#007F80] font-bold hover:underline"
-          >
-            {t('createAccount')}
-          </Link>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between text-xs text-[#52655F]">
-          <Link to="/" className="font-medium text-[#006A62] hover:underline">
-            Explore as guest
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link to="/login" className={portal === 'CUSTOMER' ? 'font-semibold text-[#006A62]' : 'hover:text-[#006A62]'}>
-              Customer
-            </Link>
-            <span>•</span>
-            <Link to="/owner/login" className={portal === 'OWNER' ? 'font-semibold text-[#006A62]' : 'hover:text-[#006A62]'}>
-              Owner
-            </Link>
-            <span>•</span>
-            <Link to="/admin/login" className={portal === 'ADMIN' ? 'font-semibold text-[#006A62]' : 'hover:text-[#006A62]'}>
-              Admin
-            </Link>
-          </div>
-        </div>
-
-        {import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== 'false' && (
-          <div className="mt-4 p-3 rounded-2xl bg-[#E6F7F2] border border-[#D2E7DF] space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#06281F]">
-              <Sparkles className="w-3.5 h-3.5 text-[#006A62]" />
-              Demo Accounts (Click to Autofill)
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => fillDemo('customer@hostelzzz.in', 'Customer@2026')}
-                className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-[#063B49] hover:bg-emerald-50 cursor-pointer"
-              >
-                Customer (Aarav)
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('ravi.kumar@gmail.com', 'Resident@2026')}
-                className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-[#063B49] hover:bg-emerald-50 cursor-pointer"
-              >
-                Resident (Ravi)
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('owner@deccanstays.in', 'Owner@2026')}
-                className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-[#063B49] hover:bg-emerald-50 cursor-pointer"
-              >
-                Owner (Vikram)
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('superadmin@hostelzzz.in', 'Hostelzzz@Admin2026')}
-                className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-[#063B49] hover:bg-emerald-50 cursor-pointer"
-              >
-                Super Admin
-              </button>
-            </div>
-            <div className="text-[10px] text-[#64748B] leading-relaxed">
-              Customer: <code className="text-[#063B49] font-semibold">customer@hostelzzz.in</code> / <code className="text-[#063B49] font-semibold">Customer@2026</code>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Bottom Cityscape Mint Footer Silhouette (matching Reference Image 2) */}

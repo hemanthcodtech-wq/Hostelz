@@ -41,11 +41,27 @@ const BASELINE_AMENITIES = [
 
 const BASELINE_LOCATIONS = [
   {
+    city: 'Visakhapatnam',
+    state: 'Andhra Pradesh',
+    slug: 'visakhapatnam',
+    isPopular: true,
+    displayOrder: 1,
+    coordinates: { type: 'Point', coordinates: [83.3013, 17.7386] },
+    localities: [
+      { name: 'MVP Colony', pincode: '530017', isPopular: true },
+      { name: 'Madhurawada', pincode: '530048', isPopular: true },
+      { name: 'Rushikonda', pincode: '530045', isPopular: true },
+      { name: 'Dwaraka Nagar', pincode: '530016', isPopular: true },
+      { name: 'Gajuwaka', pincode: '530026', isPopular: false },
+      { name: 'Seethammadhara', pincode: '530013', isPopular: false },
+    ],
+  },
+  {
     city: 'Hyderabad',
     state: 'Telangana',
     slug: 'hyderabad',
     isPopular: true,
-    displayOrder: 1,
+    displayOrder: 2,
     coordinates: { type: 'Point', coordinates: [78.3827, 17.4486] },
     localities: [
       { name: 'Kondapur', pincode: '500084', isPopular: true },
@@ -60,7 +76,7 @@ const BASELINE_LOCATIONS = [
     state: 'Karnataka',
     slug: 'bengaluru',
     isPopular: true,
-    displayOrder: 2,
+    displayOrder: 3,
     coordinates: { type: 'Point', coordinates: [77.6245, 12.9352] },
     localities: [
       { name: 'Koramangala', pincode: '560034', isPopular: true },
@@ -72,7 +88,7 @@ const BASELINE_LOCATIONS = [
     state: 'Maharashtra',
     slug: 'pune',
     isPopular: true,
-    displayOrder: 3,
+    displayOrder: 4,
     coordinates: { type: 'Point', coordinates: [73.9143, 18.5679] },
     localities: [{ name: 'Hinjewadi', pincode: '411057', isPopular: true }],
   },
@@ -179,7 +195,7 @@ export async function bootstrapProductionData({
     roles: [ROLES.SUPER_ADMIN],
     status: 'ACTIVE',
     isEmailVerified: true,
-    preferredCity: 'Hyderabad',
+    preferredCity: 'Visakhapatnam',
     preferredLanguage: 'en',
     referralCode: `HZA${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
   });

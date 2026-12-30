@@ -22,7 +22,6 @@ import {
   Menu,
   MessageSquareWarning,
   ReceiptText,
-  RefreshCcw,
   Settings,
   ShieldCheck,
   Star,
@@ -63,7 +62,6 @@ const ADMIN_SECTIONS = [
       { to: '/admin/owners', label: 'Owners', icon: Building2, color: 'text-[#008B80]', badgeKey: 'ownerKycPending' },
       { to: '/admin/customers', label: 'Customers & residents', icon: Users, color: 'text-[#008B80]' },
       { to: '/admin/residents', label: 'Active residents', icon: Users, color: 'text-[#008B80]' },
-      { to: '/admin/brands', label: 'Brands', icon: Layers, color: 'text-[#008B80]' },
     ],
   },
   {
@@ -73,7 +71,6 @@ const ADMIN_SECTIONS = [
       { to: '/admin/verifications', label: 'Verification queue', icon: BadgeCheck, color: 'text-[#008B80]', badgeKey: 'propertiesToVerify' },
       { to: '/admin/bookings', label: 'Bookings & holds', icon: ListChecks, color: 'text-[#008B80]' },
       { to: '/admin/inventory', label: 'Bed inventory', icon: BedDouble, color: 'text-[#008B80]' },
-      { to: '/admin/refunds', label: 'Refund tracking', icon: RefreshCcw, color: 'text-[#008B80]', badgeKey: 'pendingRefunds' },
     ],
   },
   {

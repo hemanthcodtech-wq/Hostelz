@@ -277,7 +277,7 @@ export function OwnerPropertiesPage() {
   const verifyMut = useMutation({
     mutationFn: (id) =>
       ownerService.submitVerification(id, {
-        documents: [{ docType: 'Property Registration', url: '/images/building-hero.jpg' }],
+        documents: [],
         notes: 'Ready for marketplace verification.',
       }),
     onSuccess: () => {
@@ -569,10 +569,7 @@ export function OwnerPropertiesPage() {
             const payload = {
               ...form,
               startingRentPaise: Number(form.startingRentRupees) * 100,
-              images:
-                form.images.length > 0
-                  ? form.images
-                  : [{ url: '/images/room-lakeview.jpg', isPrimary: true }],
+              images: form.images.length > 0 ? form.images : [],
             };
             if (!Array.isArray(payload.coordinates) || payload.coordinates.length !== 2) {
               delete payload.coordinates;

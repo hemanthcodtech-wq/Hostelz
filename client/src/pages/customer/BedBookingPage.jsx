@@ -660,7 +660,7 @@ export default function BedBookingPage() {
                     type="text"
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    placeholder="Enter promo code (e.g. WELCOME1000)"
+                    placeholder="Enter owner offer code (if any)"
                     className="w-full bg-transparent border-0 p-0 text-xs sm:text-sm text-[#06281F] uppercase placeholder:normal-case placeholder:text-[#52655F] focus:ring-0"
                   />
                   <button

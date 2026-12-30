@@ -109,10 +109,7 @@ export function AdminVerificationsPage() {
   const renderPropertyCard = (v) => {
     const waitingDays = getWaitingDays(v.createdAt);
     const checked = checkState[v._id] || v.checklist || [];
-    const evidenceDocs =
-      Array.isArray(v.documents) && v.documents.length > 0
-        ? v.documents
-        : [{ docType: 'Submitted listing package', url: v.property?.images?.[0]?.url || '' }];
+    const evidenceDocs = Array.isArray(v.documents) ? v.documents : [];
     const mapsQuery = encodeURIComponent(
       v.property?.addressLine || `${v.property?.locality || ''}, ${v.property?.city || ''}`
     );
@@ -678,7 +675,10 @@ export function AdminTeamPage() {
         message="At least one active super admin is always required."
         confirmLabel="Confirm"
         destructive={statusTarget?.status === 'ACTIVE'}
-        onConfirm={() => updateMut.mutate({ id: statusTarget._id, payload: { status: statusTarget.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } })}
+        onConfirm={() => {
+          if (!statusTarget) return;
+          updateMut.mutate({ id: statusTarget._id, payload: { status: statusTarget.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } });
+        }}
       />
     </div>
   );
