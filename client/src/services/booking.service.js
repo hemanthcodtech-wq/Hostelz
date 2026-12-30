@@ -13,4 +13,11 @@ export const bookingService = {
     (await api.patch(`/bookings/${bookingId}/reschedule`, { moveInDate })).data.data,
   cancel: async (bookingId, reason) =>
     (await api.post(`/bookings/${bookingId}/cancel`, { reason })).data.data,
+  createHold: async ({ propertyId, bedId }) =>
+    (await api.post('/holds', { propertyId, bedId })).data.data,
+  listMyHolds: async (tab = 'ACTIVE') =>
+    (await api.get('/holds', { params: { tab } })).data.data,
+  getMyHold: async (holdId) => (await api.get(`/holds/${holdId}`)).data.data,
+  cancelMyHold: async (holdId, reason) =>
+    (await api.post(`/holds/${holdId}/cancel`, { reason })).data.data,
 };

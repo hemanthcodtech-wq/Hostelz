@@ -54,7 +54,7 @@ export default function CustomerDrawer({ unreadNotifications = 0 }) {
     {
       items: [
         { label: 'Explore', to: '/', exact: true, icon: Home, color: 'text-[#006A62]' },
-        { label: 'My Bookings', to: '/bookings', icon: CalendarCheck2, color: 'text-[#008B80]' },
+        { label: 'My Holds', to: '/bookings', icon: CalendarCheck2, color: 'text-[#008B80]' },
         { label: 'My Stay', to: '/my-stay', icon: BedDouble, color: 'text-[#006A62]' },
         { label: 'Saved Stays', to: '/saved-stays', icon: Heart, color: 'text-[#BA1A1A]' },
         {

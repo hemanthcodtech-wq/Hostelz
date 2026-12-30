@@ -20,6 +20,7 @@ export default function PortalSidebarPanel({
   profileTo = '/',
   stats = [],
   portalSwitches = [],
+  extraBanner = null,
   sections = [],
   onLogout,
 }) {
@@ -160,6 +161,8 @@ export default function PortalSidebarPanel({
             })}
           </div>
         )}
+
+        {extraBanner}
 
         {sections.map((sec, idx) => (
           <div key={sec.title || idx} className="space-y-1.5">

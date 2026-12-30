@@ -23,6 +23,32 @@ export function formatDateIN(dateValue) {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+export function formatISTDateTime(dateValue) {
+  if (!dateValue) return '—';
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  })} IST`;
+}
+
+export function formatHoldCountdown(expiresAt, nowMs = Date.now()) {
+  if (!expiresAt) return '—';
+  const diff = new Date(expiresAt).getTime() - nowMs;
+  if (diff <= 0) return 'Expired';
+  const totalSec = Math.floor(diff / 1000);
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}h ${pad(mins)}m ${pad(secs)}s` : `${pad(mins)}m ${pad(secs)}s`;
+}
+
 export function cn(...classes) {
   return classes.filter(Boolean).join(' ');
 }

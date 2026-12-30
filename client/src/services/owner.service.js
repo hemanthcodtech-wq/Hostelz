@@ -78,8 +78,21 @@ export const ownerService = {
   getSettings: async (propertyId) =>
     (await api.get('/owner/settings', { params: propertyId ? { propertyId } : {} })).data.data,
   updateSettings: async (payload) => (await api.patch('/owner/settings', payload)).data.data,
-  getSubscriptionAndCommissions: async () => (await api.get('/subscriptions')).data.data,
+  getSubscriptionAndCommissions: async (propertyId) =>
+    (await api.get('/subscriptions', { params: propertyId ? { propertyId } : {} })).data.data,
   changeSubscriptionPlan: async (payload) => (await api.post('/subscriptions/change', payload)).data.data,
+  verifySubscriptionAutoPay: async (subscriptionId, payload) =>
+    (await api.post(`/subscriptions/${subscriptionId}/verify-autopay`, payload)).data.data,
+  cancelSubscriptionAutoPay: async (subscriptionId) =>
+    (await api.post(`/subscriptions/${subscriptionId}/cancel-autopay`)).data.data,
+  listLeads: async (params) => (await api.get('/owner/leads', { params })).data.data,
+  updateLead: async (leadId, payload) => (await api.patch(`/owner/leads/${leadId}`, payload)).data.data,
+  listNotifications: async (params) => (await api.get('/owner/notifications', { params })).data.data,
+  markNotificationRead: async (id) => (await api.patch(`/owner/notifications/${id}/read`)).data.data,
+  listHolds: async (params) => (await api.get('/owner/holds', { params })).data.data,
+  cancelHold: async (holdId, payload) => (await api.post(`/owner/holds/${holdId}/cancel`, payload)).data.data,
+  extendHold: async (holdId, payload) => (await api.post(`/owner/holds/${holdId}/extend`, payload)).data.data,
+  markHoldJoined: async (holdId) => (await api.post(`/owner/holds/${holdId}/mark-joined`)).data.data,
   getExportUrl: (reportType, format = 'csv', extraQuery = '') =>
     appEnv.standaloneDemo
       ? buildStandaloneCsvUrl('owner', reportType)

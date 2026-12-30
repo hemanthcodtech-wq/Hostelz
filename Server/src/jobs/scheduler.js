@@ -4,10 +4,12 @@ import Session from '../models/Session.js';
 import RentInvoice from '../models/RentInvoice.js';
 import Subscription from '../models/Subscription.js';
 import Organization from '../models/Organization.js';
+import OrganizationMembership from '../models/OrganizationMembership.js';
+import { ROLES } from '../constants/index.js';
 import logger from '../utils/logger.js';
 import { releaseExpiredBookingHolds } from '../services/booking.service.js';
 import { generateMonthlyRentInvoices } from '../services/owner.service.js';
-import { notifyUser } from '../services/notification.service.js';
+import { notifyUser, notifyUsers } from '../services/notification.service.js';
 
 const jobLocks = new Set();
 const scheduledTasks = [];
@@ -122,6 +124,53 @@ export function startScheduledJobs() {
             });
             inv.reminderSentAt = now;
             await inv.save();
+          }
+
+          // AutoPay first-charge reminders: 7 days and 1 day before free period ends
+          const in7Days = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+          const in1Day = new Date(now.getTime() + 24 * 3600 * 1000);
+          const upcomingSubs = await Subscription.find({
+            autoPayStatus: 'ACTIVE',
+            status: 'TRIAL',
+            freePeriodEndsAt: { $gt: now, $lte: in7Days },
+            $or: [{ reminder7dSentAt: null }, { reminder1dSentAt: null }],
+          }).populate('plan', 'name');
+
+          for (const sub of upcomingSubs) {
+            const members = await OrganizationMembership.find({
+              organization: sub.organization,
+              status: 'ACTIVE',
+              role: { $in: [ROLES.OWNER, ROLES.PROPERTY_MANAGER] },
+            })
+              .select('user')
+              .lean();
+            const userIds = members.map((m) => m.user);
+            const endsLabel = sub.freePeriodEndsAt.toLocaleDateString('en-IN');
+
+            if (sub.freePeriodEndsAt <= in1Day && !sub.reminder1dSentAt) {
+              await notifyUsers(userIds, {
+                organizationId: sub.organization,
+                propertyId: sub.property || null,
+                type: 'SUBSCRIPTION',
+                title: 'AutoPay Starts Tomorrow',
+                message: `Your free period for ${sub.plan?.name || 'your plan'} ends on ${endsLabel}. First AutoPay charge begins tomorrow.`,
+                actionUrl: '/owner/subscription',
+              });
+              sub.reminder1dSentAt = now;
+              sub.reminder7dSentAt = sub.reminder7dSentAt || now;
+              await sub.save();
+            } else if (!sub.reminder7dSentAt) {
+              await notifyUsers(userIds, {
+                organizationId: sub.organization,
+                propertyId: sub.property || null,
+                type: 'SUBSCRIPTION',
+                title: '7 Days Left in Free Period',
+                message: `Your 3-month free period for ${sub.plan?.name || 'your plan'} ends on ${endsLabel}. You can cancel AutoPay anytime.`,
+                actionUrl: '/owner/subscription',
+              });
+              sub.reminder7dSentAt = now;
+              await sub.save();
+            }
           }
         }),
       tzOpts

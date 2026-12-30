@@ -27,8 +27,10 @@ export const conflict = (message = 'Resource conflict', code = 'CONFLICT') =>
 export const unprocessable = (message = 'Validation failed', errors = []) =>
   new ApiError(422, message, 'VALIDATION_ERROR', errors);
 
-export const tooManyRequests = (message = 'Too many requests, please try again later') =>
-  new ApiError(429, message, 'RATE_LIMIT_EXCEEDED');
+export const tooManyRequests = (
+  message = 'Too many requests, please try again later',
+  code = 'RATE_LIMIT_EXCEEDED'
+) => new ApiError(429, message, code);
 
 export const serviceUnavailable = (message = 'Integration not configured', code = 'INTEGRATION_DISABLED') =>
   new ApiError(503, message, code);

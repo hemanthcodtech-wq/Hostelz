@@ -782,6 +782,7 @@ export async function releaseExpiredBookingHolds() {
 
   let releasedCount = 0;
   for (const hold of expiredHolds) {
+    let didExpire = false;
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -798,13 +799,55 @@ export async function releaseExpiredBookingHolds() {
           { $set: { status: BED_STATUS.AVAILABLE, currentBooking: null, holdExpiresAt: null } },
           { session }
         );
-        await BookingHold.findByIdAndUpdate(hold._id, { $set: { status: 'EXPIRED' } }, { session });
+        const holdUpdated = await BookingHold.findOneAndUpdate(
+          { _id: hold._id, status: 'ACTIVE' },
+          { $set: { status: 'EXPIRED' } },
+          { session }
+        );
         await InventoryLock.updateMany({ booking: hold.booking, active: true }, { $set: { active: false } }, { session });
         await syncPropertyBedCounts(hold.property, session);
-        releasedCount += 1;
+        if (holdUpdated) {
+          didExpire = true;
+          releasedCount += 1;
+        }
       });
     } finally {
       await session.endSession();
+    }
+
+    if (didExpire) {
+      await notifyUser({
+        userId: hold.user,
+        organizationId: hold.organization,
+        propertyId: hold.property,
+        type: 'HOLD',
+        title: 'Your Bed Hold Expired',
+        message: `Your hold ${hold.holdNumber || ''} has expired and the bed is vacant again.`,
+        actionUrl: '/bookings',
+        metadata: { holdId: String(hold._id) },
+      });
+
+      const ownerMembers = await OrganizationMembership.find({
+        organization: hold.organization,
+        status: 'ACTIVE',
+        role: { $in: [ROLES.OWNER, ROLES.PROPERTY_MANAGER, ROLES.WARDEN] },
+      })
+        .select('user')
+        .lean();
+      await notifyUsers(
+        ownerMembers.map((m) => m.user),
+        {
+          organizationId: hold.organization,
+          propertyId: hold.property,
+          type: 'HOLD',
+          title: 'Bed Hold Expired',
+          message: `Hold ${hold.holdNumber || ''} expired. The bed is now available again.`,
+          actionUrl: '/owner/bookings',
+          metadata: { holdId: String(hold._id) },
+        }
+      );
+
+      emitToInventory(String(hold.property), 'inventory:updated', { propertyId: String(hold.property) });
     }
   }
 

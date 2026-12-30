@@ -8,6 +8,7 @@ import {
   getMarketplaceHomeData,
   getPublicPropertyDetails,
   listSavedProperties,
+  revealPropertyContactAndLogLead,
   searchMarketplaceProperties,
   toggleSavedProperty,
 } from '../services/property.service.js';
@@ -44,6 +45,15 @@ export const toggleSavedPropertyCtrl = asyncHandler(async (req, res) => {
 export const listSavedPropertiesCtrl = asyncHandler(async (req, res) => {
   const properties = await listSavedProperties(req.user._id);
   return sendResponse(res, { data: { properties } });
+});
+
+export const revealPropertyContactCtrl = asyncHandler(async (req, res) => {
+  const data = await revealPropertyContactAndLogLead(
+    req.user._id,
+    req.params.propertyId,
+    req.body?.action || 'PHONE_REVEAL'
+  );
+  return sendResponse(res, { message: 'Contact details unlocked', data });
 });
 
 export const listPublicOffersAndCouponsCtrl = asyncHandler(async (req, res) => {

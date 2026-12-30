@@ -91,8 +91,10 @@ const propertySchema = new mongoose.Schema(
     reviewsEnabled: { type: Boolean, default: true },
     ratingAvg: { type: Number, default: 0, min: 0, max: 5 },
     reviewsCount: { type: Number, default: 0, min: 0 },
+    viewsCount: { type: Number, default: 0, min: 0 },
     contactPhoneMasked: { type: String, default: '' },
     contactPhonePrivate: { type: String, default: '', select: false },
+    whatsappPhone: { type: String, default: '', select: false },
     status: { type: String, enum: ['ACTIVE', 'INACTIVE', 'SUSPENDED'], default: 'ACTIVE' },
   },
   { timestamps: true }

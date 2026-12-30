@@ -442,12 +442,18 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     expect(genRentRes.status).toBe(201);
     expect(genRentRes.body.data.createdCount).toBeGreaterThanOrEqual(1);
 
-    // Subscription entitlement enforcement: Starter plan disables customOffers
-    const starter = await SubscriptionPlan.findOne({ code: 'STARTER' });
+    // Subscription entitlement enforcement: Start plan blocks Leads while hostel offers stay allowed
+    const startPlan = await SubscriptionPlan.findOne({ code: 'START' });
     const org = await Organization.findOne({ slug: 'deccan-hospitality-group' });
-    await Subscription.updateMany({ organization: org._id }, { $set: { plan: starter._id } });
+    await Subscription.updateMany({ organization: org._id }, { $set: { plan: startPlan._id } });
 
-    const blockedOfferRes = await request(app)
+    const blockedLeadsRes = await request(app)
+      .get('/api/v1/owner/leads')
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(blockedLeadsRes.status).toBe(403);
+    expect(blockedLeadsRes.body.code).toBe('SUBSCRIPTION_ENTITLEMENT_REQUIRED');
+
+    const allowedOfferRes = await request(app)
       .post('/api/v1/owner/offers')
       .set('Authorization', `Bearer ${owner.token}`)
       .send({
@@ -457,8 +463,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
         validFrom: new Date().toISOString(),
         validUntil: new Date(Date.now() + 86400000).toISOString(),
       });
-    expect(blockedOfferRes.status).toBe(403);
-    expect(blockedOfferRes.body.code).toBe('SUBSCRIPTION_ENTITLEMENT_REQUIRED');
+    expect(allowedOfferRes.status).toBe(201);
   });
 
   it('supports Super Admin property verification approval and platform overview', async () => {

@@ -258,22 +258,28 @@ export async function registerOwner(payload, req) {
       { session }
     );
 
-    const starterPlan =
-      (await SubscriptionPlan.findOne({ isActive: true }).sort({ displayOrder: 1 }).session(session)) || null;
-    if (starterPlan) {
+    const startPlan =
+      (await SubscriptionPlan.findOne({ code: 'START' }).session(session)) ||
+      (await SubscriptionPlan.findOne({ isActive: true }).sort({ displayOrder: 1 }).session(session)) ||
+      null;
+    if (startPlan) {
       const now = new Date();
-      const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
       await Subscription.create(
         [
           {
             organization: org._id,
-            plan: starterPlan._id,
+            property: null,
+            plan: startPlan._id,
             billingCycle: 'MONTHLY',
-            pricePaise: starterPlan.billingCycles.monthlyPaise,
-            status: 'TRIAL',
+            pricePaise: 0,
+            status: 'ACTIVE',
             currentPeriodStart: now,
-            currentPeriodEnd: trialEnd,
-            graceEndsAt: new Date(trialEnd.getTime() + starterPlan.gracePeriodDays * 24 * 60 * 60 * 1000),
+            currentPeriodEnd: null,
+            freePeriodMonths: 0,
+            freePeriodEndsAt: null,
+            graceEndsAt: null,
+            autoRenew: false,
+            autoPayStatus: 'NOT_STARTED',
           },
         ],
         { session }

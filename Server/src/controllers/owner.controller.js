@@ -10,6 +10,12 @@ import StayExtension from '../models/StayExtension.js';
 import Stay from '../models/Stay.js';
 import { checkInBookingToActiveStay, ownerDecisionOnBooking } from '../services/booking.service.js';
 import {
+  listOwnerHolds,
+  ownerCancelHold,
+  ownerExtendHold,
+  ownerMarkHoldJoined,
+} from '../services/hold.service.js';
+import {
   createBuilding,
   createFloor,
   createRoomWithBeds,
@@ -20,6 +26,7 @@ import {
 import {
   adjustOwnerRentInvoice,
   approveAndCompleteCheckout,
+  cancelOwnerSubscriptionAutoPay,
   changeOwnerSubscriptionPlan,
   createOwnerBrand,
   createOwnerExpense,
@@ -39,12 +46,15 @@ import {
   listOwnerComplaintsAndServices,
   listOwnerDeposits,
   listOwnerExpenses,
+  listOwnerLeads,
+  listOwnerNotifications,
   listOwnerProperties,
   listOwnerRentAndCollections,
   listOwnerResidents,
   listOwnerStaff,
   listOwnerStaffRoles,
   listOwnerSubscriptionAndPlans,
+  markOwnerNotificationRead,
   postOwnerCommunityMessage,
   recordMealProductionStats,
   remindOwnerRentInvoice,
@@ -53,11 +63,13 @@ import {
   transferResidentBed,
   updateOwnerBrand,
   updateOwnerComplaint,
+  updateOwnerLeadStatus,
   updateOwnerProperty,
   updateOwnerSettings,
   updateOwnerStaffMember,
   upsertFoodMenu,
   upsertOwnerStaffRole,
+  verifyOwnerSubscriptionAutoPay,
 } from '../services/owner.service.js';
 import { addComplaintComment, getComplaintWithComments } from '../services/resident.service.js';
 import {
@@ -598,17 +610,111 @@ export const updateOwnerSettingsCtrl = asyncHandler(async (req, res) => {
 });
 
 export const ownerSubscriptionCtrl = asyncHandler(async (req, res) => {
-  const data = await listOwnerSubscriptionAndPlans(req.tenant.organizationId);
+  const data = await listOwnerSubscriptionAndPlans(
+    req.tenant.organizationId,
+    req.query.propertyId || req.tenant.propertyId || null
+  );
   return sendResponse(res, { data });
 });
 
 export const changeSubscriptionPlanCtrl = asyncHandler(async (req, res) => {
   const data = await changeOwnerSubscriptionPlan({
     organizationId: req.tenant.organizationId,
+    propertyId: req.body.propertyId || req.tenant.propertyId || null,
     planId: req.body.planId,
     billingCycle: req.body.billingCycle,
+    actorId: req.user._id,
   });
-  return sendResponse(res, { statusCode: 201, message: 'Subscription updated', data });
+  return sendResponse(res, {
+    statusCode: 201,
+    message: data.requiresAutoPay ? 'Complete AutoPay approval to activate plan' : 'Subscription updated',
+    data,
+  });
+});
+
+export const verifySubscriptionAutoPayCtrl = asyncHandler(async (req, res) => {
+  const data = await verifyOwnerSubscriptionAutoPay({
+    organizationId: req.tenant.organizationId,
+    subscriptionId: req.params.subscriptionId,
+    razorpaySubscriptionId: req.body.razorpaySubscriptionId,
+    razorpayPaymentId: req.body.razorpayPaymentId,
+    razorpaySignature: req.body.razorpaySignature,
+    actorId: req.user._id,
+  });
+  return sendResponse(res, { message: 'AutoPay confirmed and activated', data });
+});
+
+export const cancelSubscriptionAutoPayCtrl = asyncHandler(async (req, res) => {
+  const data = await cancelOwnerSubscriptionAutoPay({
+    organizationId: req.tenant.organizationId,
+    subscriptionId: req.params.subscriptionId,
+    actorId: req.user._id,
+  });
+  return sendResponse(res, { message: 'AutoPay cancelled', data });
+});
+
+export const listOwnerLeadsCtrl = asyncHandler(async (req, res) => {
+  const data = await listOwnerLeads(req.tenant, req.query, req.entitledPropertyIds);
+  return sendResponse(res, { data });
+});
+
+export const updateOwnerLeadCtrl = asyncHandler(async (req, res) => {
+  const data = await updateOwnerLeadStatus({
+    organizationId: req.tenant.organizationId,
+    leadId: req.params.leadId,
+    status: req.body.status,
+    notes: req.body.notes,
+    entitledPropertyIds: req.entitledPropertyIds,
+  });
+  return sendResponse(res, { message: 'Lead updated', data });
+});
+
+export const listOwnerNotificationsCtrl = asyncHandler(async (req, res) => {
+  const data = await listOwnerNotifications(req.user._id, req.tenant.organizationId, req.query);
+  return sendResponse(res, { data });
+});
+
+export const markOwnerNotificationReadCtrl = asyncHandler(async (req, res) => {
+  const data = await markOwnerNotificationRead(req.user._id, req.params.id);
+  return sendResponse(res, { message: 'Notification updated', data });
+});
+
+export const listOwnerHoldsCtrl = asyncHandler(async (req, res) => {
+  const data = await listOwnerHolds(req.tenant, req.query, req.entitledPropertyIds);
+  return sendResponse(res, { data });
+});
+
+export const cancelOwnerHoldCtrl = asyncHandler(async (req, res) => {
+  const data = await ownerCancelHold({
+    organizationId: req.tenant.organizationId,
+    holdId: req.params.holdId,
+    reasonCode: req.body.reasonCode,
+    reasonText: req.body.reasonText,
+    actorId: req.user._id,
+    req,
+  });
+  return sendResponse(res, { message: 'Hold cancelled and bed released', data });
+});
+
+export const extendOwnerHoldCtrl = asyncHandler(async (req, res) => {
+  const data = await ownerExtendHold({
+    organizationId: req.tenant.organizationId,
+    holdId: req.params.holdId,
+    extendHours: req.body.extendHours,
+    actorId: req.user._id,
+    req,
+  });
+  return sendResponse(res, { message: 'Hold extended', data });
+});
+
+export const markOwnerHoldJoinedCtrl = asyncHandler(async (req, res) => {
+  const data = await ownerMarkHoldJoined({
+    organizationId: req.tenant.organizationId,
+    holdId: req.params.holdId,
+    actorId: req.user._id,
+    req,
+  });
+  return sendResponse(res, { statusCode: 201, message: 'Resident checked in from hold', data });
 });
 
 export const exportOwnerReportCtrl = asyncHandler(async (req, res) => {

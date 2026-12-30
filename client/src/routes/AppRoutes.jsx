@@ -87,6 +87,8 @@ const JoinPropertyPage = lazy(() =>
   import('../pages/resident/ResidentLifecyclePages').then((m) => ({ default: m.JoinPropertyPage }))
 );
 
+const OwnerLeadsPage = lazy(() => import('../pages/owner/OwnerLeadsPage'));
+const OwnerNotificationsPage = lazy(() => import('../pages/owner/OwnerNotificationsPage'));
 const OwnerDashboardPage = lazy(() => import('../pages/owner/OwnerDashboardPage'));
 const OwnerBrandsPage = lazy(() =>
   import('../pages/owner/OwnerPropertiesPage').then((m) => ({ default: m.OwnerBrandsPage }))
@@ -451,6 +453,8 @@ export default function AppRoutes() {
         >
           <Route index element={<Navigate to="/owner/dashboard" replace />} />
           <Route path="dashboard" element={<OwnerDashboardPage />} />
+          <Route path="leads" element={<OwnerLeadsPage />} />
+          <Route path="notifications" element={<OwnerNotificationsPage />} />
           <Route path="brands" element={<OwnerBrandsPage />} />
           <Route path="properties" element={<OwnerPropertiesPage />} />
           <Route path="properties/:id" element={<OwnerPropertiesPage />} />

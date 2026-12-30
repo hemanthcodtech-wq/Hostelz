@@ -9,16 +9,16 @@ import Category from '../models/Category.js';
 import Amenity from '../models/Amenity.js';
 import Location from '../models/Location.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
+import { DEFAULT_PLAN_DEFINITIONS } from '../constants/planFeatures.js';
 import { ROLES } from '../constants/index.js';
 import logger from '../utils/logger.js';
 
 const BASELINE_SETTINGS = [
-  { key: 'commission_rate_percent', value: 15, category: 'COMMISSION', description: 'First-month rent marketplace commission %' },
-  { key: 'commission_trigger', value: 'RESIDENT_CHECKED_IN', category: 'COMMISSION', description: 'Event triggering commission accrual' },
-  { key: 'commission_recurring_exempt', value: true, category: 'COMMISSION', description: 'Exempt recurring monthly rent from marketplace commission' },
-  { key: 'booking_hold_minutes', value: 15, category: 'BOOKING', description: 'Temporary inventory hold duration in minutes' },
-  { key: 'allow_owner_contact_before_booking', value: false, category: 'PRIVACY', description: 'Mask owner phone until booking confirmation' },
-  { key: 'new_user_offer_paise', value: 100000, category: 'GENERAL', description: 'First-booking promo cap in paise' },
+  { key: 'plan_free_period_months', value: 3, category: 'GENERAL', description: 'Free period in calendar months for new paid owner plans' },
+  { key: 'plan_autopay_required', value: true, category: 'GENERAL', description: 'Require AutoPay setup for paid owner plans' },
+  { key: 'hold_rehold_cooldown_hours', value: 24, category: 'BOOKING', description: 'Cooldown hours before same customer can re-hold the same bed' },
+  { key: 'booking_hold_minutes', value: 180, category: 'BOOKING', description: 'Instant bed hold duration in minutes (8 AM–9 PM IST clock)' },
+  { key: 'allow_owner_contact_before_booking', value: false, category: 'PRIVACY', description: 'Require login before showing owner phone, address, or directions' },
 ];
 
 const BASELINE_CATEGORIES = [
@@ -94,39 +94,7 @@ const BASELINE_LOCATIONS = [
   },
 ];
 
-const BASELINE_PLANS = [
-  {
-    code: 'STARTER',
-    name: 'Starter Host',
-    description: 'Ideal for single hostels & boutique PGs starting digital management.',
-    billingCycles: { monthlyPaise: 99900, quarterlyPaise: 269900, annualPaise: 999900 },
-    limits: { maxProperties: 2, maxBeds: 80, maxStaff: 5 },
-    entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: false, automatedRent: true },
-    gracePeriodDays: 7,
-    displayOrder: 1,
-  },
-  {
-    code: 'GROWTH',
-    name: 'Growth Plan',
-    description: 'Complete multi-property hostel, PG & co-living operations suite.',
-    billingCycles: { monthlyPaise: 249900, quarterlyPaise: 679900, annualPaise: 2499900 },
-    limits: { maxProperties: 10, maxBeds: 600, maxStaff: 30 },
-    entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-    gracePeriodDays: 10,
-    isFeatured: true,
-    displayOrder: 2,
-  },
-  {
-    code: 'ENTERPRISE',
-    name: 'Enterprise Chain',
-    description: 'Unlimited scale for multi-brand co-living chains and institutional campuses.',
-    billingCycles: { monthlyPaise: 599900, quarterlyPaise: 1599900, annualPaise: 5999900 },
-    limits: { maxProperties: 100, maxBeds: 10000, maxStaff: 250 },
-    entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-    gracePeriodDays: 14,
-    displayOrder: 3,
-  },
-];
+const BASELINE_PLANS = DEFAULT_PLAN_DEFINITIONS;
 
 async function upsertBatch(Model, items, keyField) {
   await Promise.all(

@@ -7,7 +7,7 @@ const notificationSchema = new mongoose.Schema(
     property: { type: mongoose.Schema.Types.ObjectId, ref: 'Property', default: null },
     type: {
       type: String,
-      enum: ['BOOKING', 'PAYMENT', 'RENT', 'COMPLAINT', 'ANNOUNCEMENT', 'COMMUNITY', 'SYSTEM', 'VERIFICATION', 'SUBSCRIPTION'],
+      enum: ['BOOKING', 'HOLD', 'LEAD', 'PAYMENT', 'RENT', 'COMPLAINT', 'ANNOUNCEMENT', 'COMMUNITY', 'SYSTEM', 'VERIFICATION', 'SUBSCRIPTION'],
       default: 'SYSTEM',
     },
     title: { type: String, required: true, trim: true },

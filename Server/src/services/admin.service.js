@@ -31,6 +31,7 @@ import Review from '../models/Review.js';
 import SupportTicket from '../models/SupportTicket.js';
 import AuditLog from '../models/AuditLog.js';
 import PlatformSetting from '../models/PlatformSetting.js';
+import PropertyLead from '../models/PropertyLead.js';
 import OwnerLead from '../models/OwnerLead.js';
 import OnboardingTask from '../models/OnboardingTask.js';
 import { BED_STATUS, BOOKING_STATUS, PAYMENT_STATUS, PLATFORM_ROLES, ROLE_PERMISSIONS, ROLES } from '../constants/index.js';
@@ -63,7 +64,7 @@ export async function getSuperAdminOverview(query = {}) {
   const cityFilter = String(query.city || '').trim();
   const rangeStart = resolveRangeStart(query.range);
 
-  const allProperties = await Property.find({}).select('name city locality totalBedsCount availableBedsCount isVerified isPublished status organization reviewsCount').lean();
+  const allProperties = await Property.find({}).select('name city locality totalBedsCount availableBedsCount isVerified isPublished status organization reviewsCount viewsCount').lean();
   const allLocations = await Location.find({ isActive: { $ne: false } }).select('city').lean();
   const cities = Array.from(
     new Set([
@@ -97,6 +98,7 @@ export async function getSuperAdminOverview(query = {}) {
     openTickets,
     escalatedReports,
     openLeadsCount,
+    propertyLeadsCount,
     flaggedReviewsCount,
     recentActivities,
   ] = await Promise.all([
@@ -128,6 +130,7 @@ export async function getSuperAdminOverview(query = {}) {
       .sort({ createdAt: 1 })
       .lean(),
     OwnerLead.countDocuments({ status: { $in: ['NEW', 'CONTACTED', 'DEMO_SCHEDULED'] } }),
+    PropertyLead.countDocuments({ ...propFilter, ...createdFilter }),
     Review.countDocuments({ moderationStatus: { $in: ['PENDING', 'FLAGGED'] } }),
     AuditLog.find({}).populate('actor', 'fullName email').sort({ createdAt: -1 }).limit(6).lean(),
   ]);
@@ -269,10 +272,9 @@ export async function getSuperAdminOverview(query = {}) {
       : null,
   };
 
-  const reviewSignals = scopedProperties.reduce((s, p) => s + (p.reviewsCount || 0), 0);
   const ownerValue = {
-    listingViews: scopedProperties.length * 120 + totalBookings * 18 + reviewSignals * 25,
-    leadsCount: totalBookings + openLeadsCount,
+    listingViews: scopedProperties.reduce((s, p) => s + (p.viewsCount || 0), 0),
+    leadsCount: propertyLeadsCount,
     requestsAndHolds: pendingBookings + heldBeds,
     confirmedStays: convertedBookings,
   };
@@ -1616,19 +1618,19 @@ export async function logAdminAuditAction({ action, resourceType = 'AdminAction'
 export async function listAdminResource(resourceName, query = {}) {
   switch (resourceName) {
     case 'owners': {
-      const [orgs, brands, props, subs, bookings] = await Promise.all([
+      const [orgs, brands, props, subs, propertyLeads] = await Promise.all([
         Organization.find({}).populate('ownerUser', 'fullName email phone').populate('assignedExecutive', 'fullName roles').sort({ createdAt: -1 }).lean(),
         Brand.find({}).select('organization name').lean(),
         Property.find({}).select('organization isPublished isVerified status totalBedsCount city').lean(),
         Subscription.find({}).populate('plan', 'name code').sort({ createdAt: -1 }).lean(),
-        Booking.find({ createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }).select('organization').lean(),
+        PropertyLead.find({ createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }).select('organization').lean(),
       ]);
       return orgs.map((org) => {
         const oid = String(org._id);
         const orgProps = props.filter((p) => String(p.organization) === oid);
         const orgBrands = brands.filter((b) => String(b.organization) === oid);
         const sub = subs.find((s) => String(s.organization) === oid);
-        const leadsCount = bookings.filter((bk) => String(bk.organization) === oid).length;
+        const leadsCount = propertyLeads.filter((lead) => String(lead.organization) === oid).length;
         return {
           ...org,
           city: org.address?.city || orgProps[0]?.city || 'India',
@@ -1668,11 +1670,11 @@ export async function listAdminResource(resourceName, query = {}) {
       });
     }
     case 'properties': {
-      const [props, beds, subs, bookings] = await Promise.all([
+      const [props, beds, subs, propertyLeads] = await Promise.all([
         Property.find({}).populate('organization', 'name').populate('brand', 'name').sort({ createdAt: -1 }).lean(),
         Bed.find({}).select('property status').lean(),
         Subscription.find({}).populate('plan', 'name code').lean(),
-        Booking.find({}).select('property').lean(),
+        PropertyLead.find({}).select('property').lean(),
       ]);
       const planByOrg = new Map(subs.map((s) => [String(s.organization), s.plan?.name || 'Free']));
       return props.map((p) => {
@@ -1680,7 +1682,7 @@ export async function listAdminResource(resourceName, query = {}) {
         const pBeds = beds.filter((b) => String(b.property) === pid);
         const occ = pBeds.filter((b) => [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)).length;
         const avail = pBeds.filter((b) => b.status === BED_STATUS.AVAILABLE).length;
-        const leadsCount = bookings.filter((bk) => String(bk.property) === pid).length;
+        const leadsCount = propertyLeads.filter((lead) => String(lead.property) === pid).length;
         return {
           ...p,
           totalBeds: pBeds.length || p.totalBedsCount || 0,

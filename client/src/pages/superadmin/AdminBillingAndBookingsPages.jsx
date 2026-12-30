@@ -572,7 +572,24 @@ export function AdminPlansPage() {
     { key: 'plan_prices_shown', label: 'Prices shown', value: String(getSetting('plan_prices_shown', 'Excluding tax')) },
   ];
 
+const PLAN_FEATURE_SWITCHES = [
+  ['leads', 'Leads & alerts'],
+  ['floorBedVacancy', 'Floor & bed vacancy'],
+  ['requestHold', 'Request for Hold'],
+  ['residents', 'Residents management'],
+  ['rent', 'Rent tracking & dues'],
+  ['expenses', 'Expenses tracking'],
+  ['reports', 'Reports & exports'],
+  ['myStay', 'Resident My Stay app'],
+  ['food', 'Food menu & RSVP'],
+  ['wifi', 'Wi-Fi details & info'],
+  ['announcements', 'Announcements'],
+  ['complaints', 'Complaints & maintenance'],
+  ['communityChannel', 'Community channel'],
+];
+
   const openEditPlan = (plan) => {
+    const ent = plan.entitlements || {};
     setEditPlan(plan);
     setDraft({
       name: plan.name || '',
@@ -580,21 +597,27 @@ export function AdminPlansPage() {
       listMonthlyRupees: Math.round((plan.listMonthlyPaise || 0) / 100),
       showListPrice: Boolean(plan.showListPrice),
       monthlyRupees: Math.round((plan.billingCycles?.monthlyPaise || 0) / 100),
-      quarterlyRupees: Math.round((plan.billingCycles?.quarterlyPaise || 0) / 100),
       annualRupees: Math.round((plan.billingCycles?.annualPaise || 0) / 100),
-      maxProperties: plan.limits?.maxProperties ?? 5,
+      maxProperties: plan.limits?.maxProperties ?? 1,
       maxBeds: plan.limits?.maxBeds ?? 100,
       maxStaff: plan.limits?.maxStaff ?? 10,
       extraBedPaisePerDay: plan.extraBedPaisePerDay ?? 0,
       isActive: plan.isActive !== false,
       isFeatured: Boolean(plan.isFeatured),
       entitlements: {
-        foodManagement: plan.entitlements?.foodManagement !== false,
-        staffManagement: plan.entitlements?.staffManagement !== false,
-        reportsExport: plan.entitlements?.reportsExport !== false,
-        communityChat: plan.entitlements?.communityChat !== false,
-        customOffers: plan.entitlements?.customOffers !== false,
-        automatedRent: plan.entitlements?.automatedRent !== false,
+        leads: Boolean(ent.leads),
+        floorBedVacancy: Boolean(ent.floorBedVacancy),
+        requestHold: Boolean(ent.requestHold),
+        residents: Boolean(ent.residents),
+        rent: Boolean(ent.rent ?? ent.automatedRent),
+        expenses: Boolean(ent.expenses),
+        reports: Boolean(ent.reports ?? ent.reportsExport),
+        myStay: Boolean(ent.myStay),
+        food: Boolean(ent.food ?? ent.foodManagement),
+        wifi: Boolean(ent.wifi),
+        announcements: Boolean(ent.announcements),
+        complaints: Boolean(ent.complaints),
+        communityChannel: Boolean(ent.communityChannel ?? ent.communityChat),
       },
     });
   };
@@ -730,7 +753,7 @@ export function AdminPlansPage() {
                   isFeatured: draft.isFeatured,
                   billingCycles: {
                     monthlyPaise: Number(draft.monthlyRupees || 0) * 100,
-                    quarterlyPaise: Number(draft.quarterlyRupees || 0) * 100,
+                    quarterlyPaise: 0,
                     annualPaise: Number(draft.annualRupees || 0) * 100,
                   },
                   limits: {
@@ -738,7 +761,14 @@ export function AdminPlansPage() {
                     maxBeds: Number(draft.maxBeds || 1),
                     maxStaff: Number(draft.maxStaff || 1),
                   },
-                  entitlements: draft.entitlements,
+                  entitlements: {
+                    ...draft.entitlements,
+                    customOffers: true,
+                    foodManagement: Boolean(draft.entitlements.food),
+                    reportsExport: Boolean(draft.entitlements.reports),
+                    communityChat: Boolean(draft.entitlements.communityChannel),
+                    automatedRent: Boolean(draft.entitlements.rent),
+                  },
                 },
               });
             }}
@@ -762,11 +792,7 @@ export function AdminPlansPage() {
                 <input type="number" value={draft.monthlyRupees} onChange={(e) => setDraft({ ...draft, monthlyRupees: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
               </label>
               <label className="block">
-                <span className="font-medium text-[#06281F]">Quarterly (₹)</span>
-                <input type="number" value={draft.quarterlyRupees} onChange={(e) => setDraft({ ...draft, quarterlyRupees: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-              </label>
-              <label className="block">
-                <span className="font-medium text-[#06281F]">Annual (₹)</span>
+                <span className="font-medium text-[#06281F]">Annual total (₹)</span>
                 <input type="number" value={draft.annualRupees} onChange={(e) => setDraft({ ...draft, annualRupees: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
               </label>
               <label className="block">
@@ -788,19 +814,19 @@ export function AdminPlansPage() {
             </div>
 
             <div className="space-y-1.5">
-              <div className="font-medium text-[#06281F]">Entitlements</div>
-              <div className="grid grid-cols-2 gap-2">
-                {Object.keys(draft.entitlements || {}).map((k) => (
-                  <label key={k} className="flex items-center gap-2 p-2 rounded-lg bg-[#F8FAF9] border border-[#DEE5E1] cursor-pointer">
+              <div className="font-medium text-[#06281F]">Plan Features (13 flags · Offers always allowed)</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {PLAN_FEATURE_SWITCHES.map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 p-2 rounded-lg bg-[#F8FAF9] border border-[#DEE5E1] cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={Boolean(draft.entitlements[k])}
+                      checked={Boolean(draft.entitlements?.[key])}
                       onChange={(e) =>
-                        setDraft({ ...draft, entitlements: { ...draft.entitlements, [k]: e.target.checked } })
+                        setDraft({ ...draft, entitlements: { ...draft.entitlements, [key]: e.target.checked } })
                       }
                       className="accent-[#006A62]"
                     />
-                    <span>{k.replace(/([A-Z])/g, ' $1').trim()}</span>
+                    <span>{label}</span>
                   </label>
                 ))}
               </div>

@@ -40,7 +40,13 @@ import Subscription from '../models/Subscription.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import SubscriptionInvoice from '../models/SubscriptionInvoice.js';
 import User from '../models/User.js';
+import PropertyLead from '../models/PropertyLead.js';
+import Notification from '../models/Notification.js';
 import { BED_STATUS, BOOKING_STATUS, PAYMENT_STATUS, ROLES } from '../constants/index.js';
+import { addCalendarMonths, getNextPlanCode, normalizePlanEntitlements } from '../constants/planFeatures.js';
+import { getEffectivePropertySubscription } from '../middleware/subscription.middleware.js';
+import { getPlatformConfigMap } from '../repositories/booking.repository.js';
+import { getRazorpayClient, verifyRazorpaySubscriptionSignature } from '../config/razorpay.js';
 import { badRequest, conflict, notFound } from '../utils/ApiError.js';
 import { generateReference } from '../utils/security.js';
 import { slugify } from '../utils/format.js';
@@ -1532,67 +1538,380 @@ export async function createOwnerExpense({ organizationId, propertyId, actorId, 
   return expense;
 }
 
-export async function listOwnerSubscriptionAndPlans(organizationId) {
-  const [currentSubscription, plans, invoices, commissions, commissionInvoices] = await Promise.all([
-    Subscription.findOne({ organization: organizationId }).populate('plan').sort({ createdAt: -1 }).lean(),
+export async function listOwnerSubscriptionAndPlans(organizationId, propertyId = null) {
+  const [plansRaw, invoices, commissions, commissionInvoices, properties, platformConfig] = await Promise.all([
     SubscriptionPlan.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
     SubscriptionInvoice.find({ organization: organizationId }).sort({ createdAt: -1 }).lean(),
     Commission.find({ organization: organizationId }).populate('property', 'name').populate('booking', 'bookingNumber').sort({ createdAt: -1 }).lean(),
     CommissionInvoice.find({ organization: organizationId }).sort({ createdAt: -1 }).lean(),
+    Property.find({ organization: organizationId, status: { $ne: 'INACTIVE' } })
+      .select('name locality city totalBedsCount isVerified isPublished verificationStatus')
+      .sort({ createdAt: -1 })
+      .lean(),
+    getPlatformConfigMap(),
   ]);
-  return { currentSubscription, plans, invoices, commissions, commissionInvoices };
+
+  const plans = plansRaw.map((p) => ({
+    ...p,
+    entitlements: normalizePlanEntitlements(p.entitlements),
+  }));
+
+  const propertySubscriptions = await Promise.all(
+    properties.map(async (prop) => {
+      const sub = await getEffectivePropertySubscription(organizationId, prop._id);
+      return {
+        ...prop,
+        subscription: sub,
+      };
+    })
+  );
+
+  const selectedPropId = propertyId || properties[0]?._id || null;
+  const currentSubscription = selectedPropId
+    ? await getEffectivePropertySubscription(organizationId, selectedPropId)
+    : await getEffectivePropertySubscription(organizationId, null);
+
+  return {
+    currentSubscription,
+    selectedPropertyId: selectedPropId ? String(selectedPropId) : null,
+    freePeriodMonths: Number(platformConfig.planFreePeriodMonths ?? 3),
+    plans,
+    properties: propertySubscriptions,
+    invoices,
+    commissions,
+    commissionInvoices,
+  };
 }
 
-export async function changeOwnerSubscriptionPlan({ organizationId, planId, billingCycle }) {
+export async function changeOwnerSubscriptionPlan({ organizationId, propertyId = null, planId, billingCycle, actorId = null }) {
+  const cleanCycle = String(billingCycle || 'MONTHLY').toUpperCase();
+  if (!['MONTHLY', 'ANNUAL'].includes(cleanCycle)) {
+    throw badRequest('Only MONTHLY and ANNUAL billing cycles are supported. Quarterly billing has been removed.', 'INVALID_BILLING_CYCLE');
+  }
+
   const plan = await SubscriptionPlan.findOne({ _id: planId, isActive: true });
   if (!plan) throw notFound('Subscription plan not found');
 
-  const pricePaise =
-    billingCycle === 'ANNUAL'
-      ? plan.billingCycles.annualPaise
-      : billingCycle === 'QUARTERLY'
-        ? plan.billingCycles.quarterlyPaise
-        : plan.billingCycles.monthlyPaise;
-
-  const days = billingCycle === 'ANNUAL' ? 365 : billingCycle === 'QUARTERLY' ? 90 : 30;
-  const now = new Date();
-  const periodEnd = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-  const isFree = pricePaise === 0;
-
-  if (isFree) {
-    await Subscription.updateMany(
-      { organization: organizationId, status: { $in: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD'] } },
-      { $set: { status: 'CANCELLED', cancelledAt: now } }
-    );
+  let resolvedPropertyId = null;
+  if (propertyId) {
+    const ownedProp = await Property.findOne({ _id: propertyId, organization: organizationId }).select('_id name').lean();
+    if (!ownedProp) throw notFound('Property not found in your organization');
+    resolvedPropertyId = ownedProp._id;
   }
 
-  // Paid upgrades stay PENDING_PAYMENT until verified payment capture activates them.
+  const pricePaise =
+    cleanCycle === 'ANNUAL' ? plan.billingCycles.annualPaise : plan.billingCycles.monthlyPaise;
+  const now = new Date();
+  const isFree = plan.code === 'START' || pricePaise === 0;
+
+  if (isFree) {
+    // Downgrading keeps all existing hostel/lead/resident data intact; only hides locked features.
+    await Subscription.updateMany(
+      {
+        organization: organizationId,
+        property: resolvedPropertyId,
+        status: { $in: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD', 'PENDING_PAYMENT'] },
+      },
+      { $set: { status: 'CANCELLED', autoRenew: false, autoPayStatus: 'CANCELLED', cancelledAt: now } }
+    );
+
+    const subscription = await Subscription.create({
+      organization: organizationId,
+      property: resolvedPropertyId,
+      plan: plan._id,
+      billingCycle: cleanCycle,
+      pricePaise: 0,
+      status: 'ACTIVE',
+      currentPeriodStart: now,
+      currentPeriodEnd: null,
+      freePeriodMonths: 0,
+      freePeriodEndsAt: null,
+      graceEndsAt: null,
+      autoRenew: false,
+      autoPayStatus: 'NOT_STARTED',
+    });
+
+    return {
+      subscription: {
+        ...subscription.toObject(),
+        plan: { ...plan.toObject(), entitlements: normalizePlanEntitlements(plan.entitlements) },
+        nextPlanCode: getNextPlanCode(plan.code),
+      },
+      invoice: null,
+      requiresAutoPay: false,
+    };
+  }
+
+  const platformConfig = await getPlatformConfigMap();
+  const freeMonths = Number(platformConfig.planFreePeriodMonths ?? 3);
+  const freePeriodEndsAt = addCalendarMonths(now, freeMonths);
+  const paidMonths = cleanCycle === 'ANNUAL' ? 12 : 1;
+  const currentPeriodEnd = addCalendarMonths(freePeriodEndsAt, paidMonths);
+
+  let razorpayPlanId = '';
+  let razorpaySubscriptionId = '';
+  let razorpayShortUrl = '';
+  let gatewayConfigured = false;
+
+  if (env.integrations.razorpay) {
+    if (env.RAZORPAY_KEY_ID.startsWith('rzp_live_')) {
+      throw badRequest('AutoPay setup is restricted to Razorpay TEST mode during staging.', 'TEST_MODE_REQUIRED');
+    }
+    const client = getRazorpayClient();
+    const rzpPlan = await client.plans.create({
+      period: cleanCycle === 'ANNUAL' ? 'yearly' : 'monthly',
+      interval: 1,
+      item: {
+        name: `Hostelzzz ${plan.name} (${cleanCycle === 'ANNUAL' ? 'Yearly' : 'Monthly'})`,
+        amount: pricePaise,
+        currency: 'INR',
+        description: `${plan.name} plan (excluding GST)`,
+      },
+    });
+    const rzpSub = await client.subscriptions.create({
+      plan_id: rzpPlan.id,
+      total_count: cleanCycle === 'ANNUAL' ? 10 : 120,
+      quantity: 1,
+      customer_notify: 1,
+      start_at: Math.floor(freePeriodEndsAt.getTime() / 1000),
+      notes: {
+        organizationId: String(organizationId),
+        propertyId: resolvedPropertyId ? String(resolvedPropertyId) : '',
+        planCode: plan.code,
+        actorId: actorId ? String(actorId) : '',
+      },
+    });
+    razorpayPlanId = rzpPlan.id;
+    razorpaySubscriptionId = rzpSub.id;
+    razorpayShortUrl = rzpSub.short_url || '';
+    gatewayConfigured = true;
+  } else if (env.NODE_ENV !== 'production') {
+    razorpaySubscriptionId = `sub_test_${crypto.randomBytes(6).toString('hex')}`;
+  }
+
+  // Paid plan stays PENDING_PAYMENT / autoPayStatus PENDING until Razorpay confirms mandate!
   const subscription = await Subscription.create({
     organization: organizationId,
+    property: resolvedPropertyId,
     plan: plan._id,
-    billingCycle,
+    billingCycle: cleanCycle,
     pricePaise,
-    status: isFree ? 'ACTIVE' : 'PENDING_PAYMENT',
+    status: 'PENDING_PAYMENT',
     currentPeriodStart: now,
-    currentPeriodEnd: periodEnd,
-    graceEndsAt: new Date(periodEnd.getTime() + plan.gracePeriodDays * 24 * 60 * 60 * 1000),
+    currentPeriodEnd,
+    freePeriodMonths: freeMonths,
+    freePeriodEndsAt,
+    graceEndsAt: new Date(currentPeriodEnd.getTime() + (plan.gracePeriodDays || 7) * 24 * 60 * 60 * 1000),
+    autoRenew: false,
+    autoPayStatus: 'PENDING',
+    razorpayPlanId,
+    razorpaySubscriptionId,
+    razorpayShortUrl,
   });
 
-  const invoice = await SubscriptionInvoice.create({
-    invoiceNumber: generateReference('SUB'),
-    organization: organizationId,
-    subscription: subscription._id,
-    plan: plan._id,
-    billingCycle,
-    amountPaise: pricePaise,
-    taxPaise: Math.round(pricePaise * 0.18),
-    totalAmountPaise: Math.round(pricePaise * 1.18),
-    status: isFree ? 'PAID' : 'ISSUED',
-    dueDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-    paidAt: isFree ? now : null,
-  });
+  return {
+    subscription: {
+      ...subscription.toObject(),
+      plan: { ...plan.toObject(), entitlements: normalizePlanEntitlements(plan.entitlements) },
+      nextPlanCode: getNextPlanCode(plan.code),
+    },
+    invoice: null,
+    requiresAutoPay: true,
+    gatewayConfigured,
+    razorpay: razorpaySubscriptionId
+      ? {
+          keyId: env.RAZORPAY_KEY_ID || '',
+          subscriptionId: razorpaySubscriptionId,
+          shortUrl: razorpayShortUrl,
+        }
+      : null,
+  };
+}
 
-  return { subscription, invoice };
+export async function verifyOwnerSubscriptionAutoPay({
+  organizationId,
+  subscriptionId,
+  razorpaySubscriptionId,
+  razorpayPaymentId,
+  razorpaySignature,
+  actorId = null,
+}) {
+  const sub = await Subscription.findOne({ _id: subscriptionId, organization: organizationId }).populate('plan');
+  if (!sub) throw notFound('Subscription not found');
+
+  if (env.integrations.razorpay && !String(sub.razorpaySubscriptionId || '').startsWith('sub_test_')) {
+    const valid = verifyRazorpaySubscriptionSignature({
+      subscriptionId: razorpaySubscriptionId || sub.razorpaySubscriptionId,
+      paymentId: razorpayPaymentId,
+      signature: razorpaySignature,
+    });
+    if (!valid) {
+      throw badRequest('Invalid Razorpay AutoPay signature', 'INVALID_PAYMENT_SIGNATURE');
+    }
+  }
+
+  const now = new Date();
+  await Subscription.updateMany(
+    {
+      organization: organizationId,
+      property: sub.property || null,
+      _id: { $ne: sub._id },
+      status: { $in: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD', 'PENDING_PAYMENT'] },
+    },
+    { $set: { status: 'CANCELLED', autoRenew: false, autoPayStatus: 'CANCELLED', cancelledAt: now } }
+  );
+
+  sub.autoPayStatus = 'ACTIVE';
+  sub.autoRenew = true;
+  sub.status = sub.freePeriodEndsAt && sub.freePeriodEndsAt > now ? 'TRIAL' : 'ACTIVE';
+  await sub.save();
+
+  if (actorId) {
+    await notifyUser({
+      userId: actorId,
+      organizationId,
+      propertyId: sub.property || null,
+      type: 'SUBSCRIPTION',
+      title: 'AutoPay Activated',
+      message: `${sub.plan?.name || 'Paid plan'} is now active with ${sub.freePeriodMonths || 3} calendar months free. You can cancel anytime.`,
+      actionUrl: '/owner/subscription',
+    });
+  }
+
+  return { subscription: sub };
+}
+
+export async function cancelOwnerSubscriptionAutoPay({ organizationId, subscriptionId, actorId = null }) {
+  const sub = await Subscription.findOne({ _id: subscriptionId, organization: organizationId }).populate('plan');
+  if (!sub) throw notFound('Subscription not found');
+
+  if (
+    env.integrations.razorpay &&
+    sub.razorpaySubscriptionId &&
+    !String(sub.razorpaySubscriptionId).startsWith('sub_test_')
+  ) {
+    try {
+      const client = getRazorpayClient();
+      await client.subscriptions.cancel(sub.razorpaySubscriptionId, true);
+    } catch (err) {
+      logger.warn('Razorpay subscription cancel API returned error', { error: err.message });
+    }
+  }
+
+  sub.autoPayStatus = 'CANCELLED';
+  sub.autoRenew = false;
+  sub.cancelledAt = new Date();
+  await sub.save();
+
+  if (actorId) {
+    await notifyUser({
+      userId: actorId,
+      organizationId,
+      propertyId: sub.property || null,
+      type: 'SUBSCRIPTION',
+      title: 'AutoPay Cancelled',
+      message: `AutoPay for ${sub.plan?.name || 'your plan'} has been cancelled. No future charges will be made.`,
+      actionUrl: '/owner/subscription',
+    });
+  }
+
+  return { subscription: sub };
+}
+
+const VALID_LEAD_STATUSES = ['NEW', 'CALLED', 'VISITED', 'JOINED', 'NOT_INTERESTED'];
+
+export async function listOwnerLeads(tenant, query = {}, entitledPropertyIds = null) {
+  const filter = { organization: tenant.organizationId };
+  if (query.propertyId) {
+    filter.property = query.propertyId;
+  } else if (tenant.propertyId) {
+    filter.property = tenant.propertyId;
+  } else if (Array.isArray(entitledPropertyIds)) {
+    filter.property = { $in: entitledPropertyIds };
+  } else if (tenant.allowedPropertyIds) {
+    filter.property = { $in: tenant.allowedPropertyIds };
+  }
+
+  if (query.status && VALID_LEAD_STATUSES.includes(String(query.status).toUpperCase())) {
+    filter.status = String(query.status).toUpperCase();
+  }
+
+  const leads = await PropertyLead.find(filter)
+    .populate('property', 'name locality city')
+    .sort({ lastCheckedAt: -1 })
+    .lean();
+
+  const countFilter = { ...filter };
+  delete countFilter.status;
+  const allForCounts = await PropertyLead.find(countFilter).select('status').lean();
+
+  return {
+    leads,
+    counts: {
+      ALL: allForCounts.length,
+      NEW: allForCounts.filter((l) => l.status === 'NEW').length,
+      CALLED: allForCounts.filter((l) => l.status === 'CALLED').length,
+      VISITED: allForCounts.filter((l) => l.status === 'VISITED').length,
+      JOINED: allForCounts.filter((l) => l.status === 'JOINED').length,
+      NOT_INTERESTED: allForCounts.filter((l) => l.status === 'NOT_INTERESTED').length,
+    },
+  };
+}
+
+export async function updateOwnerLeadStatus({
+  organizationId,
+  leadId,
+  status,
+  notes,
+  entitledPropertyIds = null,
+}) {
+  const filter = { _id: leadId, organization: organizationId };
+  if (Array.isArray(entitledPropertyIds)) {
+    filter.property = { $in: entitledPropertyIds };
+  }
+  const update = {};
+  if (status !== undefined) {
+    const clean = String(status).toUpperCase();
+    if (!VALID_LEAD_STATUSES.includes(clean)) {
+      throw badRequest(`Invalid lead status: ${status}`);
+    }
+    update.status = clean;
+  }
+  if (typeof notes === 'string') {
+    update.notes = notes.slice(0, 1000);
+  }
+  const lead = await PropertyLead.findOneAndUpdate(filter, { $set: update }, { new: true })
+    .populate('property', 'name locality city')
+    .lean();
+  if (!lead) throw notFound('Lead not found');
+  return { lead };
+}
+
+export async function listOwnerNotifications(userId, organizationId, query = {}) {
+  const filter = { user: userId };
+  if (query.onlyOrg === 'true' && organizationId) {
+    filter.organization = organizationId;
+  }
+  if (query.type && String(query.type).toUpperCase() !== 'ALL') {
+    filter.type = String(query.type).toUpperCase();
+  }
+  const [notifications, unreadCount] = await Promise.all([
+    Notification.find(filter).sort({ createdAt: -1 }).limit(100).lean(),
+    Notification.countDocuments({ user: userId, isRead: false }),
+  ]);
+  return { notifications, unreadCount };
+}
+
+export async function markOwnerNotificationRead(userId, notificationId) {
+  if (notificationId === 'all') {
+    await Notification.updateMany({ user: userId, isRead: false }, { $set: { isRead: true, readAt: new Date() } });
+    return { markedAll: true };
+  }
+  await Notification.findOneAndUpdate(
+    { _id: notificationId, user: userId },
+    { $set: { isRead: true, readAt: new Date() } }
+  );
+  return { marked: true };
 }
 
 export async function getOwnerVacancyOverview(tenant) {

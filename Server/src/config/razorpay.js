@@ -33,6 +33,22 @@ export function verifyRazorpaySignature({ orderId, paymentId, signature }) {
   }
 }
 
+export function verifyRazorpaySubscriptionSignature({ subscriptionId, paymentId, signature }) {
+  if (!env.RAZORPAY_KEY_SECRET || !subscriptionId || !paymentId || !signature) return false;
+  const expected = crypto
+    .createHmac('sha256', env.RAZORPAY_KEY_SECRET)
+    .update(`${paymentId}|${subscriptionId}`)
+    .digest('hex');
+  try {
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(String(signature), 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
 export function verifyRazorpayWebhookSignature(rawBody, signature) {
   if (!env.RAZORPAY_WEBHOOK_SECRET || !signature) return false;
   const payload = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');

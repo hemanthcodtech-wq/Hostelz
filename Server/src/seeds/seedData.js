@@ -42,6 +42,7 @@ import Notification from '../models/Notification.js';
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import SavedProperty from '../models/SavedProperty.js';
+import { DEFAULT_PLAN_DEFINITIONS, addCalendarMonths } from '../constants/planFeatures.js';
 import { BED_STATUS, BOOKING_STATUS, PAYMENT_STATUS, ROLES } from '../constants/index.js';
 import { generateReference } from '../utils/security.js';
 import { syncPropertyBedCounts } from '../repositories/property.repository.js';
@@ -111,11 +112,14 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
 
   // 1. Platform Settings
   await PlatformSetting.insertMany([
+    { key: 'plan_free_period_months', value: 3, category: 'GENERAL', description: 'Free period in calendar months for new paid owner plans' },
+    { key: 'plan_autopay_required', value: true, category: 'GENERAL', description: 'Require AutoPay setup for paid owner plans' },
+    { key: 'hold_rehold_cooldown_hours', value: 24, category: 'BOOKING', description: 'Cooldown hours before same customer can re-hold the same bed' },
     { key: 'commission_rate_percent', value: 15, category: 'COMMISSION', description: 'First-month rent marketplace commission %' },
     { key: 'commission_trigger', value: 'RESIDENT_CHECKED_IN', category: 'COMMISSION', description: 'Event triggering commission accrual' },
     { key: 'commission_recurring_exempt', value: true, category: 'COMMISSION', description: 'Exempt recurring monthly rent from marketplace commission' },
-    { key: 'booking_hold_minutes', value: 15, category: 'BOOKING', description: 'Temporary inventory hold duration in minutes' },
-    { key: 'allow_owner_contact_before_booking', value: false, category: 'PRIVACY', description: 'Mask owner phone until booking confirmation' },
+    { key: 'booking_hold_minutes', value: 180, category: 'BOOKING', description: 'Instant bed hold duration in minutes (8 AM–9 PM IST clock)' },
+    { key: 'allow_owner_contact_before_booking', value: false, category: 'PRIVACY', description: 'Mask owner phone until login/reveal' },
     { key: 'new_user_offer_paise', value: 100000, category: 'GENERAL', description: 'First-booking promo cap in paise' },
   ]);
 
@@ -177,40 +181,8 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     },
   ]);
 
-  // 3. Subscription Plans
-  const plans = await SubscriptionPlan.insertMany([
-    {
-      code: 'STARTER',
-      name: 'Starter Host',
-      description: 'Ideal for single hostels & boutique PGs starting digital management.',
-      billingCycles: { monthlyPaise: 99900, quarterlyPaise: 269900, annualPaise: 999900 },
-      limits: { maxProperties: 2, maxBeds: 80, maxStaff: 5 },
-      entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: false, automatedRent: true },
-      gracePeriodDays: 7,
-      displayOrder: 1,
-    },
-    {
-      code: 'GROWTH',
-      name: 'Growth Plan',
-      description: 'Complete multi-property hostel, PG & co-living operations suite.',
-      billingCycles: { monthlyPaise: 249900, quarterlyPaise: 679900, annualPaise: 2499900 },
-      limits: { maxProperties: 10, maxBeds: 600, maxStaff: 30 },
-      entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-      gracePeriodDays: 10,
-      isFeatured: true,
-      displayOrder: 2,
-    },
-    {
-      code: 'ENTERPRISE',
-      name: 'Enterprise Chain',
-      description: 'Unlimited scale for multi-brand co-living chains and institutional campuses.',
-      billingCycles: { monthlyPaise: 599900, quarterlyPaise: 1599900, annualPaise: 5999900 },
-      limits: { maxProperties: 100, maxBeds: 10000, maxStaff: 250 },
-      entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-      gracePeriodDays: 14,
-      displayOrder: 3,
-    },
-  ]);
+  // 3. Subscription Plans (Start, Plus, Pro, Elite)
+  const plans = await SubscriptionPlan.insertMany(DEFAULT_PLAN_DEFINITIONS);
 
   // 4. Users (Super Admin, Owners, Staff, Customers, Residents)
   const adminEmail = env.SUPER_ADMIN_EMAIL || 'superadmin@hostelzzz.in';
@@ -321,27 +293,33 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     { organization: org._id, user: wardenUser._id, role: ROLES.WARDEN, allProperties: true, status: 'ACTIVE' },
   ]);
 
-  const growthPlan = plans[1];
+  const elitePlan = plans.find((p) => p.code === 'ELITE') || plans[plans.length - 1];
+  const freePeriodEndsAt = addCalendarMonths(now, 3);
   const sub = await Subscription.create({
     organization: org._id,
-    plan: growthPlan._id,
+    property: null,
+    plan: elitePlan._id,
     billingCycle: 'ANNUAL',
-    pricePaise: growthPlan.billingCycles.annualPaise,
+    pricePaise: elitePlan.billingCycles.annualPaise,
     status: 'ACTIVE',
     currentPeriodStart: new Date(now.getFullYear(), now.getMonth() - 1, 1),
     currentPeriodEnd: new Date(now.getFullYear() + 1, now.getMonth() - 1, 1),
+    freePeriodMonths: 3,
+    freePeriodEndsAt,
     graceEndsAt: new Date(now.getFullYear() + 1, now.getMonth() - 1, 11),
+    autoRenew: true,
+    autoPayStatus: 'ACTIVE',
   });
 
   await SubscriptionInvoice.create({
     invoiceNumber: 'SUB-2026-0001',
     organization: org._id,
     subscription: sub._id,
-    plan: growthPlan._id,
+    plan: elitePlan._id,
     billingCycle: 'ANNUAL',
-    amountPaise: growthPlan.billingCycles.annualPaise,
-    taxPaise: Math.round(growthPlan.billingCycles.annualPaise * 0.18),
-    totalAmountPaise: Math.round(growthPlan.billingCycles.annualPaise * 1.18),
+    amountPaise: elitePlan.billingCycles.annualPaise,
+    taxPaise: Math.round(elitePlan.billingCycles.annualPaise * 0.18),
+    totalAmountPaise: Math.round(elitePlan.billingCycles.annualPaise * 1.18),
     status: 'PAID',
     dueDate: new Date(now.getFullYear(), now.getMonth() - 1, 5),
     paidAt: new Date(now.getFullYear(), now.getMonth() - 1, 2),

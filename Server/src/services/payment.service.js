@@ -10,17 +10,19 @@ import Bed from '../models/Bed.js';
 import RentInvoice from '../models/RentInvoice.js';
 import SubscriptionInvoice from '../models/SubscriptionInvoice.js';
 import Subscription from '../models/Subscription.js';
+import OrganizationMembership from '../models/OrganizationMembership.js';
 import Stay from '../models/Stay.js';
 import Payment from '../models/Payment.js';
 import PaymentAttempt from '../models/PaymentAttempt.js';
 import PaymentWebhookEvent from '../models/PaymentWebhookEvent.js';
 import Receipt from '../models/Receipt.js';
 import Refund from '../models/Refund.js';
-import { BED_STATUS, BOOKING_STATUS, PAYMENT_STATUS } from '../constants/index.js';
+import { BED_STATUS, BOOKING_STATUS, PAYMENT_STATUS, ROLES } from '../constants/index.js';
+import { addCalendarMonths } from '../constants/planFeatures.js';
 import { badRequest, forbidden, notFound, serviceUnavailable } from '../utils/ApiError.js';
 import { generateReference } from '../utils/security.js';
 import { appendLedgerEntry } from './ledger.service.js';
-import { notifyUser } from './notification.service.js';
+import { notifyUser, notifyUsers } from './notification.service.js';
 import { emitToInventory, emitToUser } from '../config/socket.js';
 
 async function resolvePayableEntity({ purpose, targetId, userId, organizationId = null }) {
@@ -355,11 +357,14 @@ export async function processRazorpayWebhook({ rawBody, signature, parsedBody, h
     throw badRequest('Invalid Razorpay webhook signature', 'INVALID_WEBHOOK_SIGNATURE');
   }
 
+  const entityId =
+    parsedBody?.payload?.subscription?.entity?.id ||
+    parsedBody?.payload?.payment?.entity?.id ||
+    parsedBody?.created_at ||
+    Date.now();
   const eventId =
     (typeof headerEventId === 'string' && headerEventId.trim()) ||
-    (parsedBody?.payload?.payment?.entity?.id
-      ? `${parsedBody.event}:${parsedBody.payload.payment.entity.id}`
-      : `${parsedBody.event}:${parsedBody.created_at || Date.now()}`);
+    `${parsedBody.event}:${entityId}`;
 
   const existing = await PaymentWebhookEvent.findOne({ eventId });
   if (existing?.processed) {
@@ -384,6 +389,29 @@ export async function processRazorpayWebhook({ rawBody, signature, parsedBody, h
     }
   }
 
+  const now = new Date();
+  const subEntity = parsedBody.payload?.subscription?.entity;
+  const notifyOrgOwners = async (orgId, propertyId, title, message) => {
+    const members = await OrganizationMembership.find({
+      organization: orgId,
+      status: 'ACTIVE',
+      role: { $in: [ROLES.OWNER, ROLES.PROPERTY_MANAGER] },
+    })
+      .select('user')
+      .lean();
+    await notifyUsers(
+      members.map((m) => m.user),
+      {
+        organizationId: orgId,
+        propertyId: propertyId || null,
+        type: 'SUBSCRIPTION',
+        title,
+        message,
+        actionUrl: '/owner/subscription',
+      }
+    );
+  };
+
   if (parsedBody.event === 'payment.captured' || parsedBody.event === 'order.paid') {
     const paymentEntity = parsedBody.payload?.payment?.entity;
     if (paymentEntity?.order_id && paymentEntity?.id) {
@@ -399,6 +427,111 @@ export async function processRazorpayWebhook({ rawBody, signature, parsedBody, h
       await Payment.findOneAndUpdate(
         { razorpayOrderId: paymentEntity.order_id, status: PAYMENT_STATUS.PENDING },
         { $set: { status: PAYMENT_STATUS.FAILED } }
+      );
+    }
+    const rzpSubId = paymentEntity?.subscription_id || subEntity?.id;
+    if (rzpSubId) {
+      const failedSub = await Subscription.findOneAndUpdate(
+        { razorpaySubscriptionId: rzpSubId },
+        { $set: { autoPayStatus: 'FAILED', status: 'GRACE_PERIOD' } },
+        { new: true }
+      );
+      if (failedSub) {
+        await notifyOrgOwners(
+          failedSub.organization,
+          failedSub.property,
+          'AutoPay Payment Failed',
+          'Your plan AutoPay charge failed. Please update your mandate to avoid losing paid features.'
+        );
+      }
+    }
+  } else if (
+    (parsedBody.event === 'subscription.authenticated' || parsedBody.event === 'subscription.activated') &&
+    subEntity?.id
+  ) {
+    const sub = await Subscription.findOne({ razorpaySubscriptionId: subEntity.id });
+    if (sub) {
+      await Subscription.updateMany(
+        {
+          organization: sub.organization,
+          property: sub.property || null,
+          _id: { $ne: sub._id },
+          status: { $in: ['TRIAL', 'ACTIVE', 'GRACE_PERIOD', 'PENDING_PAYMENT'] },
+        },
+        { $set: { status: 'CANCELLED', autoRenew: false, autoPayStatus: 'CANCELLED', cancelledAt: now } }
+      );
+      sub.autoPayStatus = 'ACTIVE';
+      sub.autoRenew = true;
+      sub.status = sub.freePeriodEndsAt && sub.freePeriodEndsAt > now ? 'TRIAL' : 'ACTIVE';
+      await sub.save();
+      await notifyOrgOwners(
+        sub.organization,
+        sub.property,
+        'AutoPay Confirmed',
+        'Your plan AutoPay mandate is now active.'
+      );
+    }
+  } else if (parsedBody.event === 'subscription.charged' && subEntity?.id) {
+    const sub = await Subscription.findOne({ razorpaySubscriptionId: subEntity.id });
+    if (sub) {
+      const months = sub.billingCycle === 'ANNUAL' ? 12 : 1;
+      const baseEnd = sub.currentPeriodEnd && sub.currentPeriodEnd > now ? sub.currentPeriodEnd : now;
+      sub.status = 'ACTIVE';
+      sub.autoPayStatus = 'ACTIVE';
+      sub.autoRenew = true;
+      sub.currentPeriodEnd = addCalendarMonths(baseEnd, months);
+      await sub.save();
+
+      await SubscriptionInvoice.create({
+        invoiceNumber: generateReference('SUB'),
+        organization: sub.organization,
+        property: sub.property || null,
+        subscription: sub._id,
+        plan: sub.plan,
+        billingCycle: sub.billingCycle,
+        amountPaise: sub.pricePaise,
+        taxPaise: Math.round(sub.pricePaise * 0.18),
+        totalAmountPaise: Math.round(sub.pricePaise * 1.18),
+        status: 'PAID',
+        dueDate: now,
+        paidAt: now,
+      });
+      await notifyOrgOwners(
+        sub.organization,
+        sub.property,
+        'Plan Charge Successful',
+        'Your recurring Hostelzzz plan payment succeeded.'
+      );
+    }
+  } else if (
+    (parsedBody.event === 'subscription.halted' || parsedBody.event === 'subscription.pending') &&
+    subEntity?.id
+  ) {
+    const sub = await Subscription.findOneAndUpdate(
+      { razorpaySubscriptionId: subEntity.id },
+      { $set: { autoPayStatus: 'FAILED', status: 'GRACE_PERIOD' } },
+      { new: true }
+    );
+    if (sub) {
+      await notifyOrgOwners(
+        sub.organization,
+        sub.property,
+        'AutoPay Action Needed',
+        'Your plan AutoPay payment is pending or halted. Please review your payment method.'
+      );
+    }
+  } else if (parsedBody.event === 'subscription.cancelled' && subEntity?.id) {
+    const sub = await Subscription.findOneAndUpdate(
+      { razorpaySubscriptionId: subEntity.id },
+      { $set: { autoPayStatus: 'CANCELLED', autoRenew: false, cancelledAt: now } },
+      { new: true }
+    );
+    if (sub) {
+      await notifyOrgOwners(
+        sub.organization,
+        sub.property,
+        'AutoPay Cancelled',
+        'Your plan AutoPay mandate has been cancelled.'
       );
     }
   }
