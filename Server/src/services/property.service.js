@@ -17,6 +17,7 @@ import OrganizationMembership from '../models/OrganizationMembership.js';
 import { getEffectivePropertySubscription } from '../middleware/subscription.middleware.js';
 import { notifyUsers } from './notification.service.js';
 import { findPublicProperties } from '../repositories/property.repository.js';
+import { groupBedCountsByProperty, summarizeBedCounts } from '../utils/bedCounts.js';
 import { buildPaginationMeta, parsePagination, rupeesToPaise } from '../utils/format.js';
 import { badRequest, notFound } from '../utils/ApiError.js';
 import { BED_STATUS, ROLES } from '../constants/index.js';
@@ -135,6 +136,25 @@ export async function getMarketplaceHomeData({ city = 'Visakhapatnam', userId = 
   const seenIds = new Set([...popularIds, ...uniqueRecommended.map((p) => String(p._id))]);
   const uniqueBudget = budgetProperties.filter((p) => !seenIds.has(String(p._id)));
 
+  const allHomeProps = [
+    ...popularProperties,
+    ...featuredProperties,
+    ...uniqueBudget,
+    ...uniqueRecommended,
+    ...recentlyViewed,
+  ];
+  const homeBeds = allHomeProps.length
+    ? await Bed.find({ property: { $in: allHomeProps.map((p) => p._id) } })
+        .select('property status')
+        .lean()
+    : [];
+  const homeBedMap = groupBedCountsByProperty(homeBeds, allHomeProps);
+  const attachCounts = (p) => {
+    const sanitized = sanitizePropertyForAudience(p, isAuthenticated);
+    const bc = homeBedMap.get(String(p._id)) || summarizeBedCounts([], p);
+    return { ...sanitized, bedCounts: bc, totalBedsCount: bc.total, availableBedsCount: bc.vacant };
+  };
+
   return {
     city,
     categories,
@@ -142,11 +162,11 @@ export async function getMarketplaceHomeData({ city = 'Visakhapatnam', userId = 
     locations,
     banners,
     offers: activeOffers.filter((o) => o.scope === 'ORGANIZATION'),
-    popularProperties: popularProperties.map((p) => sanitizePropertyForAudience(p, isAuthenticated)),
-    featuredProperties: featuredProperties.map((p) => sanitizePropertyForAudience(p, isAuthenticated)),
-    budgetProperties: uniqueBudget.map((p) => sanitizePropertyForAudience(p, isAuthenticated)),
-    recommendedProperties: uniqueRecommended.map((p) => sanitizePropertyForAudience(p, isAuthenticated)),
-    recentlyViewed: recentlyViewed.map((p) => sanitizePropertyForAudience(p, isAuthenticated)),
+    popularProperties: popularProperties.map(attachCounts),
+    featuredProperties: featuredProperties.map(attachCounts),
+    budgetProperties: uniqueBudget.map(attachCounts),
+    recommendedProperties: uniqueRecommended.map(attachCounts),
+    recentlyViewed: recentlyViewed.map(attachCounts),
     savedPropertyIds: savedIds.map((s) => s.property.toString()),
   };
 }
@@ -238,11 +258,23 @@ export async function searchMarketplaceProperties(query, userId = null) {
   }
 
   const isAuthenticated = Boolean(userId);
+  const searchBeds = items.length
+    ? await Bed.find({ property: { $in: items.map((p) => p._id) } })
+        .select('property status')
+        .lean()
+    : [];
+  const searchBedMap = groupBedCountsByProperty(searchBeds, items);
   return {
-    items: items.map((p) => ({
-      ...sanitizePropertyForAudience(p, isAuthenticated),
-      isSaved: savedPropertyIds.includes(p._id.toString()),
-    })),
+    items: items.map((p) => {
+      const bc = searchBedMap.get(String(p._id)) || summarizeBedCounts([], p);
+      return {
+        ...sanitizePropertyForAudience(p, isAuthenticated),
+        bedCounts: bc,
+        totalBedsCount: bc.total,
+        availableBedsCount: bc.vacant,
+        isSaved: savedPropertyIds.includes(p._id.toString()),
+      };
+    }),
     meta: buildPaginationMeta({ total, page, limit }),
   };
 }
@@ -307,10 +339,14 @@ export async function getPublicPropertyDetails(slugOrId, userId = null) {
 
   const sanitized = sanitizePropertyForAudience(property, Boolean(userId));
   const ent = effectiveSub?.plan?.entitlements || {};
+  const bedCounts = summarizeBedCounts(beds, property);
 
   return {
     property: {
       ...sanitized,
+      bedCounts,
+      totalBedsCount: bedCounts.total,
+      availableBedsCount: bedCounts.vacant,
       isSaved: Boolean(saved),
       planCapabilities: {
         planCode: effectiveSub?.plan?.code || 'START',

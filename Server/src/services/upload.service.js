@@ -178,9 +178,50 @@ export async function getProtectedAssetDownloadUrl(assetId, requester) {
   }
 
   if (asset.storageDriver === 'S3') {
-    const url = await createPresignedDownloadUrl({ key: asset.objectKey });
-    return { url, asset };
+    const url = await createPresignedDownloadUrl({ key: asset.objectKey, expiresIn: 300 });
+    return { url, expiresInSeconds: 300, asset };
   }
 
-  return { url: `/uploads/${asset.objectKey}`, asset };
+  const expiresInSeconds = 300;
+  const exp = Date.now() + expiresInSeconds * 1000;
+  const sig = crypto
+    .createHmac('sha256', env.JWT_ACCESS_SECRET)
+    .update(`${String(asset._id)}:${exp}`)
+    .digest('hex');
+
+  return {
+    url: `/api/${env.API_VERSION}/uploads/private/${asset._id}?exp=${exp}&sig=${sig}`,
+    expiresInSeconds,
+    asset,
+  };
+}
+
+export async function resolvePrivateLocalAsset({ assetId, exp, sig }) {
+  const expNum = Number(exp);
+  if (!Number.isFinite(expNum) || expNum <= Date.now() || !sig) {
+    throw forbidden('Signed download link has expired or is invalid', 'SIGNED_URL_EXPIRED');
+  }
+  const expected = crypto
+    .createHmac('sha256', env.JWT_ACCESS_SECRET)
+    .update(`${String(assetId)}:${expNum}`)
+    .digest('hex');
+  try {
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(String(sig), 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      throw forbidden('Invalid signed download link', 'SIGNED_URL_INVALID');
+    }
+  } catch (err) {
+    if (err.statusCode === 403) throw err;
+    throw forbidden('Invalid signed download link', 'SIGNED_URL_INVALID');
+  }
+
+  const asset = await MediaAsset.findById(assetId).lean();
+  if (!asset) throw notFound('Media asset not found');
+  const filePath = path.join(LOCAL_UPLOAD_DIR, asset.objectKey);
+  if (!filePath.startsWith(LOCAL_UPLOAD_DIR)) {
+    throw forbidden('Invalid asset path');
+  }
+  const buffer = await fs.readFile(filePath);
+  return { buffer, mimeType: asset.mimeType || 'application/octet-stream', fileName: asset.originalName || path.basename(filePath) };
 }

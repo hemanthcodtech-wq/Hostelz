@@ -1,6 +1,7 @@
 import {
   getProtectedAssetDownloadUrl,
   requestPresignedS3Upload,
+  resolvePrivateLocalAsset,
   resolvePublicMediaRedirect,
   storeUploadedFile,
 } from '../services/upload.service.js';
@@ -41,4 +42,16 @@ export const servePublicMediaCtrl = asyncHandler(async (req, res) => {
   });
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.redirect(302, targetUrl);
+});
+
+export const servePrivateMediaCtrl = asyncHandler(async (req, res) => {
+  const { buffer, mimeType, fileName } = await resolvePrivateLocalAsset({
+    assetId: req.params.assetId,
+    exp: req.query.exp,
+    sig: req.query.sig,
+  });
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Content-Disposition', `inline; filename="${String(fileName).replace(/"/g, '')}"`);
+  res.setHeader('Cache-Control', 'private, max-age=0, no-store');
+  return res.send(buffer);
 });

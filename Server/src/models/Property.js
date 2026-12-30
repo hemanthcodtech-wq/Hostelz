@@ -37,8 +37,30 @@ const propertySchema = new mongoose.Schema(
       includedInRent: { type: Boolean, default: false },
       mealTypes: [{ type: String }],
       vegAndNonVeg: { type: Boolean, default: true },
+      dietType: { type: String, enum: ['VEG', 'NON_VEG', 'BOTH'], default: 'BOTH' },
+      timings: {
+        breakfast: { type: String, default: '' },
+        lunch: { type: String, default: '' },
+        snacks: { type: String, default: '' },
+        dinner: { type: String, default: '' },
+      },
       description: { type: String, default: '' },
     },
+    sharingPricing: [
+      {
+        sharingType: { type: String, enum: SHARING_TYPES, required: true },
+        monthlyRentPaise: { type: Number, default: 0, min: 0 },
+        depositPaise: { type: Number, default: 0, min: 0 },
+        totalBeds: { type: Number, default: 0, min: 0 },
+        vacantBeds: { type: Number, default: 0, min: 0 },
+      },
+    ],
+    gateClosingTime: { type: String, default: '' },
+    visitorPolicy: { type: String, default: '' },
+    caretakerName: { type: String, default: '' },
+    caretakerPhone: { type: String, default: '', select: false },
+    mobileVerified: { type: Boolean, default: false },
+    mobileVerifiedAt: { type: Date, default: null },
     hasWifi: { type: Boolean, default: true },
     wifiDetails: {
       networkName: { type: String, default: '' },
@@ -78,6 +100,13 @@ const propertySchema = new mongoose.Schema(
     communityEnabled: { type: Boolean, default: true },
     totalBedsCount: { type: Number, default: 0, min: 0 },
     availableBedsCount: { type: Number, default: 0, min: 0 },
+    bedCounts: {
+      occupied: { type: Number, default: 0, min: 0 },
+      booked: { type: Number, default: 0, min: 0 },
+      onHold: { type: Number, default: 0, min: 0 },
+      vacant: { type: Number, default: 0, min: 0 },
+      blocked: { type: Number, default: 0, min: 0 },
+    },
     isVerified: { type: Boolean, default: false, index: true },
     verificationStatus: {
       type: String,
@@ -95,7 +124,9 @@ const propertySchema = new mongoose.Schema(
     contactPhoneMasked: { type: String, default: '' },
     contactPhonePrivate: { type: String, default: '', select: false },
     whatsappPhone: { type: String, default: '', select: false },
-    status: { type: String, enum: ['ACTIVE', 'INACTIVE', 'SUSPENDED'], default: 'ACTIVE' },
+    status: { type: String, enum: ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DELETED'], default: 'ACTIVE' },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true }
 );

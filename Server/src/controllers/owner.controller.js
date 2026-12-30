@@ -16,6 +16,7 @@ import {
   ownerMarkHoldJoined,
 } from '../services/hold.service.js';
 import {
+  bulkCreateRoomsWithBeds,
   createBuilding,
   createFloor,
   createRoomWithBeds,
@@ -28,12 +29,14 @@ import {
   approveAndCompleteCheckout,
   cancelOwnerSubscriptionAutoPay,
   changeOwnerSubscriptionPlan,
+  confirmPropertyMobileOtp,
   createOwnerBrand,
   createOwnerExpense,
   createOwnerProperty,
   createOwnerStaffMember,
   createWalkInResident,
   decideOwnerCommunityReport,
+  deleteOwnerProperty,
   generateMonthlyRentInvoices,
   getOwnerCommunityOverview,
   getOwnerDashboardAnalytics,
@@ -58,6 +61,7 @@ import {
   postOwnerCommunityMessage,
   recordMealProductionStats,
   remindOwnerRentInvoice,
+  requestPropertyMobileOtp,
   settleOwnerDepositRefund,
   submitPropertyVerification,
   transferResidentBed,
@@ -106,8 +110,47 @@ export const listPropertiesCtrl = asyncHandler(async (req, res) => {
 });
 
 export const createPropertyCtrl = asyncHandler(async (req, res) => {
-  const property = await createOwnerProperty(req.tenant.organizationId, req.body);
+  const property = await createOwnerProperty(req.tenant.organizationId, req.body, req.user._id);
   return sendResponse(res, { statusCode: 201, message: 'Property created', data: { property } });
+});
+
+export const deleteOwnerPropertyCtrl = asyncHandler(async (req, res) => {
+  const data = await deleteOwnerProperty({
+    organizationId: req.tenant.organizationId,
+    propertyId: req.params.propertyId,
+    actorId: req.user._id,
+    req,
+  });
+  return sendResponse(res, { message: 'Property deleted', data });
+});
+
+export const requestPropertyMobileOtpCtrl = asyncHandler(async (req, res) => {
+  const data = await requestPropertyMobileOtp({
+    organizationId: req.tenant.organizationId,
+    propertyId: req.params.propertyId,
+    phone: req.body.phone,
+    userId: req.user._id,
+  });
+  return sendResponse(res, { message: 'Verification OTP sent to hostel mobile', data });
+});
+
+export const confirmPropertyMobileOtpCtrl = asyncHandler(async (req, res) => {
+  const data = await confirmPropertyMobileOtp({
+    organizationId: req.tenant.organizationId,
+    propertyId: req.params.propertyId,
+    phone: req.body.phone,
+    code: req.body.code,
+  });
+  return sendResponse(res, { message: 'Hostel mobile verified', data });
+});
+
+export const bulkCreateRoomsCtrl = asyncHandler(async (req, res) => {
+  const data = await bulkCreateRoomsWithBeds(req.tenant.organizationId, req.params.propertyId, req.body);
+  return sendResponse(res, {
+    statusCode: 201,
+    message: `Created ${data.createdRoomsCount} rooms and ${data.createdBedsCount} beds`,
+    data,
+  });
 });
 
 export const updatePropertyCtrl = asyncHandler(async (req, res) => {

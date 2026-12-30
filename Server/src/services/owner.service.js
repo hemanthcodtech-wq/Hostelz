@@ -9,6 +9,8 @@ import Room from '../models/Room.js';
 import Bed from '../models/Bed.js';
 import BedAllocation from '../models/BedAllocation.js';
 import Booking from '../models/Booking.js';
+import BookingHold from '../models/BookingHold.js';
+import OtpVerification from '../models/OtpVerification.js';
 import Resident from '../models/Resident.js';
 import Stay from '../models/Stay.js';
 import StayExtension from '../models/StayExtension.js';
@@ -48,7 +50,10 @@ import { getEffectivePropertySubscription } from '../middleware/subscription.mid
 import { getPlatformConfigMap } from '../repositories/booking.repository.js';
 import { getRazorpayClient, verifyRazorpaySubscriptionSignature } from '../config/razorpay.js';
 import { badRequest, conflict, notFound } from '../utils/ApiError.js';
-import { generateReference } from '../utils/security.js';
+import { generateReference, hashToken } from '../utils/security.js';
+import { groupBedCountsByProperty, mergeBedCounts, summarizeBedCounts } from '../utils/bedCounts.js';
+import { sendSmsOtp } from '../config/sms.js';
+import { recordAudit } from './audit.service.js';
 import { slugify } from '../utils/format.js';
 import { syncPropertyBedCounts } from '../repositories/property.repository.js';
 import { syncMealProductionCounts } from './resident.service.js';
@@ -113,7 +118,7 @@ function buildPropertyScopeFilter(tenant, extra = {}) {
 }
 
 export async function getOwnerDashboardAnalytics(tenant, query = {}) {
-  const propFilter = { organization: tenant.organizationId, status: { $ne: 'INACTIVE' } };
+  const propFilter = { organization: tenant.organizationId, status: { $nin: ['INACTIVE', 'DELETED'] } };
   if (tenant.propertyId) propFilter._id = tenant.propertyId;
   else if (tenant.allowedPropertyIds) propFilter._id = { $in: tenant.allowedPropertyIds };
   if (query.brandId) propFilter.brand = query.brandId;
@@ -135,6 +140,8 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
     upcomingCheckoutsCount,
     monthInvoices,
     monthPayments,
+    activeBookingsForMoney,
+    heldDeposits,
     monthExpenses,
     foodProductions,
     openComplaintsCount,
@@ -166,6 +173,15 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
       status: PAYMENT_STATUS.PAID,
       paidAt: { $gte: monthStart },
     }).lean(),
+    Booking.find({
+      property: { $in: propertyIds },
+      status: { $in: [BOOKING_STATUS.APPROVED, BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+    })
+      .select('pricing')
+      .lean(),
+    Deposit.find({ property: { $in: propertyIds }, status: 'HELD' })
+      .select('amountHeldPaise')
+      .lean(),
     Expense.find({
       property: { $in: propertyIds },
       expenseDate: { $gte: monthStart },
@@ -177,11 +193,15 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
     }),
   ]);
 
-  const totalBeds = beds.length;
-  const occupiedBeds = beds.filter((b) => [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)).length;
-  const blockedBeds = beds.filter((b) => [BED_STATUS.MAINTENANCE, BED_STATUS.BLOCKED].includes(b.status)).length;
-  const availableBeds = beds.filter((b) => b.status === BED_STATUS.AVAILABLE).length;
-  const occupancyPercent = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 1000) / 10 : 0;
+  const bedCountMap = groupBedCountsByProperty(beds, properties);
+  const overallBedCounts = mergeBedCounts(Array.from(bedCountMap.values()));
+  const totalBeds = overallBedCounts.total;
+  const occupiedBeds = overallBedCounts.occupied;
+  const bookedBeds = overallBedCounts.booked;
+  const onHoldBeds = overallBedCounts.onHold;
+  const availableBeds = overallBedCounts.vacant;
+  const blockedBeds = overallBedCounts.blocked;
+  const occupancyPercent = overallBedCounts.occupancyPercent;
 
   // Vacancy revenue opportunity: sum of monthlyRentPaise for rentable vacant beds (excludes maintenance & blocked)
   const vacancyRevenueOpportunityPaise = beds
@@ -190,32 +210,62 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
 
   const monthlyRentBilledPaise = monthInvoices.reduce((sum, i) => sum + i.totalAmountPaise, 0);
   const outstandingRentPaise = monthInvoices.reduce((sum, i) => sum + i.balanceAmountPaise, 0);
-  const rentCollectedPaise = monthPayments.reduce((sum, p) => sum + p.amountPaise, 0);
+  // Strictly separate Rent vs Advance vs Security Deposit — NEVER count an advance as rent!
+  const rentCollectedPaise = monthPayments
+    .filter((p) => p.purpose === 'RENT_INVOICE')
+    .reduce((sum, p) => sum + p.amountPaise, 0);
+  const advanceCollectedPaise = monthPayments
+    .filter((p) => p.purpose === 'BOOKING_ADVANCE')
+    .reduce((sum, p) => sum + p.amountPaise, 0);
+  const depositCollectedPaise = monthPayments
+    .filter((p) => p.purpose === 'SECURITY_DEPOSIT')
+    .reduce((sum, p) => sum + p.amountPaise, 0);
+  const depositsHeldPaise = heldDeposits.reduce((sum, d) => sum + (d.amountHeldPaise || 0), 0);
+  const advancePendingPaise = activeBookingsForMoney.reduce((sum, b) => {
+    const adv = b.pricing?.bookingAdvancePaise || 0;
+    const paid = Math.min(adv, b.pricing?.paidPaise || 0);
+    return sum + Math.max(0, adv - paid);
+  }, 0);
+  const totalExpectedDepositsPaise = activeBookingsForMoney.reduce(
+    (sum, b) => sum + (b.pricing?.securityDepositPaise || 0),
+    0
+  );
+  const depositPendingPaise = Math.max(0, totalExpectedDepositsPaise - depositsHeldPaise);
+
   const monthlyExpensesPaise = monthExpenses.reduce((sum, e) => sum + e.amountPaise, 0);
   const netOperatingSurplusPaise = rentCollectedPaise - monthlyExpensesPaise;
 
-  // Property-wise breakdown
+  // Property-wise breakdown using unified bed counts
   const propertyPerformance = properties.map((p) => {
-    const pBeds = beds.filter((b) => b.property.toString() === p._id.toString());
-    const pOccupied = pBeds.filter((b) => [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)).length;
+    const bc = bedCountMap.get(String(p._id)) || summarizeBedCounts([], p);
     const pCollected = monthPayments
-      .filter((pay) => pay.property?.toString() === p._id.toString())
+      .filter((pay) => pay.property?.toString() === p._id.toString() && pay.purpose === 'RENT_INVOICE')
       .reduce((s, pay) => s + pay.amountPaise, 0);
     return {
       propertyId: p._id,
       name: p.name,
       city: p.city,
-      totalBeds: pBeds.length,
-      occupiedBeds: pOccupied,
-      occupancyPercent: pBeds.length ? Math.round((pOccupied / pBeds.length) * 100) : 0,
+      totalBeds: bc.total,
+      occupiedBeds: bc.occupied,
+      bookedBeds: bc.booked,
+      onHoldBeds: bc.onHold,
+      availableBeds: bc.vacant,
+      blockedBeds: bc.blocked,
+      bedCounts: bc,
+      occupancyPercent: bc.occupancyPercent,
       collectedPaise: pCollected,
     };
   });
 
-  // Monthly trends over last 6 months from Payments and Expenses
+  // Monthly trends over last 6 months from Rent Payments and Expenses
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
   const [recentPayments, recentExpenses] = await Promise.all([
-    Payment.find({ property: { $in: propertyIds }, status: PAYMENT_STATUS.PAID, paidAt: { $gte: sixMonthsAgo } }).lean(),
+    Payment.find({
+      property: { $in: propertyIds },
+      purpose: 'RENT_INVOICE',
+      status: PAYMENT_STATUS.PAID,
+      paidAt: { $gte: sixMonthsAgo },
+    }).lean(),
     Expense.find({ property: { $in: propertyIds }, expenseDate: { $gte: sixMonthsAgo } }).lean(),
   ]);
 
@@ -249,8 +299,11 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
       totalRooms: roomsCount,
       totalBeds,
       occupiedBeds,
+      bookedBeds,
+      onHoldBeds,
       availableBeds,
       blockedBeds,
+      bedCounts: overallBedCounts,
       occupancyPercent,
       activeResidents: activeResidentsCount,
       pendingBookings: pendingBookingsCount,
@@ -259,7 +312,27 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
       openComplaints: openComplaintsCount,
       monthlyRentBilledPaise,
       rentCollectedPaise,
+      advanceCollectedPaise,
+      depositCollectedPaise,
+      depositsHeldPaise,
       outstandingRentPaise,
+      moneyBreakdown: {
+        rent: {
+          billedPaise: monthlyRentBilledPaise,
+          receivedPaise: rentCollectedPaise,
+          pendingPaise: outstandingRentPaise,
+        },
+        advance: {
+          receivedPaise: advanceCollectedPaise,
+          pendingPaise: advancePendingPaise,
+        },
+        deposit: {
+          receivedPaise: depositCollectedPaise,
+          heldPaise: depositsHeldPaise,
+          pendingPaise: depositPendingPaise,
+        },
+        ownerRecordedOnly: true,
+      },
       monthlyExpensesPaise,
       netOperatingSurplusPaise,
       vacancyRevenueOpportunity: {
@@ -286,7 +359,7 @@ export async function getOwnerDashboardAnalytics(tenant, query = {}) {
 export async function listOwnerBrands(organizationId) {
   const [brands, properties, beds, stays] = await Promise.all([
     Brand.find({ organization: organizationId }).sort({ createdAt: -1 }).lean(),
-    Property.find({ organization: organizationId, status: { $ne: 'INACTIVE' } })
+    Property.find({ organization: organizationId, status: { $nin: ['INACTIVE', 'DELETED'] } })
       .select('_id brand totalBedsCount availableBedsCount')
       .lean(),
     Bed.find({ organization: organizationId }).select('property status').lean(),
@@ -295,11 +368,12 @@ export async function listOwnerBrands(organizationId) {
       .lean(),
   ]);
 
+  const singleBrandId = brands.length === 1 ? String(brands[0]._id) : null;
   const propsByBrand = new Map();
   const brandByProp = new Map();
   for (const p of properties) {
-    if (!p.brand) continue;
-    const bid = String(p.brand);
+    const bid = p.brand ? String(p.brand) : singleBrandId;
+    if (!bid) continue;
     brandByProp.set(String(p._id), bid);
     const list = propsByBrand.get(bid) || [];
     list.push(p);
@@ -312,7 +386,7 @@ export async function listOwnerBrands(organizationId) {
     const bid = brandByProp.get(String(b.property));
     if (!bid) continue;
     totalBedsByBrand.set(bid, (totalBedsByBrand.get(bid) || 0) + 1);
-    if (['OCCUPIED', 'NOTICE_PERIOD', 'CONFIRMED'].includes(b.status)) {
+    if (['OCCUPIED', 'NOTICE_PERIOD'].includes(b.status)) {
       occupiedBedsByBrand.set(bid, (occupiedBedsByBrand.get(bid) || 0) + 1);
     }
   }
@@ -369,16 +443,56 @@ export async function updateOwnerBrand(organizationId, brandId, payload = {}) {
 }
 
 export async function listOwnerProperties(tenant) {
-  const filter = { organization: tenant.organizationId };
+  const filter = { organization: tenant.organizationId, status: { $ne: 'DELETED' } };
   if (tenant.allowedPropertyIds) filter._id = { $in: tenant.allowedPropertyIds };
-  return Property.find(filter)
-    .select('+wifiDetails.password')
+  const properties = await Property.find(filter)
+    .select('+wifiDetails.password +whatsappPhone +caretakerPhone')
     .populate('brand', 'name')
     .sort({ createdAt: -1 })
     .lean();
+  const propIds = properties.map((p) => p._id);
+  const beds = propIds.length
+    ? await Bed.find({ property: { $in: propIds } }).select('property status').lean()
+    : [];
+  const bedMap = groupBedCountsByProperty(beds, properties);
+  return properties.map((p) => {
+    const bc = bedMap.get(String(p._id)) || summarizeBedCounts([], p);
+    return {
+      ...p,
+      bedCounts: bc,
+      totalBedsCount: bc.total,
+      occupiedBedsCount: bc.occupied,
+      bookedBedsCount: bc.booked,
+      onHoldBedsCount: bc.onHold,
+      availableBedsCount: bc.vacant,
+      blockedBedsCount: bc.blocked,
+    };
+  });
 }
 
-export async function createOwnerProperty(organizationId, payload) {
+function normalizeIndianPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+  return String(phone).trim();
+}
+
+async function hasRecentlyVerifiedPhoneOtp(phone) {
+  const normalized = normalizeIndianPhone(phone);
+  if (!normalized) return false;
+  const digits = normalized.replace(/\D/g, '');
+  const variants = [normalized, digits, digits.slice(-10)];
+  const since = new Date(Date.now() - 30 * 60 * 1000);
+  const doc = await OtpVerification.findOne({
+    identifier: { $in: variants },
+    purpose: 'VERIFY_PHONE',
+    verifiedAt: { $gte: since },
+  }).lean();
+  return Boolean(doc);
+}
+
+export async function createOwnerProperty(organizationId, payload, userId = null) {
   const slugBase = slugify(payload.name);
   const slug = `${slugBase}-${crypto.randomBytes(2).toString('hex')}`;
   const resolvedCoords = await resolvePropertyCoordinates({
@@ -388,9 +502,28 @@ export async function createOwnerProperty(organizationId, payload) {
     city: payload.city,
     pincode: payload.pincode,
   });
+
+  let brandId = payload.brandId || null;
+  if (!brandId) {
+    const defaultBrand = await Brand.findOne({ organization: organizationId, status: { $ne: 'INACTIVE' } })
+      .sort({ createdAt: 1 })
+      .select('_id')
+      .lean();
+    brandId = defaultBrand?._id || null;
+  }
+
+  const normalizedPhone = normalizeIndianPhone(payload.contactPhone || '');
+  const mobileVerified = normalizedPhone ? await hasRecentlyVerifiedPhoneOtp(normalizedPhone) : false;
+  const totalBedsCount = Math.max(0, Math.round(Number(payload.totalBedsCount || 0)));
+  const availableBedsCount = Math.min(
+    totalBedsCount,
+    Math.max(0, Math.round(Number(payload.availableBedsCount ?? totalBedsCount)))
+  );
+  const occupiedCount = Math.max(0, totalBedsCount - availableBedsCount);
+
   const property = await Property.create({
     organization: organizationId,
-    brand: payload.brandId || null,
+    brand: brandId,
     name: payload.name,
     slug,
     propertyType: payload.propertyType,
@@ -404,21 +537,44 @@ export async function createOwnerProperty(organizationId, payload) {
     landmark: payload.landmark || '',
     location: { type: 'Point', coordinates: resolvedCoords },
     images: payload.images || [],
+    amenities: Array.isArray(payload.amenities) ? payload.amenities : [],
+    amenityCodes: Array.isArray(payload.amenityCodes) ? payload.amenityCodes : [],
     hasFood: Boolean(payload.hasFood),
-    hasWifi: payload.hasWifi ?? true,
-    hasAc: payload.hasAc ?? true,
-    hasLaundry: payload.hasLaundry ?? true,
-    hasCctv: payload.hasCctv ?? true,
+    foodDetails: payload.foodDetails || undefined,
+    hasWifi: payload.hasWifi ?? false,
+    hasAc: payload.hasAc ?? false,
+    hasLaundry: payload.hasLaundry ?? false,
+    hasCctv: payload.hasCctv ?? false,
     hasParking: Boolean(payload.hasParking),
-    hasAttachedBath: payload.hasAttachedBath ?? true,
+    hasAttachedBath: payload.hasAttachedBath ?? false,
+    sharingPricing: Array.isArray(payload.sharingPricing) ? payload.sharingPricing : [],
+    sharingTypes: Array.isArray(payload.sharingPricing)
+      ? Array.from(new Set(payload.sharingPricing.map((s) => s.sharingType)))
+      : [],
+    totalBedsCount,
+    availableBedsCount,
+    bedCounts: {
+      occupied: occupiedCount,
+      booked: 0,
+      onHold: 0,
+      vacant: availableBedsCount,
+      blocked: 0,
+    },
     startingRentPaise: payload.startingRentPaise,
     securityDepositPaise: payload.securityDepositPaise ?? payload.startingRentPaise,
-    bookingAdvancePaise: payload.bookingAdvancePaise ?? 200000,
-    bookingPaymentPolicy: payload.bookingPaymentPolicy || 'ADVANCE_ONLY',
+    bookingAdvancePaise: payload.bookingAdvancePaise ?? 0,
+    bookingPaymentPolicy: payload.bookingPaymentPolicy || 'PAY_AT_PROPERTY',
     noticePeriodDays: payload.noticePeriodDays ?? 30,
+    gateClosingTime: payload.gateClosingTime || '',
+    visitorPolicy: payload.visitorPolicy || '',
     houseRules: payload.houseRules || [],
-    contactPhoneMasked: payload.contactPhone || '',
-    contactPhonePrivate: payload.contactPhone || '',
+    contactPhoneMasked: normalizedPhone || payload.contactPhone || '',
+    contactPhonePrivate: normalizedPhone || payload.contactPhone || '',
+    whatsappPhone: normalizeIndianPhone(payload.whatsappPhone || '') || normalizedPhone,
+    caretakerName: payload.caretakerName || '',
+    caretakerPhone: normalizeIndianPhone(payload.caretakerPhone || ''),
+    mobileVerified,
+    mobileVerifiedAt: mobileVerified ? new Date() : null,
     verificationStatus: 'DRAFT',
     isPublished: false,
   });
@@ -427,6 +583,30 @@ export async function createOwnerProperty(organizationId, payload) {
     organization: organizationId,
     property: property._id,
   });
+
+  if (
+    !payload.saveAsDraft &&
+    userId &&
+    Array.isArray(payload.verificationDocuments) &&
+    payload.verificationDocuments.length > 0
+  ) {
+    property.verificationStatus = 'PENDING';
+    await property.save();
+    await PropertyVerification.create({
+      organization: organizationId,
+      property: property._id,
+      submittedBy: userId,
+      documents: payload.verificationDocuments.map((d) => ({
+        docType: d.docType || 'Verification document',
+        url: d.url || '',
+        key: d.key || '',
+        assetId: d.assetId || null,
+        verified: false,
+      })),
+      notes: 'Submitted from Add Property wizard.',
+      status: 'PENDING',
+    });
+  }
 
   return property;
 }
@@ -447,6 +627,9 @@ export async function updateOwnerProperty(organizationId, propertyId, updates) {
     'pincode',
     'landmark',
     'images',
+    'amenities',
+    'amenityCodes',
+    'sharingPricing',
     'hasFood',
     'foodDetails',
     'hasWifi',
@@ -462,6 +645,11 @@ export async function updateOwnerProperty(organizationId, propertyId, updates) {
     'bookingAdvancePaise',
     'bookingPaymentPolicy',
     'noticePeriodDays',
+    'gateClosingTime',
+    'visitorPolicy',
+    'caretakerName',
+    'caretakerPhone',
+    'whatsappPhone',
     'houseRules',
     'securityFeatures',
     'emergencyContacts',
@@ -473,6 +661,26 @@ export async function updateOwnerProperty(organizationId, propertyId, updates) {
   for (const field of allowedFields) {
     if (updates[field] !== undefined) {
       property[field] = updates[field];
+    }
+  }
+  if (updates.contactPhone !== undefined) {
+    const nextPhone = normalizeIndianPhone(updates.contactPhone);
+    if (nextPhone && nextPhone !== property.contactPhonePrivate) {
+      property.contactPhoneMasked = nextPhone;
+      property.contactPhonePrivate = nextPhone;
+      const verified = await hasRecentlyVerifiedPhoneOtp(nextPhone);
+      property.mobileVerified = verified;
+      property.mobileVerifiedAt = verified ? new Date() : null;
+    }
+  }
+  if (updates.totalBedsCount !== undefined) {
+    const existingBeds = await Bed.countDocuments({ property: property._id });
+    if (existingBeds === 0) {
+      const t = Math.max(0, Math.round(Number(updates.totalBedsCount)));
+      const a = Math.min(t, Math.max(0, Math.round(Number(updates.availableBedsCount ?? t))));
+      property.totalBedsCount = t;
+      property.availableBedsCount = a;
+      property.bedCounts = { occupied: t - a, booked: 0, onHold: 0, vacant: a, blocked: 0 };
     }
   }
   const addressChanged = ['addressLine', 'locality', 'city', 'pincode'].some(
@@ -523,17 +731,196 @@ export async function submitPropertyVerification(organizationId, propertyId, use
   });
 }
 
+export async function requestPropertyMobileOtp({ organizationId, propertyId, phone, userId = null }) {
+  const property = await Property.findOne({ _id: propertyId, organization: organizationId });
+  if (!property) throw notFound('Property not found');
+  const normalized = normalizeIndianPhone(phone);
+  if (!normalized || normalized.replace(/\D/g, '').length < 10) {
+    throw badRequest('Enter a valid 10-digit Indian mobile number');
+  }
+  const code = String(crypto.randomInt(100000, 999999));
+  const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
+  await OtpVerification.create({
+    user: userId || null,
+    identifier: normalized,
+    channel: 'PHONE',
+    purpose: 'VERIFY_PHONE',
+    otpHash: hashToken(`${normalized}:${code}`),
+    expiresAt,
+  });
+  await sendSmsOtp({ phone: normalized, code, purpose: 'VERIFY_PHONE' });
+  return {
+    phone: normalized,
+    expiresInMinutes: env.OTP_EXPIRY_MINUTES,
+    ...(env.NODE_ENV === 'development' || String(env.OTP_PROVIDER).toLowerCase() === 'test'
+      ? { devOtp: code }
+      : {}),
+  };
+}
+
+export async function confirmPropertyMobileOtp({ organizationId, propertyId, phone, code }) {
+  const property = await Property.findOne({ _id: propertyId, organization: organizationId });
+  if (!property) throw notFound('Property not found');
+  const normalized = normalizeIndianPhone(phone);
+  const cleanCode = String(code || '').trim();
+  const otpDoc = await OtpVerification.findOne({
+    identifier: normalized,
+    purpose: 'VERIFY_PHONE',
+    verifiedAt: null,
+  })
+    .select('+otpHash')
+    .sort({ createdAt: -1 });
+  if (!otpDoc || otpDoc.expiresAt < new Date()) {
+    throw badRequest('OTP expired or not found. Please request a new OTP.', 'OTP_EXPIRED');
+  }
+  if (otpDoc.attempts >= otpDoc.maxAttempts) {
+    throw badRequest('Too many invalid OTP attempts. Please request a new OTP.', 'OTP_MAX_ATTEMPTS');
+  }
+  if (otpDoc.otpHash !== hashToken(`${normalized}:${cleanCode}`)) {
+    otpDoc.attempts += 1;
+    await otpDoc.save();
+    throw badRequest('Invalid OTP code', 'INVALID_OTP');
+  }
+  otpDoc.verifiedAt = new Date();
+  await otpDoc.save();
+  property.contactPhoneMasked = normalized;
+  property.contactPhonePrivate = normalized;
+  property.mobileVerified = true;
+  property.mobileVerifiedAt = new Date();
+  await property.save();
+  return {
+    verified: true,
+    phone: normalized,
+    mobileVerifiedAt: property.mobileVerifiedAt,
+    property: {
+      _id: property._id,
+      mobileVerified: true,
+      mobileVerifiedAt: property.mobileVerifiedAt,
+    },
+  };
+}
+
+export async function deleteOwnerProperty({ organizationId, propertyId, actorId, req }) {
+  const property = await Property.findOne({ _id: propertyId, organization: organizationId });
+  if (!property) throw notFound('Property not found');
+  if (property.status === 'DELETED') {
+    return { deleted: true, propertyId: property._id };
+  }
+
+  const now = new Date();
+  const [activeStaysCount, activeHoldsCount] = await Promise.all([
+    Stay.countDocuments({
+      property: property._id,
+      status: { $in: ['ACTIVE', 'NOTICE_PERIOD'] },
+    }),
+    BookingHold.countDocuments({
+      property: property._id,
+      status: 'ACTIVE',
+      expiresAt: { $gt: now },
+    }),
+  ]);
+
+  if (activeStaysCount > 0 || activeHoldsCount > 0) {
+    const reasons = [];
+    if (activeStaysCount > 0) reasons.push(`${activeStaysCount} active resident${activeStaysCount === 1 ? '' : 's'}`);
+    if (activeHoldsCount > 0) reasons.push(`${activeHoldsCount} active hold${activeHoldsCount === 1 ? '' : 's'}`);
+    throw conflict(
+      `Cannot delete ${property.name} while it has ${reasons.join(' and ')}. Check out residents and resolve holds first.`,
+      'PROPERTY_HAS_ACTIVE_RECORDS'
+    );
+  }
+
+  property.status = 'DELETED';
+  property.isPublished = false;
+  property.deletedAt = now;
+  property.deletedBy = actorId || null;
+  await property.save();
+
+  await recordAudit({
+    req,
+    actorId,
+    organizationId,
+    propertyId: property._id,
+    action: 'PROPERTY_DELETED',
+    resourceType: 'Property',
+    resourceId: property._id,
+    changes: { name: property.name, softDeleted: true },
+  });
+
+  return { deleted: true, propertyId: property._id };
+}
+
 export async function listOwnerBookings(tenant, query = {}) {
   const filter = buildPropertyScopeFilter(tenant);
   if (query.status) filter.status = query.status;
 
-  return Booking.find(filter)
+  const bookings = await Booking.find(filter)
     .populate('property', 'name city locality')
     .populate('room', 'roomNumber sharingType')
     .populate('bed', 'bedNumber monthlyRentPaise')
     .populate('customer', 'fullName email phone')
     .sort({ createdAt: -1 })
     .lean();
+
+  const bookingIds = bookings.map((b) => b._id);
+  const propIds = Array.from(new Set(bookings.map((b) => String(b.property?._id || b.property)).filter(Boolean)));
+  const [payments, deposits, subChecks] = await Promise.all([
+    bookingIds.length
+      ? Payment.find({ booking: { $in: bookingIds }, status: PAYMENT_STATUS.PAID })
+          .select('booking purpose amountPaise')
+          .lean()
+      : Promise.resolve([]),
+    bookingIds.length
+      ? Deposit.find({ booking: { $in: bookingIds }, status: 'HELD' })
+          .select('booking amountHeldPaise')
+          .lean()
+      : Promise.resolve([]),
+    Promise.all(
+      propIds.map(async (pid) => {
+        const sub = await getEffectivePropertySubscription(tenant.organizationId, pid);
+        return [pid, Boolean(sub?.plan?.entitlements?.myStay)];
+      })
+    ),
+  ]);
+
+  const myStayByProp = new Map(subChecks);
+  const payByBooking = new Map();
+  for (const p of payments) {
+    const bid = String(p.booking);
+    const entry = payByBooking.get(bid) || { advance: 0, deposit: 0, rent: 0 };
+    if (p.purpose === 'BOOKING_ADVANCE') entry.advance += p.amountPaise || 0;
+    else if (p.purpose === 'SECURITY_DEPOSIT') entry.deposit += p.amountPaise || 0;
+    else if (p.purpose === 'RENT_INVOICE') entry.rent += p.amountPaise || 0;
+    payByBooking.set(bid, entry);
+  }
+  const depByBooking = new Map();
+  for (const d of deposits) {
+    const bid = String(d.booking);
+    depByBooking.set(bid, (depByBooking.get(bid) || 0) + (d.amountHeldPaise || 0));
+  }
+
+  return bookings.map((b) => {
+    const bid = String(b._id);
+    const pid = String(b.property?._id || b.property || '');
+    const paid = payByBooking.get(bid) || { advance: 0, deposit: 0, rent: 0 };
+    const advDue = b.pricing?.bookingAdvancePaise || 0;
+    const depDue = b.pricing?.securityDepositPaise || 0;
+    const rentDue = b.pricing?.monthlyRentPaise || 0;
+    const depReceived = Math.max(paid.deposit, depByBooking.get(bid) || 0);
+    const statusOf = (due, recv) =>
+      due <= 0 ? 'NOT_REQUIRED' : recv >= due ? 'RECEIVED' : recv > 0 ? 'PARTIAL' : 'PENDING';
+
+    return {
+      ...b,
+      myStayEligible: Boolean(myStayByProp.get(pid)),
+      paymentBreakdown: {
+        advance: { amountPaise: advDue, paidPaise: paid.advance, status: statusOf(advDue, paid.advance) },
+        deposit: { amountPaise: depDue, paidPaise: depReceived, status: statusOf(depDue, depReceived) },
+        rent: { amountPaise: rentDue, paidPaise: paid.rent, status: statusOf(rentDue, paid.rent) },
+        ownerRecordedOnly: true,
+      },
+    };
+  });
 }
 
 export async function listOwnerResidents(tenant, query = {}) {
@@ -1190,14 +1577,14 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
     billingMonthFilter = fmtYM(start);
   }
 
-  const propFilter = { organization: tenant.organizationId, status: { $ne: 'INACTIVE' } };
+  const propFilter = { organization: tenant.organizationId, status: { $nin: ['INACTIVE', 'DELETED'] } };
   if (tenant.propertyId) propFilter._id = tenant.propertyId;
   else if (tenant.allowedPropertyIds) propFilter._id = { $in: tenant.allowedPropertyIds };
 
   const properties = await Property.find(propFilter).sort({ createdAt: -1 }).lean();
   const propertyIds = properties.map((p) => p._id);
 
-  const [beds, invoices, payments, expenses, deposits, commissions] = await Promise.all([
+  const [beds, invoices, payments, expenses, deposits, commissions, activeBookings] = await Promise.all([
     Bed.find({ property: { $in: propertyIds } }).select('property status').lean(),
     RentInvoice.find({
       property: { $in: propertyIds },
@@ -1211,7 +1598,7 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
       status: PAYMENT_STATUS.PAID,
       paidAt: { $gte: start, $lt: end },
     })
-      .select('property amountPaise')
+      .select('property amountPaise purpose')
       .lean(),
     Expense.find({
       property: { $in: propertyIds },
@@ -1225,10 +1612,25 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
     Commission.find({ organization: tenant.organizationId, status: { $ne: 'SETTLED' } })
       .select('netCommissionPaise')
       .lean(),
+    Booking.find({
+      property: { $in: propertyIds },
+      status: { $in: [BOOKING_STATUS.APPROVED, BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+    })
+      .select('pricing')
+      .lean(),
   ]);
 
   const rentBilledPaise = invoices.reduce((s, i) => s + (i.totalAmountPaise || 0), 0);
-  const rentCollectedPaise = payments.reduce((s, p) => s + (p.amountPaise || 0), 0);
+  // Strictly separate Rent vs Advance vs Security Deposit!
+  const rentCollectedPaise = payments
+    .filter((p) => p.purpose === 'RENT_INVOICE')
+    .reduce((s, p) => s + (p.amountPaise || 0), 0);
+  const advanceCollectedPaise = payments
+    .filter((p) => p.purpose === 'BOOKING_ADVANCE')
+    .reduce((s, p) => s + (p.amountPaise || 0), 0);
+  const depositCollectedPaise = payments
+    .filter((p) => p.purpose === 'SECURITY_DEPOSIT')
+    .reduce((s, p) => s + (p.amountPaise || 0), 0);
   const collectionPercent =
     rentBilledPaise > 0 ? Math.min(100, Math.round((rentCollectedPaise / rentBilledPaise) * 100)) : 0;
   const outstandingRentPaise = invoices.reduce((s, i) => s + (i.balanceAmountPaise || 0), 0);
@@ -1245,17 +1647,26 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
     .reduce((s, e) => s + (e.amountPaise || 0), 0);
 
   const depositsHeldPaise = deposits.reduce((s, d) => s + (d.amountHeldPaise || 0), 0);
+  const advancePendingPaise = activeBookings.reduce((sum, b) => {
+    const adv = b.pricing?.bookingAdvancePaise || 0;
+    const paid = Math.min(adv, b.pricing?.paidPaise || 0);
+    return sum + Math.max(0, adv - paid);
+  }, 0);
+  const depositPendingPaise = Math.max(
+    0,
+    activeBookings.reduce((s, b) => s + (b.pricing?.securityDepositPaise || 0), 0) - depositsHeldPaise
+  );
   const commissionLiabilityPaise = commissions.reduce(
     (s, c) => s + (c.netCommissionPaise || 0),
     0
   );
   const netOperatingSurplusPaise = rentCollectedPaise - operatingExpensesPaise;
 
-  const totalBeds = beds.length;
-  const occupiedBeds = beds.filter((b) =>
-    [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)
-  ).length;
-  const occupancyPercent = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+  const bedCountMap = groupBedCountsByProperty(beds, properties);
+  const overallBedCounts = mergeBedCounts(Array.from(bedCountMap.values()));
+  const totalBeds = overallBedCounts.total;
+  const occupiedBeds = overallBedCounts.occupied;
+  const occupancyPercent = overallBedCounts.occupancyPercent;
 
   const expByCategory = new Map();
   for (const e of expenses) {
@@ -1274,12 +1685,9 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
 
   const propertyBreakdown = properties.map((p) => {
     const pid = String(p._id);
-    const pBeds = beds.filter((b) => String(b.property) === pid);
-    const pOccupied = pBeds.filter((b) =>
-      [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)
-    ).length;
+    const bc = bedCountMap.get(pid) || summarizeBedCounts([], p);
     const pCollected = payments
-      .filter((pay) => String(pay.property) === pid)
+      .filter((pay) => String(pay.property) === pid && pay.purpose === 'RENT_INVOICE')
       .reduce((s, pay) => s + (pay.amountPaise || 0), 0);
     const pExpenses = expenses
       .filter((exp) => String(exp.property) === pid)
@@ -1291,8 +1699,13 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
       locality: p.locality,
       isLive: Boolean(p.isVerified && p.isPublished),
       verificationStatus: p.verificationStatus,
-      occupiedBeds: pOccupied,
-      totalBeds: pBeds.length,
+      occupiedBeds: bc.occupied,
+      bookedBeds: bc.booked,
+      onHoldBeds: bc.onHold,
+      availableBeds: bc.vacant,
+      blockedBeds: bc.blocked,
+      totalBeds: bc.total,
+      bedCounts: bc,
       collectedPaise: pCollected,
       expensesPaise: pExpenses,
       surplusPaise: pCollected - pExpenses,
@@ -1305,6 +1718,8 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
     summary: {
       rentBilledPaise,
       rentCollectedPaise,
+      advanceCollectedPaise,
+      depositCollectedPaise,
       collectionPercent,
       outstandingRentPaise,
       outstandingResidentsCount,
@@ -1314,8 +1729,30 @@ export async function getOwnerFinanceOverview(tenant, query = {}) {
       depositsHeldPaise,
       commissionLiabilityPaise,
       netOperatingSurplusPaise,
+      moneyBreakdown: {
+        rent: {
+          billedPaise: rentBilledPaise,
+          receivedPaise: rentCollectedPaise,
+          pendingPaise: outstandingRentPaise,
+        },
+        advance: {
+          receivedPaise: advanceCollectedPaise,
+          pendingPaise: advancePendingPaise,
+        },
+        deposit: {
+          receivedPaise: depositCollectedPaise,
+          heldPaise: depositsHeldPaise,
+          pendingPaise: depositPendingPaise,
+        },
+        ownerRecordedOnly: true,
+      },
       totalBeds,
       occupiedBeds,
+      bookedBeds: overallBedCounts.booked,
+      onHoldBeds: overallBedCounts.onHold,
+      availableBeds: overallBedCounts.vacant,
+      blockedBeds: overallBedCounts.blocked,
+      bedCounts: overallBedCounts,
       occupancyPercent,
     },
     expenseBreakdown,
@@ -1915,7 +2352,7 @@ export async function markOwnerNotificationRead(userId, notificationId) {
 }
 
 export async function getOwnerVacancyOverview(tenant) {
-  const propFilter = { organization: tenant.organizationId, status: { $ne: 'INACTIVE' } };
+  const propFilter = { organization: tenant.organizationId, status: { $nin: ['INACTIVE', 'DELETED'] } };
   if (tenant.propertyId) propFilter._id = tenant.propertyId;
   else if (tenant.allowedPropertyIds) propFilter._id = { $in: tenant.allowedPropertyIds };
 
@@ -1928,9 +2365,9 @@ export async function getOwnerVacancyOverview(tenant) {
   ]);
 
   const roomMap = new Map(rooms.map((r) => [String(r._id), r]));
-  const blockedExcludedCount = beds.filter((b) =>
-    [BED_STATUS.MAINTENANCE, BED_STATUS.BLOCKED].includes(b.status)
-  ).length;
+  const bedCountMap = groupBedCountsByProperty(beds, properties);
+  const overallBedCounts = mergeBedCounts(Array.from(bedCountMap.values()));
+  const blockedExcludedCount = overallBedCounts.blocked;
 
   const excludedProperties = properties
     .filter((p) => !(p.isVerified && p.isPublished))
@@ -1943,9 +2380,7 @@ export async function getOwnerVacancyOverview(tenant) {
 
   const propertyStats = properties.map((p) => {
     const pBeds = beds.filter((b) => String(b.property) === String(p._id));
-    const occCount = pBeds.filter((b) =>
-      [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)
-    ).length;
+    const bc = bedCountMap.get(String(p._id)) || summarizeBedCounts([], p);
     const pVacantBeds = pBeds
       .filter((b) => b.status === BED_STATUS.AVAILABLE)
       .map((b) => ({
@@ -1965,10 +2400,14 @@ export async function getOwnerVacancyOverview(tenant) {
       locality: p.locality,
       city: p.city,
       isLive: Boolean(p.isVerified && p.isPublished),
-      totalBeds: pBeds.length,
-      occupiedCount: occCount,
-      vacantCount: pVacantBeds.length,
-      occupancyPercent: pBeds.length ? Math.round((occCount / pBeds.length) * 100) : 0,
+      totalBeds: bc.total,
+      occupiedCount: bc.occupied,
+      bookedCount: bc.booked,
+      onHoldCount: bc.onHold,
+      blockedCount: bc.blocked,
+      vacantCount: bc.vacant,
+      bedCounts: bc,
+      occupancyPercent: bc.occupancyPercent,
       potentialMonthlyPaise,
       vacantBeds: pVacantBeds,
     };
@@ -1993,6 +2432,7 @@ export async function getOwnerVacancyOverview(tenant) {
     vacantBeds,
     propertyStats,
     excludedProperties,
+    bedCounts: overallBedCounts,
     totalRentableVacant,
     totalPotentialMonthlyPaise,
     blockedExcludedCount,

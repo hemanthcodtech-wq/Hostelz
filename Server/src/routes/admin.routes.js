@@ -13,6 +13,7 @@ import {
   adminGenerateCommissionInvoiceCtrl,
   adminInventoryCtrl,
   adminLeadsListCtrl,
+  adminLiveComplianceAuditCtrl,
   adminModerateReviewCtrl,
   adminModerationDecideCtrl,
   adminModerationListCtrl,
@@ -75,6 +76,7 @@ router.get('/admin/reports/:resource', ...adminGuard, adminExportReportCtrl);
 router.post('/admin/verifications/:verificationId/decide', ...adminGuard, adminVerifyPropertyCtrl);
 router.patch('/admin/organizations/:organizationId', ...adminGuard, adminUpdateOrganizationStatusCtrl);
 router.patch('/admin/brands/:brandId', ...adminGuard, adminUpdateBrandCtrl);
+router.get('/admin/properties/compliance-audit', ...adminGuard, adminLiveComplianceAuditCtrl);
 router.patch('/admin/properties/:propertyId', ...adminGuard, adminUpdatePropertyStatusCtrl);
 router.patch('/admin/residents/:residentId/access', ...adminGuard, adminUpdateResidentAccessCtrl);
 router.patch('/admin/users/:userId/status', ...adminGuard, adminSuspendUserCtrl);

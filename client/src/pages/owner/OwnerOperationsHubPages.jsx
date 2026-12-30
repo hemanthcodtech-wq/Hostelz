@@ -115,6 +115,33 @@ export function OwnerCheckInsPage() {
     const name = b.residentDetails?.fullName || b.customer?.fullName || 'Guest';
     const phone = b.residentDetails?.phone || b.customer?.phone || '';
     const isPaid = b.paymentStatus === 'PAID' || b.paymentPolicy === 'PAY_AT_PROPERTY';
+    const pb = b.paymentBreakdown || {};
+    const rows = [
+      {
+        label: 'Booking advance',
+        amountPaise: pb.advance?.amountPaise ?? b.pricing?.bookingAdvancePaise ?? 0,
+        status: pb.advance?.status || (b.pricing?.bookingAdvancePaise ? 'PENDING' : 'NOT_REQUIRED'),
+      },
+      {
+        label: 'Security deposit',
+        amountPaise: pb.deposit?.amountPaise ?? b.pricing?.securityDepositPaise ?? 0,
+        status: pb.deposit?.status || (b.pricing?.securityDepositPaise ? 'PENDING' : 'NOT_REQUIRED'),
+      },
+      {
+        label: 'Monthly rent',
+        amountPaise: pb.rent?.amountPaise ?? b.pricing?.monthlyRentPaise ?? 0,
+        status: pb.rent?.status || 'PENDING',
+      },
+    ];
+    const badgeLabel = (st) =>
+      st === 'RECEIVED'
+        ? 'Received'
+        : st === 'PARTIAL'
+          ? 'Partial'
+          : st === 'NOT_REQUIRED'
+            ? 'Not required'
+            : 'Pending';
+    const myStayEligible = Boolean(b.myStayEligible);
     return (
       <article
         key={b._id}
@@ -167,20 +194,27 @@ export function OwnerCheckInsPage() {
           </div>
         </div>
 
-        {/* Readiness Checklist */}
+        {/* Separate Payment Breakdown Checklist */}
         <ul className="flex flex-col gap-1.5 text-xs">
-          <li className="flex items-center justify-between gap-2">
-            <span
-              className={`inline-flex items-center gap-2 ${
-                isPaid ? 'text-[#006A62]' : 'text-[#B42318]'
-              }`}
-            >
-              {isPaid ? <Check className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-              <span>
-                Payment — {isPaid ? (b.paymentPolicy === 'PAY_AT_PROPERTY' ? 'Pay at property' : 'Paid') : 'Pending'}
-              </span>
-            </span>
-            {!isPaid && (
+          {rows.map((r) => {
+            const done = r.status === 'RECEIVED' || r.status === 'NOT_REQUIRED';
+            return (
+              <li key={r.label} className="flex items-center justify-between gap-2">
+                <span
+                  className={`inline-flex items-center gap-2 ${
+                    done ? 'text-[#006A62]' : 'text-[#79510E]'
+                  }`}
+                >
+                  {done ? <Check className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                  <span>
+                    {r.label}: <strong className="tabular-nums">{formatINR(r.amountPaise)}</strong> — {badgeLabel(r.status)}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+          {!isPaid && (
+            <li className="flex justify-end">
               <button
                 type="button"
                 onClick={() => openPayment(b)}
@@ -188,8 +222,8 @@ export function OwnerCheckInsPage() {
               >
                 Record payment
               </button>
-            )}
-          </li>
+            </li>
+          )}
           <li className="flex items-center gap-2 text-[#006A62]">
             <Check className="w-4 h-4 shrink-0" />
             <span>Bed — Ready ({b.bed?.bedNumber || 'Assigned'})</span>
@@ -197,7 +231,9 @@ export function OwnerCheckInsPage() {
         </ul>
 
         <p className="text-[11px] text-[#52655F]">
-          My Stay will be activated automatically once checked in.
+          {myStayEligible
+            ? 'Records entered by owner · My Stay activates automatically after check-in.'
+            : 'Records entered by owner · My Stay is available on the Elite plan.'}
         </p>
 
         <div className="flex items-center gap-2 pt-0.5">
@@ -211,7 +247,7 @@ export function OwnerCheckInsPage() {
               className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Check in &amp; activate My Stay
+              {myStayEligible ? 'Check in & activate My Stay' : 'Check in resident'}
             </button>
           ) : (
             <button

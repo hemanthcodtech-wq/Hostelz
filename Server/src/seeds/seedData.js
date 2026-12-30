@@ -1258,7 +1258,18 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     verificationStatus: 'PENDING',
     isPublished: false,
     isDemoListing: true,
-    images: [{ url: '/images/room-colive.jpg', isPrimary: true }],
+    mobileVerified: true,
+    mobileVerifiedAt: new Date(),
+    totalBedsCount: 10,
+    availableBedsCount: 10,
+    contactPhoneMasked: '+91 98480 12345',
+    contactPhonePrivate: '+919848012345',
+    images: [
+      { url: '/images/room-colive.jpg', isPrimary: true, caption: 'Suite' },
+      { url: '/images/building-hero.jpg', isPrimary: false, caption: 'Exterior' },
+      { url: '/images/dining-hall.jpg', isPrimary: false, caption: 'Dining' },
+      { url: '/images/study-lounge.jpg', isPrimary: false, caption: 'Lounge' },
+    ],
   });
 
   await PropertyVerification.create({

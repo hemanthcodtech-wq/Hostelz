@@ -8,9 +8,20 @@ const propertyVerificationSchema = new mongoose.Schema(
     documents: [
       {
         docType: { type: String, required: true },
-        url: { type: String, required: true },
+        url: { type: String, default: '' },
         key: { type: String, default: '' },
+        assetId: { type: mongoose.Schema.Types.ObjectId, ref: 'MediaAsset', default: null },
         verified: { type: Boolean, default: false },
+      },
+    ],
+    visitInspectorName: { type: String, default: '' },
+    visitDate: { type: Date, default: null },
+    visitPhotos: [
+      {
+        url: { type: String, default: '' },
+        key: { type: String, default: '' },
+        assetId: { type: mongoose.Schema.Types.ObjectId, ref: 'MediaAsset', default: null },
+        caption: { type: String, default: '' },
       },
     ],
     notes: { type: String, default: '' },

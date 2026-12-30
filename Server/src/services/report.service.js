@@ -10,6 +10,7 @@ import Commission from '../models/Commission.js';
 import Deposit from '../models/Deposit.js';
 import Receipt from '../models/Receipt.js';
 import OrganizationMembership from '../models/OrganizationMembership.js';
+import { BED_BUCKET_LABELS, classifyBedStatus } from '../utils/bedCounts.js';
 import { paiseToRupees } from '../utils/format.js';
 import { badRequest, forbidden, notFound } from '../utils/ApiError.js';
 
@@ -29,6 +30,7 @@ export async function getOwnerReportRows(tenant, reportType, options = {}) {
         BedNumber: b.bedNumber,
         MonthlyRentINR: paiseToRupees(b.monthlyRentPaise),
         Status: b.status,
+        UnifiedStatus: BED_BUCKET_LABELS[classifyBedStatus(b.status)],
       }));
     }
     case 'bookings': {

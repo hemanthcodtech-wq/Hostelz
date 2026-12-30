@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createReviewCtrl,
   homeCtrl,
+  listPublicAmenitiesCtrl,
   listPublicOffersAndCouponsCtrl,
   listPublicPlansCtrl,
   listSavedPropertiesCtrl,
@@ -23,6 +24,7 @@ router.get('/properties/:slugOrId', optionalAuth, propertyDetailsCtrl);
 router.get('/offers', listPublicOffersAndCouponsCtrl);
 router.get('/coupons', listPublicOffersAndCouponsCtrl);
 router.get('/plans', listPublicPlansCtrl);
+router.get('/amenities', listPublicAmenitiesCtrl);
 router.post('/reviews', requireAuth, createReviewCtrl);
 
 export default router;

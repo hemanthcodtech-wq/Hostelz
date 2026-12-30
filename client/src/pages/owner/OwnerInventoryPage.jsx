@@ -20,7 +20,8 @@ import {
 } from '../../components/owner/OwnerStitchUI';
 
 function mapBedCategory(status) {
-  if (status === 'OCCUPIED' || status === 'NOTICE_PERIOD' || status === 'CONFIRMED') return 'occupied';
+  if (status === 'OCCUPIED' || status === 'NOTICE_PERIOD') return 'occupied';
+  if (status === 'CONFIRMED') return 'booked';
   if (status === 'AVAILABLE') return 'vacant';
   if (status === 'HELD' || status === 'PENDING_APPROVAL') return 'hold';
   return 'blocked';
@@ -74,6 +75,20 @@ export default function OwnerInventoryPage() {
     capacity: 2,
     baseRentRupees: 8500,
   });
+  const [bulkForm, setBulkForm] = useState({
+    floorId: '',
+    buildingName: 'Main Block',
+    buildingCode: 'MAIN',
+    floorNumber: 1,
+    floorLabel: '1st Floor',
+    roomPrefix: '',
+    startNumber: 101,
+    endNumber: 110,
+    sharingType: 'DOUBLE',
+    capacity: 2,
+    baseRentRupees: 7500,
+    depositRupees: 7500,
+  });
 
   const [prevActivePropId, setPrevActivePropId] = useState(activePropId);
   if (activePropId !== prevActivePropId) {
@@ -114,6 +129,18 @@ export default function OwnerInventoryPage() {
     onSuccess: () => {
       toast.success('Room & individual beds created!');
       setRoomForm((prev) => ({ ...prev, roomNumber: '' }));
+      setAddSheetOpen(false);
+      invalidateInv();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const bulkCreateMut = useMutation({
+    mutationFn: (payload) => ownerService.bulkCreateRooms(activePropId, payload),
+    onSuccess: (data) => {
+      const roomsMade = data?.createdRoomsCount ?? data?.rooms?.length ?? 0;
+      const bedsMade = data?.createdBedsCount ?? data?.beds?.length ?? 0;
+      toast.success(`Created ${roomsMade} rooms & ${bedsMade} beds!`);
       setAddSheetOpen(false);
       invalidateInv();
     },
@@ -170,14 +197,15 @@ export default function OwnerInventoryPage() {
       acc[cat] += 1;
       return acc;
     },
-    { occupied: 0, vacant: 0, hold: 0, blocked: 0 }
+    { occupied: 0, booked: 0, hold: 0, vacant: 0, blocked: 0 }
   );
 
   const filterItems = [
     { key: 'all', label: 'All', count: scopedBeds.length },
     { key: 'occupied', label: 'Occupied', count: statusCounts.occupied, dotClass: 'bg-[#008B80]' },
-    { key: 'vacant', label: 'Vacant', count: statusCounts.vacant, dotClass: 'bg-[#02D8B4]' },
+    { key: 'booked', label: 'Booked', count: statusCounts.booked, dotClass: 'bg-[#0F766E]' },
     { key: 'hold', label: 'On hold', count: statusCounts.hold, dotClass: 'bg-[#79510E]' },
+    { key: 'vacant', label: 'Vacant', count: statusCounts.vacant, dotClass: 'bg-[#02D8B4]' },
     { key: 'blocked', label: 'Blocked', count: statusCounts.blocked, dotClass: 'bg-[#52655F]' },
   ];
 
@@ -384,7 +412,12 @@ export default function OwnerInventoryPage() {
                     let statusText = 'Occupied';
                     let statusTextClass = 'text-[#006A62]';
 
-                    if (cat === 'vacant') {
+                    if (cat === 'booked') {
+                      tileClass =
+                        'bg-[#CCFBF1]/60 border border-[#0F766E]/40 border-l-4 border-l-[#0F766E] hover:bg-[#CCFBF1]';
+                      statusText = 'Booked';
+                      statusTextClass = 'text-[#0F766E]';
+                    } else if (cat === 'vacant') {
                       tileClass =
                         'bg-[#E6F7F2] border border-dashed border-[#008B80] hover:bg-[#D2E7DF]';
                       statusText = 'Vacant';
@@ -689,17 +722,18 @@ export default function OwnerInventoryPage() {
         maxWidth="max-w-md"
       >
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-3 gap-1.5 bg-[#F8FAF9] p-1 rounded-xl border border-[#DEE5E1]">
+          <div className="grid grid-cols-4 gap-1 bg-[#F8FAF9] p-1 rounded-xl border border-[#DEE5E1]">
             {[
               { key: 'building', label: 'Building' },
               { key: 'floor', label: 'Floor' },
-              { key: 'room', label: 'Room & beds' },
+              { key: 'room', label: '1 room' },
+              { key: 'bulk', label: 'Bulk add' },
             ].map((m) => (
               <button
                 key={m.key}
                 type="button"
                 onClick={() => setAddMode(m.key)}
-                className={`min-h-[38px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                className={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                   addMode === m.key
                     ? 'bg-[#006A62] text-white'
                     : 'text-[#52655F] hover:text-[#06281F]'
@@ -864,7 +898,7 @@ export default function OwnerInventoryPage() {
                     onChange={(e) => setRoomForm({ ...roomForm, sharingType: e.target.value })}
                     className="min-h-[42px] px-2 rounded-lg border border-[#DEE5E1] text-xs text-[#06281F] bg-white focus:outline-none focus:border-[#006A62]"
                   >
-                    {['SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD'].map((s) => (
+                    {['SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD', 'FIVE', 'SIX', 'EIGHT_PLUS'].map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -876,7 +910,7 @@ export default function OwnerInventoryPage() {
                   <input
                     type="number"
                     min={1}
-                    max={10}
+                    max={20}
                     value={roomForm.capacity}
                     onChange={(e) => setRoomForm({ ...roomForm, capacity: e.target.value })}
                     className="min-h-[42px] px-2.5 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
@@ -903,6 +937,189 @@ export default function OwnerInventoryPage() {
               </button>
             </form>
           )}
+
+          {addMode === 'bulk' && (() => {
+            const startN = Number(bulkForm.startNumber || 0);
+            const endN = Number(bulkForm.endNumber || 0);
+            const cap = Number(bulkForm.capacity || 0);
+            const roomCount = Number.isInteger(startN) && Number.isInteger(endN) && endN >= startN
+              ? endN - startN + 1
+              : 0;
+            const totalNewBeds = roomCount * Math.max(0, cap);
+            const prefix = bulkForm.roomPrefix.trim();
+            return (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const payload = {
+                    roomPrefix: prefix,
+                    startNumber: startN,
+                    endNumber: endN,
+                    sharingType: bulkForm.sharingType,
+                    capacity: cap,
+                    baseRentPaise: Math.round(Number(bulkForm.baseRentRupees || 0) * 100),
+                    depositPaise: Math.round(Number(bulkForm.depositRupees || 0) * 100),
+                  };
+                  const chosenFloor = bulkForm.floorId || floors[0]?._id;
+                  if (chosenFloor) {
+                    payload.floorId = chosenFloor;
+                  } else {
+                    payload.buildingName = bulkForm.buildingName.trim() || 'Main Block';
+                    payload.buildingCode = bulkForm.buildingCode.trim() || 'MAIN';
+                    payload.floorNumber = Number(bulkForm.floorNumber || 1);
+                    payload.floorLabel = bulkForm.floorLabel.trim() || `Floor ${bulkForm.floorNumber || 1}`;
+                  }
+                  bulkCreateMut.mutate(payload);
+                }}
+                className="space-y-3 text-xs"
+              >
+                {floors.length > 0 ? (
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">Floor</span>
+                    <select
+                      value={bulkForm.floorId || floors[0]?._id || ''}
+                      onChange={(e) => setBulkForm({ ...bulkForm, floorId: e.target.value })}
+                      className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] bg-white focus:outline-none focus:border-[#006A62]"
+                    >
+                      {floors.map((f) => (
+                        <option key={f._id} value={f._id}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[#52655F] font-medium">Block name (auto-created)</span>
+                      <input
+                        value={bulkForm.buildingName}
+                        onChange={(e) => setBulkForm({ ...bulkForm, buildingName: e.target.value })}
+                        className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[#52655F] font-medium">Floor label</span>
+                      <input
+                        value={bulkForm.floorLabel}
+                        onChange={(e) => setBulkForm({ ...bulkForm, floorLabel: e.target.value })}
+                        className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">Prefix</span>
+                    <input
+                      placeholder="e.g. A-"
+                      value={bulkForm.roomPrefix}
+                      onChange={(e) => setBulkForm({ ...bulkForm, roomPrefix: e.target.value })}
+                      className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">Start #</span>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={bulkForm.startNumber}
+                      onChange={(e) => setBulkForm({ ...bulkForm, startNumber: e.target.value })}
+                      className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs tabular-nums"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">End #</span>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={bulkForm.endNumber}
+                      onChange={(e) => setBulkForm({ ...bulkForm, endNumber: e.target.value })}
+                      className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">Sharing</span>
+                    <select
+                      value={bulkForm.sharingType}
+                      onChange={(e) => setBulkForm({ ...bulkForm, sharingType: e.target.value })}
+                      className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] bg-white text-xs"
+                    >
+                      {['SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD', 'FIVE', 'SIX', 'EIGHT_PLUS'].map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">Beds per room</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      required
+                      value={bulkForm.capacity}
+                      onChange={(e) => setBulkForm({ ...bulkForm, capacity: e.target.value })}
+                      className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">Rent per bed (₹/mo)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={bulkForm.baseRentRupees}
+                      onChange={(e) => setBulkForm({ ...bulkForm, baseRentRupees: e.target.value })}
+                      className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs tabular-nums"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[#52655F] font-medium">Deposit per bed (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={bulkForm.depositRupees}
+                      onChange={(e) => setBulkForm({ ...bulkForm, depositRupees: e.target.value })}
+                      className="min-h-[40px] px-2.5 rounded-lg border border-[#DEE5E1] text-xs tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] p-3 text-[11px] text-[#06281F]">
+                  {roomCount > 0 && roomCount <= 100 ? (
+                    <>
+                      Preview: <strong>Rooms {prefix}{startN}–{prefix}{endN}</strong> →{' '}
+                      <span className="tabular-nums font-semibold">{roomCount} rooms × {cap} beds = {totalNewBeds} beds</span>
+                    </>
+                  ) : (
+                    <span className="text-[#79510E]">Enter a valid room range (1 to 100 rooms at a time).</span>
+                  )}
+                  <div className="text-[#52655F] mt-1">
+                    Room &amp; bed management requires Plus plan or higher (Start plan uses total/vacant counts).
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={bulkCreateMut.isPending || roomCount < 1 || roomCount > 100}
+                  className="w-full min-h-[46px] rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+                >
+                  {bulkCreateMut.isPending
+                    ? 'Creating rooms...'
+                    : `Create ${roomCount} rooms (${totalNewBeds} beds)`}
+                </button>
+              </form>
+            );
+          })()}
         </div>
       </OwnerSheet>
     </div>

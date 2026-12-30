@@ -71,12 +71,12 @@ export function AdminInventoryMonitorPage() {
   if (q.isLoading) return <PageSkeleton rows={4} />;
   const { properties = [], rooms = [], beds = [], cities = [], summary = {}, dataHealth = {} } = q.data || {};
 
-  const totalLive = summary.totalLiveBeds ?? beds.length;
-  const occupiedCount = (summary.occupied ?? 0) + (summary.noticePeriod ?? 0);
-  const vacantCount = summary.vacant ?? 0;
-  const bookedCount = summary.booked ?? 0;
-  const holdCount = summary.onHold ?? 0;
-  const blockedCount = summary.blocked ?? 0;
+  const totalLive = summary.bedCounts?.total ?? summary.totalLiveBeds ?? beds.length;
+  const occupiedCount = summary.bedCounts?.occupied ?? summary.occupied ?? 0;
+  const vacantCount = summary.bedCounts?.vacant ?? summary.vacant ?? 0;
+  const bookedCount = summary.bedCounts?.booked ?? summary.booked ?? 0;
+  const holdCount = summary.bedCounts?.onHold ?? summary.onHold ?? 0;
+  const blockedCount = summary.bedCounts?.blocked ?? summary.blocked ?? 0;
   const barDenom = Math.max(1, totalLive);
 
   const visibleIssues = (dataHealth.issues || []).filter((i) => !resolvedIds[i.id]);
@@ -256,9 +256,13 @@ export function AdminInventoryMonitorPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {filteredProperties.map((p) => {
           const pBeds = beds.filter((b) => String(b.property) === String(p._id));
-          const occ = pBeds.filter((b) => b.status === 'OCCUPIED').length;
-          const vac = pBeds.filter((b) => b.status === 'AVAILABLE').length;
-          const notice = pBeds.filter((b) => b.status === 'NOTICE_PERIOD').length;
+          const bc = p.bedCounts || {};
+          const total = bc.total ?? pBeds.length;
+          const occ = bc.occupied ?? pBeds.filter((b) => b.status === 'OCCUPIED' || b.status === 'NOTICE_PERIOD').length;
+          const booked = bc.booked ?? pBeds.filter((b) => b.status === 'CONFIRMED').length;
+          const hold = bc.onHold ?? pBeds.filter((b) => ['HELD', 'PENDING_APPROVAL'].includes(b.status)).length;
+          const vac = bc.vacant ?? pBeds.filter((b) => b.status === 'AVAILABLE').length;
+          const blk = bc.blocked ?? pBeds.filter((b) => ['MAINTENANCE', 'BLOCKED'].includes(b.status)).length;
           const isLive = p.isPublished && p.isVerified && p.status === 'ACTIVE';
 
           return (
@@ -274,7 +278,7 @@ export function AdminInventoryMonitorPage() {
                     {p.name}
                   </h3>
                   <p className="text-xs text-[#52655F] tabular-nums">
-                    {isLive ? 'Live' : 'Not live'} · {p.planName || 'Free'} · {pBeds.length} beds
+                    {isLive ? 'Live' : 'Not live'} · {p.planName || 'Free'} · {total} beds
                   </p>
                 </div>
                 {(p.issueCount || 0) > 0 && (
@@ -284,7 +288,7 @@ export function AdminInventoryMonitorPage() {
                 )}
               </div>
               <p className="text-xs text-[#006A62] font-medium tabular-nums">
-                {occ} occupied · {vac} vacant{notice > 0 ? ` · ${notice} on notice` : ''}
+                {occ} occ · {booked} booked · {hold} hold · {vac} vac · {blk} blk
               </p>
               {!isLive && (
                 <p className="text-[11px] text-[#52655F]">Excluded from live inventory totals</p>

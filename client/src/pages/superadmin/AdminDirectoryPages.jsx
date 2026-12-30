@@ -878,7 +878,12 @@ export function AdminPropertiesPage() {
                   {p.planName || 'Free'}
                 </span>
                 <span>
-                  {p.occupiedBeds ?? 0}/{p.totalBeds ?? 0} beds
+                  {p.bedCounts?.total ?? p.totalBeds ?? 0} total ·{' '}
+                  {p.bedCounts?.occupied ?? p.occupiedBeds ?? 0} occ ·{' '}
+                  {p.bedCounts?.booked ?? 0} booked ·{' '}
+                  {p.bedCounts?.onHold ?? 0} hold ·{' '}
+                  {p.bedCounts?.vacant ?? p.availableBeds ?? 0} vac ·{' '}
+                  {p.bedCounts?.blocked ?? 0} blk
                 </span>
                 <span>from {formatINR(p.startingRentPaise)}</span>
                 <span>{p.leadsCount ?? 0} leads</span>
@@ -973,19 +978,15 @@ export function AdminPropertiesPage() {
               {inspectProp.hasCctv && <AdminStatusBadge tone="mint">CCTV</AdminStatusBadge>}
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  propMut.mutate({
-                    id: inspectProp._id,
-                    payload: { isVerified: true, verificationStatus: 'APPROVED', isPublished: true },
-                  });
-                  setInspectProp(null);
-                }}
-                className="min-h-[44px] rounded-lg bg-[#006A62] text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" /> Approve &amp; publish
-              </button>
+              {!(inspectProp.isVerified && inspectProp.isPublished) && (
+                <Link
+                  to="/admin/verifications"
+                  onClick={() => setInspectProp(null)}
+                  className="min-h-[44px] rounded-lg bg-[#006A62] text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Verify in queue
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => {

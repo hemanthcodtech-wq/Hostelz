@@ -2,11 +2,13 @@ import { Router } from 'express';
 import {
   addOwnerComplaintCommentCtrl,
   adjustRentInvoiceCtrl,
+  bulkCreateRoomsCtrl,
   cancelOwnerHoldCtrl,
   cancelSubscriptionAutoPayCtrl,
   changeSubscriptionPlanCtrl,
   checkInBookingCtrl,
   completeCheckoutCtrl,
+  confirmPropertyMobileOtpCtrl,
   createAnnouncementCtrl,
   createBrandCtrl,
   createBuildingCtrl,
@@ -20,6 +22,7 @@ import {
   decideOwnerBookingCtrl,
   decideOwnerCommunityReportCtrl,
   deleteAnnouncementCtrl,
+  deleteOwnerPropertyCtrl,
   exportOwnerReportCtrl,
   extendOwnerHoldCtrl,
   generateRentInvoicesCtrl,
@@ -54,6 +57,7 @@ import {
   recordMealProductionCtrl,
   recordSalaryCtrl,
   remindRentInvoiceCtrl,
+  requestPropertyMobileOtpCtrl,
   settleDepositRefundCtrl,
   submitVerificationCtrl,
   transferResidentCtrl,
@@ -82,6 +86,7 @@ import {
 } from '../middleware/subscription.middleware.js';
 import { validate } from '../middleware/validation.middleware.js';
 import {
+  bulkCreateRoomsSchema,
   createExpenseSchema,
   createFoodMenuSchema,
   createPropertySchema,
@@ -111,6 +116,9 @@ router.post(
   createPropertyCtrl
 );
 router.patch('/owner/properties/:propertyId', ...withTenant, requirePermission('owner:properties'), updatePropertyCtrl);
+router.delete('/owner/properties/:propertyId', ...withTenant, requirePermission('owner:properties'), deleteOwnerPropertyCtrl);
+router.post('/owner/properties/:propertyId/verify-mobile/request', ...withTenant, requirePermission('owner:properties'), requestPropertyMobileOtpCtrl);
+router.post('/owner/properties/:propertyId/verify-mobile/confirm', ...withTenant, requirePermission('owner:properties'), confirmPropertyMobileOtpCtrl);
 router.patch('/owner/properties/:propertyId/services', ...withTenant, requirePermission('owner:properties'), updatePropertyCtrl);
 router.post('/owner/properties/:propertyId/verify', ...withTenant, requirePermission('owner:properties'), submitVerificationCtrl);
 router.get('/owner/vacancy', ...withTenant, requirePermission('owner:inventory'), requireSubscriptionEntitlement('floorBedVacancy'), ownerVacancyCtrl);
@@ -134,6 +142,15 @@ router.post(
   enforceSubscriptionLimit('bed'),
   validate({ body: createRoomSchema }),
   createRoomCtrl
+);
+router.post(
+  '/rooms/:propertyId/bulk',
+  ...withTenant,
+  requirePermission('owner:inventory'),
+  requireSubscriptionEntitlement('floorBedVacancy'),
+  enforceSubscriptionLimit('bed'),
+  validate({ body: bulkCreateRoomsSchema }),
+  bulkCreateRoomsCtrl
 );
 router.patch('/rooms/:roomId', ...withTenant, requirePermission('owner:inventory'), updateRoomCtrl);
 router.patch('/beds/:bedId', ...withTenant, requirePermission('owner:inventory'), updateBedCtrl);

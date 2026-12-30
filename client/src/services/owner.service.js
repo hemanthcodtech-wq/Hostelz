@@ -11,6 +11,11 @@ export const ownerService = {
   listProperties: async () => (await api.get('/owner/properties')).data.data,
   createProperty: async (payload) => (await api.post('/owner/properties', payload)).data.data,
   updateProperty: async (id, payload) => (await api.patch(`/owner/properties/${id}`, payload)).data.data,
+  deleteProperty: async (id) => (await api.delete(`/owner/properties/${id}`)).data.data,
+  requestPropertyMobileOtp: async (id, phone) =>
+    (await api.post(`/owner/properties/${id}/verify-mobile/request`, { phone })).data.data,
+  confirmPropertyMobileOtp: async (id, payload) =>
+    (await api.post(`/owner/properties/${id}/verify-mobile/confirm`, payload)).data.data,
   updatePropertyServices: async (id, payload) =>
     (await api.patch(`/owner/properties/${id}/services`, payload)).data.data,
   submitVerification: async (id, payload) => (await api.post(`/owner/properties/${id}/verify`, payload)).data.data,
@@ -18,6 +23,7 @@ export const ownerService = {
   createBuilding: async (propertyId, payload) => (await api.post(`/buildings/${propertyId}`, payload)).data.data,
   createFloor: async (propertyId, payload) => (await api.post(`/floors/${propertyId}`, payload)).data.data,
   createRoom: async (propertyId, payload) => (await api.post(`/rooms/${propertyId}`, payload)).data.data,
+  bulkCreateRooms: async (propertyId, payload) => (await api.post(`/rooms/${propertyId}/bulk`, payload)).data.data,
   updateRoom: async (roomId, payload) => (await api.patch(`/rooms/${roomId}`, payload)).data.data,
   updateBed: async (bedId, payload) => (await api.patch(`/beds/${bedId}`, payload)).data.data,
   listBookings: async (params) => (await api.get('/owner/bookings', { params })).data.data,

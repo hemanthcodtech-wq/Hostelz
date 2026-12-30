@@ -34,7 +34,16 @@ import PlatformSetting from '../models/PlatformSetting.js';
 import PropertyLead from '../models/PropertyLead.js';
 import OwnerLead from '../models/OwnerLead.js';
 import OnboardingTask from '../models/OnboardingTask.js';
-import { BED_STATUS, BOOKING_STATUS, PAYMENT_STATUS, PLATFORM_ROLES, ROLE_PERMISSIONS, ROLES } from '../constants/index.js';
+import {
+  BED_STATUS,
+  BOOKING_STATUS,
+  PAYMENT_STATUS,
+  PLATFORM_ROLES,
+  REQUIRED_VERIFICATION_CHECKLIST,
+  ROLE_PERMISSIONS,
+  ROLES,
+} from '../constants/index.js';
+import { groupBedCountsByProperty, mergeBedCounts, summarizeBedCounts } from '../utils/bedCounts.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/ApiError.js';
 import { generateReference } from '../utils/security.js';
 import { slugify } from '../utils/format.js';
@@ -64,7 +73,7 @@ export async function getSuperAdminOverview(query = {}) {
   const cityFilter = String(query.city || '').trim();
   const rangeStart = resolveRangeStart(query.range);
 
-  const allProperties = await Property.find({}).select('name city locality totalBedsCount availableBedsCount isVerified isPublished status organization reviewsCount viewsCount').lean();
+  const allProperties = await Property.find({ status: { $ne: 'DELETED' } }).select('name city locality totalBedsCount availableBedsCount isVerified isPublished status organization reviewsCount viewsCount').lean();
   const allLocations = await Location.find({ isActive: { $ne: false } }).select('city').lean();
   const cities = Array.from(
     new Set([
@@ -143,15 +152,17 @@ export async function getSuperAdminOverview(query = {}) {
   const verifiedProperties = scopedProperties.filter((p) => p.isVerified && p.status === 'ACTIVE').length;
   const pendingVerifications = pendingVerifDocs.filter((v) => ['PENDING', 'IN_REVIEW'].includes(v.status)).length;
 
-  const totalBeds = beds.length;
-  const availableBeds = beds.filter((b) => b.status === BED_STATUS.AVAILABLE).length;
-  const heldBeds = beds.filter((b) => b.status === BED_STATUS.HELD || b.status === 'HOLD').length;
-  const pendingApprovalBeds = beds.filter((b) => b.status === BED_STATUS.PENDING_APPROVAL).length;
-  const confirmedBeds = beds.filter((b) => b.status === BED_STATUS.CONFIRMED).length;
+  const overallBedMap = groupBedCountsByProperty(beds, scopedProperties);
+  const overallBedCounts = mergeBedCounts(Array.from(overallBedMap.values()));
+  const totalBeds = overallBedCounts.total;
+  const availableBeds = overallBedCounts.vacant;
+  const bookedBeds = overallBedCounts.booked;
+  const onHoldBeds = overallBedCounts.onHold;
+  const confirmedBeds = overallBedCounts.booked;
   const occupiedOnlyBeds = beds.filter((b) => b.status === BED_STATUS.OCCUPIED).length;
-  const noticeBeds = beds.filter((b) => b.status === BED_STATUS.NOTICE_PERIOD).length;
-  const blockedBeds = beds.filter((b) => [BED_STATUS.BLOCKED, BED_STATUS.MAINTENANCE].includes(b.status)).length;
-  const occupiedBeds = occupiedOnlyBeds + noticeBeds;
+  const noticeBeds = overallBedCounts.noticePeriod;
+  const blockedBeds = overallBedCounts.blocked;
+  const occupiedBeds = overallBedCounts.occupied;
 
   const totalBookings = allBookings.length;
   const pendingBookings = allBookings.filter((b) => [BOOKING_STATUS.HOLD, BOOKING_STATUS.PENDING_APPROVAL].includes(b.status)).length;
@@ -159,7 +170,7 @@ export async function getSuperAdminOverview(query = {}) {
     [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN, BOOKING_STATUS.COMPLETED].includes(b.status)
   ).length;
 
-  const platformOccupancyPercent = totalBeds ? Math.round((occupiedBeds / totalBeds) * 1000) / 10 : 0;
+  const platformOccupancyPercent = overallBedCounts.occupancyPercent;
   const bookingConversionRate = totalBookings ? Math.round((convertedBookings / totalBookings) * 1000) / 10 : 0;
 
   const subscriptionRevenuePaise = paidSubInvoices.reduce((s, i) => s + i.totalAmountPaise, 0);
@@ -275,7 +286,7 @@ export async function getSuperAdminOverview(query = {}) {
   const ownerValue = {
     listingViews: scopedProperties.reduce((s, p) => s + (p.viewsCount || 0), 0),
     leadsCount: propertyLeadsCount,
-    requestsAndHolds: pendingBookings + heldBeds,
+    requestsAndHolds: pendingBookings + onHoldBeds,
     confirmedStays: convertedBookings,
   };
 
@@ -309,8 +320,11 @@ export async function getSuperAdminOverview(query = {}) {
       totalRooms: allRoomsCount,
       totalBeds,
       occupiedBeds,
+      bookedBeds,
+      onHoldBeds,
       availableBeds,
       blockedBeds,
+      bedCounts: overallBedCounts,
       activeSubscriptions: activeSubs.length,
       expiredSubscriptions,
       verifiedProperties,
@@ -328,9 +342,15 @@ export async function getSuperAdminOverview(query = {}) {
       monthlyPlatformRevenuePaise,
     },
     bedBreakdown: {
+      occupied: occupiedBeds,
+      booked: bookedBeds,
+      onHold: onHoldBeds,
+      vacant: availableBeds,
+      blocked: blockedBeds,
+      total: totalBeds,
       AVAILABLE: availableBeds,
-      HELD: heldBeds,
-      PENDING_APPROVAL: pendingApprovalBeds,
+      HELD: onHoldBeds,
+      PENDING_APPROVAL: 0,
       CONFIRMED: confirmedBeds,
       OCCUPIED: occupiedOnlyBeds,
       NOTICE_PERIOD: noticeBeds,
@@ -350,6 +370,63 @@ export async function getSuperAdminOverview(query = {}) {
   };
 }
 
+export function isRealPropertyPhoto(img) {
+  const url = String(img?.url || '').trim();
+  if (!url) return false;
+  if (url.includes('room-lakeview.jpg')) return false;
+  if (url.includes('/images/demo')) return false;
+  return true;
+}
+
+export function evaluatePropertyApprovalReadiness({
+  property,
+  organization,
+  verification = null,
+  bedsCount = 0,
+  requireChecklist = true,
+  checklistOverride = null,
+}) {
+  const realPhotosCount = (Array.isArray(property?.images) ? property.images : []).filter(
+    isRealPropertyPhoto
+  ).length;
+  const effectiveTotalBeds = Math.max(Number(bedsCount || 0), Number(property?.totalBedsCount || 0));
+  const checklistList = Array.isArray(checklistOverride)
+    ? checklistOverride
+    : Array.isArray(verification?.checklist)
+      ? verification.checklist
+      : [];
+
+  const checks = {
+    ownerKycApproved: organization?.verificationStatus === 'VERIFIED',
+    hasMin4RealPhotos: realPhotosCount >= 4,
+    realPhotosCount,
+    mobileVerified: Boolean(property?.mobileVerified),
+    hasBeds: effectiveTotalBeds > 0,
+    totalBeds: effectiveTotalBeds,
+    checklistCount: checklistList.length,
+    requiredChecklistCount: REQUIRED_VERIFICATION_CHECKLIST.length,
+    checklistComplete:
+      !requireChecklist || checklistList.length >= REQUIRED_VERIFICATION_CHECKLIST.length,
+  };
+
+  const blockers = [];
+  if (!checks.ownerKycApproved) blockers.push('Owner KYC must be approved');
+  if (!checks.hasMin4RealPhotos) blockers.push(`At least 4 real photos required (${realPhotosCount}/4)`);
+  if (!checks.mobileVerified) blockers.push('Hostel mobile OTP must be verified');
+  if (!checks.hasBeds) blockers.push('At least 1 bed (or total bed count) must be entered');
+  if (requireChecklist && !checks.checklistComplete) {
+    blockers.push(
+      `Verification checklist incomplete (${checks.checklistCount}/${checks.requiredChecklistCount})`
+    );
+  }
+
+  return {
+    ready: blockers.length === 0,
+    blockers,
+    checks,
+  };
+}
+
 export async function reviewPropertyVerification({
   verificationId,
   decision,
@@ -357,6 +434,9 @@ export async function reviewPropertyVerification({
   reason = '',
   message = '',
   checklist = null,
+  visitInspectorName = undefined,
+  visitDate = undefined,
+  visitPhotos = undefined,
   actorId,
   req,
 }) {
@@ -369,8 +449,40 @@ export async function reviewPropertyVerification({
   if (Array.isArray(checklist)) {
     verification.checklist = checklist;
   }
+  if (typeof visitInspectorName === 'string') {
+    verification.visitInspectorName = visitInspectorName.trim();
+  }
+  if (visitDate) {
+    const parsedDate = new Date(visitDate);
+    if (!Number.isNaN(parsedDate.getTime())) verification.visitDate = parsedDate;
+  }
+  if (Array.isArray(visitPhotos)) {
+    verification.visitPhotos = visitPhotos;
+  }
 
   if (decision === 'APPROVE') {
+    if (property.isVerified && property.isPublished) {
+      throw conflict('This property is already live on the marketplace.', 'ALREADY_LIVE');
+    }
+    const [organization, bedsCount] = await Promise.all([
+      Organization.findById(property.organization).select('verificationStatus').lean(),
+      Bed.countDocuments({ property: property._id }),
+    ]);
+    const readiness = evaluatePropertyApprovalReadiness({
+      property,
+      organization,
+      verification,
+      bedsCount,
+      requireChecklist: true,
+      checklistOverride: Array.isArray(checklist) ? checklist : verification.checklist,
+    });
+    if (!readiness.ready) {
+      throw badRequest(
+        `Cannot approve & publish yet: ${readiness.blockers.join('; ')}`,
+        'APPROVAL_PREREQUISITES_FAILED'
+      );
+    }
+
     verification.status = 'APPROVED';
     verification.reviewedBy = actorId;
     verification.reviewedAt = new Date();
@@ -378,17 +490,25 @@ export async function reviewPropertyVerification({
     property.verificationStatus = 'APPROVED';
     property.isPublished = true;
   } else if (decision === 'REQUEST_INFO') {
+    const reasonText = String(reason || rejectionReason || message || '').trim();
+    if (!reasonText) {
+      throw badRequest('Please provide a reason for requesting more information.', 'REASON_REQUIRED');
+    }
     verification.status = 'INFO_REQUESTED';
     verification.reviewedBy = actorId;
     verification.reviewedAt = new Date();
-    verification.infoRequestReason = reason || rejectionReason || 'Additional details needed';
-    verification.infoRequestMessage = message || '';
+    verification.infoRequestReason = reasonText;
+    verification.infoRequestMessage = String(message || '').trim();
     property.isPublished = false;
   } else {
+    const reasonText = String(rejectionReason || reason || message || '').trim();
+    if (!reasonText) {
+      throw badRequest('Please provide a reason for rejecting this verification.', 'REASON_REQUIRED');
+    }
     verification.status = 'REJECTED';
     verification.reviewedBy = actorId;
     verification.reviewedAt = new Date();
-    verification.rejectionReason = rejectionReason || message || reason || 'Documents did not meet verification requirements';
+    verification.rejectionReason = reasonText;
     property.isVerified = false;
     property.verificationStatus = 'REJECTED';
     property.isPublished = false;
@@ -1329,14 +1449,105 @@ export async function getAdminOrganizationDetails(orgId) {
   };
 }
 
+export async function updateAdminPropertyStatus({ propertyId, updates = {}, actorId, req }) {
+  const property = await Property.findById(propertyId);
+  if (!property) throw notFound('Property not found');
+
+  const wantsPublish = updates.isPublished === true || updates.isVerified === true;
+  const alreadyLive = Boolean(property.isVerified && property.isPublished);
+  if (wantsPublish && !alreadyLive) {
+    const [organization, bedsCount, latestVerification] = await Promise.all([
+      Organization.findById(property.organization).select('verificationStatus').lean(),
+      Bed.countDocuments({ property: property._id }),
+      PropertyVerification.findOne({ property: property._id }).sort({ createdAt: -1 }).lean(),
+    ]);
+    const readiness = evaluatePropertyApprovalReadiness({
+      property,
+      organization,
+      verification: latestVerification,
+      bedsCount,
+      requireChecklist: true,
+    });
+    if (!readiness.ready) {
+      throw badRequest(
+        `Cannot approve & publish yet: ${readiness.blockers.join('; ')}`,
+        'APPROVAL_PREREQUISITES_FAILED'
+      );
+    }
+  }
+
+  if (updates.status) property.status = updates.status;
+  if (typeof updates.isFeatured === 'boolean') property.isFeatured = updates.isFeatured;
+  if (typeof updates.isPublished === 'boolean') property.isPublished = updates.isPublished;
+  if (typeof updates.isVerified === 'boolean') property.isVerified = updates.isVerified;
+  if (updates.verificationStatus) property.verificationStatus = updates.verificationStatus;
+  await property.save();
+
+  await recordAudit({
+    req,
+    actorId,
+    organizationId: property.organization,
+    propertyId: property._id,
+    action: 'ADMIN_UPDATE_PROPERTY_STATUS',
+    resourceType: 'Property',
+    resourceId: property._id,
+    changes: updates,
+  });
+
+  return property;
+}
+
+export async function auditLivePropertiesCompliance() {
+  const liveProps = await Property.find({ isPublished: true, status: 'ACTIVE' })
+    .populate('organization', 'name verificationStatus')
+    .lean();
+  const propIds = liveProps.map((p) => p._id);
+  const beds = propIds.length
+    ? await Bed.find({ property: { $in: propIds } }).select('property status').lean()
+    : [];
+  const bedsByProp = new Map();
+  for (const b of beds) {
+    const k = String(b.property);
+    bedsByProp.set(k, (bedsByProp.get(k) || 0) + 1);
+  }
+
+  const failingProperties = [];
+  for (const prop of liveProps) {
+    const readiness = evaluatePropertyApprovalReadiness({
+      property: prop,
+      organization: prop.organization,
+      bedsCount: bedsByProp.get(String(prop._id)) || 0,
+      requireChecklist: false,
+    });
+    if (!readiness.ready) {
+      failingProperties.push({
+        propertyId: String(prop._id),
+        name: prop.name,
+        city: prop.city,
+        locality: prop.locality,
+        organizationName: prop.organization?.name || 'Organization',
+        blockers: readiness.blockers,
+        checks: readiness.checks,
+      });
+    }
+  }
+
+  return {
+    totalLive: liveProps.length,
+    compliantCount: liveProps.length - failingProperties.length,
+    failingCount: failingProperties.length,
+    failingProperties,
+  };
+}
+
 export async function getAdminInventoryOverview({ propertyId = '', city = '' } = {}) {
-  const propQuery = {};
+  const propQuery = { status: { $ne: 'DELETED' } };
   if (propertyId) propQuery._id = propertyId;
   if (city) propQuery.city = new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
 
   const [properties, allPropsForCities] = await Promise.all([
     Property.find(propQuery).populate('organization', 'name').sort({ name: 1 }).lean(),
-    Property.find({}).select('city').lean(),
+    Property.find({ status: { $ne: 'DELETED' } }).select('city').lean(),
   ]);
   const propIds = properties.map((p) => p._id);
   const subDocs = await Subscription.find({ organization: { $in: properties.map((p) => p.organization?._id || p.organization).filter(Boolean) } })
@@ -1352,19 +1563,24 @@ export async function getAdminInventoryOverview({ propertyId = '', city = '' } =
     Payment.find({ property: { $in: propIds }, purpose: 'RENT_INVOICE', status: PAYMENT_STATUS.PAID, rentInvoice: null }).populate('property', 'name organization').lean(),
   ]);
 
-  const livePropIds = new Set(properties.filter((p) => p.isPublished && p.isVerified && p.status === 'ACTIVE').map((p) => String(p._id)));
+  const liveProps = properties.filter((p) => p.isPublished && p.isVerified && p.status === 'ACTIVE');
+  const livePropIds = new Set(liveProps.map((p) => String(p._id)));
   const liveBeds = beds.filter((b) => livePropIds.has(String(b.property)));
   const excludedBedsCount = beds.length - liveBeds.length;
+  const allPropBedMap = groupBedCountsByProperty(beds, properties);
+  const liveBedMap = groupBedCountsByProperty(liveBeds, liveProps);
+  const liveCounts = mergeBedCounts(Array.from(liveBedMap.values()));
 
   const summary = {
-    totalLiveBeds: liveBeds.length,
+    totalLiveBeds: liveCounts.total,
     excludedBedsCount,
-    occupied: liveBeds.filter((b) => b.status === BED_STATUS.OCCUPIED).length,
-    noticePeriod: liveBeds.filter((b) => b.status === BED_STATUS.NOTICE_PERIOD).length,
-    vacant: liveBeds.filter((b) => b.status === BED_STATUS.AVAILABLE).length,
-    booked: liveBeds.filter((b) => b.status === BED_STATUS.CONFIRMED).length,
-    onHold: liveBeds.filter((b) => [BED_STATUS.HELD, BED_STATUS.PENDING_APPROVAL, 'HOLD'].includes(b.status)).length,
-    blocked: liveBeds.filter((b) => [BED_STATUS.BLOCKED, BED_STATUS.MAINTENANCE].includes(b.status)).length,
+    occupied: liveCounts.occupied,
+    noticePeriod: liveCounts.noticePeriod,
+    vacant: liveCounts.vacant,
+    booked: liveCounts.booked,
+    onHold: liveCounts.onHold,
+    blocked: liveCounts.blocked,
+    bedCounts: liveCounts,
   };
 
   // 7 Automated data health checks
@@ -1489,11 +1705,21 @@ export async function getAdminInventoryOverview({ propertyId = '', city = '' } =
   ];
 
   return {
-    properties: properties.map((p) => ({
-      ...p,
-      planName: planByOrg.get(String(p.organization?._id || p.organization)) || 'Free',
-      issueCount: issues.filter((iss) => String(iss.propertyId) === String(p._id)).length,
-    })),
+    properties: properties.map((p) => {
+      const bc = allPropBedMap.get(String(p._id)) || summarizeBedCounts([], p);
+      return {
+        ...p,
+        bedCounts: bc,
+        totalBeds: bc.total,
+        occupiedBeds: bc.occupied,
+        bookedBeds: bc.booked,
+        onHoldBeds: bc.onHold,
+        availableBeds: bc.vacant,
+        blockedBeds: bc.blocked,
+        planName: planByOrg.get(String(p.organization?._id || p.organization)) || 'Free',
+        issueCount: issues.filter((iss) => String(iss.propertyId) === String(p._id)).length,
+      };
+    }),
     rooms,
     beds: beds.map((bd) => ({
       ...bd,
@@ -1670,36 +1896,77 @@ export async function listAdminResource(resourceName, query = {}) {
       });
     }
     case 'properties': {
-      const [props, beds, subs, propertyLeads] = await Promise.all([
-        Property.find({}).populate('organization', 'name').populate('brand', 'name').sort({ createdAt: -1 }).lean(),
+      const [props, beds, subs, propertyLeads, verifications] = await Promise.all([
+        Property.find({ status: { $ne: 'DELETED' } }).populate('organization', 'name verificationStatus').populate('brand', 'name').sort({ createdAt: -1 }).lean(),
         Bed.find({}).select('property status').lean(),
         Subscription.find({}).populate('plan', 'name code').lean(),
         PropertyLead.find({}).select('property').lean(),
+        PropertyVerification.find({}).sort({ createdAt: -1 }).lean(),
       ]);
-      const planByOrg = new Map(subs.map((s) => [String(s.organization), s.plan?.name || 'Free']));
+      const planByProp = new Map();
+      const planByOrg = new Map();
+      for (const s of subs) {
+        if (s.property) planByProp.set(String(s.property), s.plan?.name || 'Start');
+        else planByOrg.set(String(s.organization), s.plan?.name || 'Start');
+      }
+      const verByProp = new Map();
+      for (const v of verifications) {
+        const k = String(v.property);
+        if (!verByProp.has(k)) verByProp.set(k, v);
+      }
+      const bedCountMap = groupBedCountsByProperty(beds, props);
       return props.map((p) => {
         const pid = String(p._id);
-        const pBeds = beds.filter((b) => String(b.property) === pid);
-        const occ = pBeds.filter((b) => [BED_STATUS.OCCUPIED, BED_STATUS.NOTICE_PERIOD].includes(b.status)).length;
-        const avail = pBeds.filter((b) => b.status === BED_STATUS.AVAILABLE).length;
+        const bc = bedCountMap.get(pid) || summarizeBedCounts([], p);
         const leadsCount = propertyLeads.filter((lead) => String(lead.property) === pid).length;
+        const approvalReadiness = evaluatePropertyApprovalReadiness({
+          property: p,
+          organization: p.organization,
+          verification: verByProp.get(pid) || null,
+          bedsCount: beds.filter((b) => String(b.property) === pid).length,
+          requireChecklist: true,
+        });
         return {
           ...p,
-          totalBeds: pBeds.length || p.totalBedsCount || 0,
-          occupiedBeds: occ,
-          availableBeds: avail || p.availableBedsCount || 0,
-          planName: planByOrg.get(String(p.organization?._id || p.organization)) || 'Free',
+          bedCounts: bc,
+          totalBeds: bc.total,
+          occupiedBeds: bc.occupied,
+          bookedBeds: bc.booked,
+          onHoldBeds: bc.onHold,
+          availableBeds: bc.vacant,
+          blockedBeds: bc.blocked,
+          planName: planByProp.get(pid) || planByOrg.get(String(p.organization?._id || p.organization)) || 'Start',
           leadsCount,
+          approvalReadiness,
         };
       });
     }
-    case 'verifications':
-      return PropertyVerification.find({})
-        .populate('property', 'name city locality propertyType addressLine images totalBedsCount')
-        .populate('organization', 'name verificationStatus contactPhone')
-        .populate('submittedBy', 'fullName email phone')
-        .sort({ createdAt: -1 })
-        .lean();
+    case 'verifications': {
+      const [verifications, beds] = await Promise.all([
+        PropertyVerification.find({})
+          .populate('property', 'name city locality propertyType addressLine images totalBedsCount availableBedsCount mobileVerified isVerified isPublished status')
+          .populate('organization', 'name verificationStatus contactPhone')
+          .populate('submittedBy', 'fullName email phone')
+          .sort({ createdAt: -1 })
+          .lean(),
+        Bed.find({}).select('property status').lean(),
+      ]);
+      const bedCountByProp = new Map();
+      for (const b of beds) {
+        const k = String(b.property);
+        bedCountByProp.set(k, (bedCountByProp.get(k) || 0) + 1);
+      }
+      return verifications.map((v) => ({
+        ...v,
+        approvalReadiness: evaluatePropertyApprovalReadiness({
+          property: v.property,
+          organization: v.organization,
+          verification: v,
+          bedsCount: bedCountByProp.get(String(v.property?._id || v.property)) || 0,
+          requireChecklist: true,
+        }),
+      }));
+    }
     case 'customers': {
       const [users, stays, reports] = await Promise.all([
         User.find({ roles: { $nin: PLATFORM_ROLES } }).select('-passwordHash -mfaSecret').sort({ createdAt: -1 }).limit(200).lean(),

@@ -1,4 +1,5 @@
 import Offer from '../models/Offer.js';
+import Amenity from '../models/Amenity.js';
 import Coupon from '../models/Coupon.js';
 import Review from '../models/Review.js';
 import Booking from '../models/Booking.js';
@@ -70,6 +71,13 @@ export const listPublicOffersAndCouponsCtrl = asyncHandler(async (req, res) => {
 export const listPublicPlansCtrl = asyncHandler(async (req, res) => {
   const plans = await SubscriptionPlan.find({ isActive: true }).sort({ displayOrder: 1 }).lean();
   return sendResponse(res, { data: { plans } });
+});
+
+export const listPublicAmenitiesCtrl = asyncHandler(async (req, res) => {
+  const amenities = await Amenity.find({ isActive: { $ne: false } })
+    .sort({ category: 1, name: 1 })
+    .lean();
+  return sendResponse(res, { data: { amenities } });
 });
 
 export const createReviewCtrl = asyncHandler(async (req, res) => {

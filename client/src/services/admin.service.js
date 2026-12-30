@@ -12,6 +12,7 @@ export const adminService = {
   updateOrganization: async (id, payload) => (await api.patch(`/admin/organizations/${id}`, payload)).data.data,
   updateBrand: async (id, payload) => (await api.patch(`/admin/brands/${id}`, payload)).data.data,
   updateProperty: async (id, payload) => (await api.patch(`/admin/properties/${id}`, payload)).data.data,
+  getLiveComplianceAudit: async () => (await api.get('/admin/properties/compliance-audit')).data.data,
   getInventoryOverview: async (params) => (await api.get('/admin/inventory', { params })).data.data,
   updateUserStatus: async (id, status) => (await api.patch(`/admin/users/${id}/status`, { status })).data.data,
   updateResidentAccess: async (id, payload) => (await api.patch(`/admin/residents/${id}/access`, payload)).data.data,

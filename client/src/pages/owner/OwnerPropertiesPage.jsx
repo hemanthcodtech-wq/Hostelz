@@ -8,6 +8,8 @@ import {
   MoreVertical,
   Plus,
   Share2,
+  ShieldCheck,
+  Trash2,
   Wifi,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,6 +19,7 @@ import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatINR, getErrorMessage, resolveMediaUrl } from '../../utils/format';
 import LocationPickerMap from '../../components/maps/LocationPickerMap';
 import PropertyPhotoUploader from '../../components/common/PropertyPhotoUploader';
+import AddPropertyWizard from '../../components/owner/AddPropertyWizard';
 import {
   OwnerConfirmDialog,
   OwnerFilterTabs,
@@ -44,22 +47,6 @@ function formatPropertyType(type) {
   if (type === 'HOSTEL') return 'Hostel';
   return type || 'PG';
 }
-
-const EMPTY_CREATE_FORM = {
-  name: '',
-  propertyType: 'PG',
-  genderEligibility: 'UNISEX',
-  city: 'Hyderabad',
-  locality: '',
-  addressLine: '',
-  pincode: '',
-  coordinates: null,
-  images: [],
-  startingRentRupees: 8500,
-  hasFood: true,
-  hasWifi: true,
-  hasAc: true,
-};
 
 export function OwnerBrandsPage() {
   const queryClient = useQueryClient();
@@ -256,19 +243,48 @@ export function OwnerPropertiesPage() {
   const [editTarget, setEditTarget] = useState(null);
   const [moreTarget, setMoreTarget] = useState(null);
   const [unpublishTarget, setUnpublishTarget] = useState(null);
-  const [form, setForm] = useState(EMPTY_CREATE_FORM);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [verifyPhoneTarget, setVerifyPhoneTarget] = useState(null);
+  const [verifyPhoneInput, setVerifyPhoneInput] = useState('');
+  const [verifyOtpCode, setVerifyOtpCode] = useState('');
+  const [verifyOtpSent, setVerifyOtpSent] = useState(false);
+  const [verifyDevOtp, setVerifyDevOtp] = useState('');
 
   const q = useQuery({
     queryKey: ['owner', 'properties', activeOrganizationId],
     queryFn: ownerService.listProperties,
   });
 
-  const createMut = useMutation({
-    mutationFn: (payload) => ownerService.createProperty(payload),
+  const deleteMut = useMutation({
+    mutationFn: (id) => ownerService.deleteProperty(id),
     onSuccess: () => {
-      toast.success('Property created! Add rooms/beds and request verification to publish.');
-      setCreateOpen(false);
-      setForm(EMPTY_CREATE_FORM);
+      toast.success('Property deleted.');
+      setDeleteTarget(null);
+      setMoreTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
+      queryClient.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const reqMobileOtpMut = useMutation({
+    mutationFn: ({ id, phone }) => ownerService.requestPropertyMobileOtp(id, phone),
+    onSuccess: (data) => {
+      setVerifyOtpSent(true);
+      setVerifyDevOtp(data?.devOtp ? String(data.devOtp) : '');
+      toast.success('OTP sent to hostel mobile.');
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const confirmMobileOtpMut = useMutation({
+    mutationFn: ({ id, phone, code }) => ownerService.confirmPropertyMobileOtp(id, { phone, code }),
+    onSuccess: () => {
+      toast.success('Hostel mobile verified!');
+      setVerifyPhoneTarget(null);
+      setVerifyOtpCode('');
+      setVerifyOtpSent(false);
+      setVerifyDevOtp('');
       queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -417,10 +433,14 @@ export function OwnerPropertiesPage() {
           {filteredProperties.map((p) => {
             const stKey = classifyPropertyStatus(p);
             const stMeta = PROPERTY_STATUS_META[stKey];
-            const totalBeds = p.totalBedsCount ?? p.totalBeds ?? 0;
-            const availBeds = p.availableBedsCount ?? p.availableBeds ?? 0;
-            const occupiedBeds = Math.max(0, totalBeds - availBeds);
-            const occPct = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+            const bc = p.bedCounts || {};
+            const totalBeds = bc.total ?? p.totalBedsCount ?? p.totalBeds ?? 0;
+            const availBeds = bc.vacant ?? p.availableBedsCount ?? p.availableBeds ?? 0;
+            const occupiedBeds = bc.occupied ?? Math.max(0, totalBeds - availBeds);
+            const bookedBeds = bc.booked ?? 0;
+            const onHoldBeds = bc.onHold ?? 0;
+            const blockedBeds = bc.blocked ?? 0;
+            const occPct = bc.occupancyPercent ?? (totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0);
 
             return (
               <article
@@ -515,6 +535,15 @@ export function OwnerPropertiesPage() {
                   </div>
                 )}
 
+                {/* Unified 5-status bed strip */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#52655F] tabular-nums">
+                  <span><strong className="text-[#06281F]">{occupiedBeds}</strong> occupied</span>
+                  <span><strong className="text-[#06281F]">{bookedBeds}</strong> booked</span>
+                  <span><strong className="text-[#06281F]">{onHoldBeds}</strong> on hold</span>
+                  <span><strong className="text-[#006A62]">{availBeds}</strong> vacant</span>
+                  <span><strong className="text-[#06281F]">{blockedBeds}</strong> blocked</span>
+                </div>
+
                 {/* Actions */}
                 <div className="flex items-center gap-2 pt-0.5">
                   <button
@@ -555,155 +584,22 @@ export function OwnerPropertiesPage() {
         </div>
       )}
 
-      {/* Add Property Sheet */}
+      {/* Add Property 5-Step Wizard Sheet */}
       <OwnerSheet
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Add property"
-        subtitle="Add location, photos, and base pricing — you can configure rooms & beds next"
-        maxWidth="max-w-xl"
+        subtitle="5 quick steps · Draft saves automatically on this device"
+        maxWidth="max-w-2xl"
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const payload = {
-              ...form,
-              startingRentPaise: Number(form.startingRentRupees) * 100,
-              images: form.images.length > 0 ? form.images : [],
-            };
-            if (!Array.isArray(payload.coordinates) || payload.coordinates.length !== 2) {
-              delete payload.coordinates;
-            }
-            createMut.mutate(payload);
+        <AddPropertyWizard
+          onCancel={() => setCreateOpen(false)}
+          onCreated={() => {
+            setCreateOpen(false);
+            queryClient.invalidateQueries({ queryKey: ['owner', 'properties'] });
+            queryClient.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
           }}
-          className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
-        >
-          <label className="sm:col-span-2 flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">Property name</span>
-            <input
-              required
-              placeholder="e.g. Lakeview Hostel"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">Property type</span>
-            <select
-              value={form.propertyType}
-              onChange={(e) => setForm({ ...form, propertyType: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] bg-white focus:outline-none focus:border-[#006A62]"
-            >
-              <option value="HOSTEL">Hostel</option>
-              <option value="PG">PG</option>
-              <option value="CO_LIVING">Co-Living</option>
-              <option value="LONG_STAY">Long Stay</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">Gender eligibility</span>
-            <select
-              value={form.genderEligibility}
-              onChange={(e) => setForm({ ...form, genderEligibility: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] bg-white focus:outline-none focus:border-[#006A62]"
-            >
-              <option value="UNISEX">Unisex</option>
-              <option value="BOYS">Boys Only</option>
-              <option value="GIRLS">Girls Only</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">City</span>
-            <input
-              required
-              placeholder="City"
-              value={form.city}
-              onChange={(e) => setForm({ ...form, city: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">Locality</span>
-            <input
-              required
-              placeholder="e.g. Madhapur"
-              value={form.locality}
-              onChange={(e) => setForm({ ...form, locality: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">Starting rent (₹/mo)</span>
-            <input
-              required
-              type="number"
-              value={form.startingRentRupees}
-              onChange={(e) => setForm({ ...form, startingRentRupees: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">Pincode</span>
-            <input
-              placeholder="e.g. 500081"
-              value={form.pincode}
-              onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
-            />
-          </label>
-          <label className="sm:col-span-2 flex flex-col gap-1">
-            <span className="text-[#52655F] font-medium">Full street address</span>
-            <input
-              required
-              placeholder="Street, building, landmark"
-              value={form.addressLine}
-              onChange={(e) => setForm({ ...form, addressLine: e.target.value })}
-              className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
-            />
-          </label>
-
-          <div className="sm:col-span-2 pt-1">
-            <LocationPickerMap
-              coordinates={form.coordinates}
-              onCoordinatesChange={(coords) => setForm((prev) => ({ ...prev, coordinates: coords }))}
-              onPlaceSelected={(place) =>
-                setForm((prev) => ({
-                  ...prev,
-                  addressLine: place.addressLine || prev.addressLine,
-                  locality: place.locality || prev.locality,
-                  city: place.city || prev.city,
-                  pincode: place.pincode || prev.pincode,
-                  coordinates: place.coordinates || prev.coordinates,
-                }))
-              }
-            />
-          </div>
-
-          <div className="sm:col-span-2 pt-1">
-            <PropertyPhotoUploader
-              images={form.images}
-              onChange={(imgs) => setForm((prev) => ({ ...prev, images: imgs }))}
-            />
-          </div>
-
-          <div className="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-[#DEE5E1]">
-            <button
-              type="button"
-              onClick={() => setCreateOpen(false)}
-              className="min-h-[44px] px-4 rounded-lg border border-[#DEE5E1] text-[#06281F] font-medium cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={createMut.isPending}
-              className="min-h-[44px] px-5 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white font-medium cursor-pointer disabled:opacity-60"
-            >
-              {createMut.isPending ? 'Creating...' : 'Create property'}
-            </button>
-          </div>
-        </form>
+        />
       </OwnerSheet>
 
       {/* Edit Property / Policies Sheet */}
@@ -809,6 +705,7 @@ export function OwnerPropertiesPage() {
             </div>
 
             <LocationPickerMap
+              hideCoordinates
               coordinates={editTarget.coordinates}
               height={200}
               onCoordinatesChange={(coords) =>
@@ -957,6 +854,25 @@ export function OwnerPropertiesPage() {
                 </button>
               )}
 
+              {!moreTarget.mobileVerified && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = moreTarget;
+                    setMoreTarget(null);
+                    setVerifyPhoneTarget(target);
+                    setVerifyPhoneInput(target.contactPhoneMasked || '');
+                    setVerifyOtpSent(false);
+                    setVerifyOtpCode('');
+                    setVerifyDevOtp('');
+                  }}
+                  className="min-h-[48px] px-3 rounded-lg hover:bg-[#E6F7F2] text-sm font-medium text-[#006A62] flex items-center gap-3 text-left cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-[#006A62]" />
+                  Verify hostel mobile OTP
+                </button>
+              )}
+
               {stKey === 'live' && (
                 <button
                   type="button"
@@ -970,9 +886,88 @@ export function OwnerPropertiesPage() {
                   Unpublish
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const target = moreTarget;
+                  setMoreTarget(null);
+                  setDeleteTarget(target);
+                }}
+                className="min-h-[48px] px-3 rounded-lg hover:bg-[#FCEDEA] text-sm font-medium text-[#B42318] flex items-center gap-3 text-left cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 text-[#B42318]" />
+                Delete property
+              </button>
             </div>
           );
         })()}
+      </OwnerSheet>
+
+      {/* Verify Hostel Mobile OTP Sheet */}
+      <OwnerSheet
+        open={Boolean(verifyPhoneTarget)}
+        onClose={() => setVerifyPhoneTarget(null)}
+        title={verifyPhoneTarget ? `Verify mobile · ${verifyPhoneTarget.name}` : 'Verify mobile'}
+        subtitle="Required before Super Admin can publish your hostel"
+        maxWidth="max-w-sm"
+      >
+        {verifyPhoneTarget && (
+          <div className="space-y-3 text-xs">
+            <label className="flex flex-col gap-1">
+              <span className="text-[#52655F] font-medium">10-digit hostel mobile</span>
+              <input
+                type="tel"
+                value={verifyPhoneInput}
+                onChange={(e) => setVerifyPhoneInput(e.target.value)}
+                placeholder="9876543210"
+                className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm tabular-nums focus:outline-none focus:border-[#006A62]"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={reqMobileOtpMut.isPending}
+              onClick={() =>
+                reqMobileOtpMut.mutate({ id: verifyPhoneTarget._id, phone: verifyPhoneInput })
+              }
+              className="w-full min-h-[42px] rounded-lg bg-[#006A62] text-white font-medium cursor-pointer disabled:opacity-60"
+            >
+              {reqMobileOtpMut.isPending ? 'Sending...' : verifyOtpSent ? 'Resend OTP' : 'Send OTP'}
+            </button>
+            {verifyOtpSent && (
+              <>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6-digit OTP"
+                  value={verifyOtpCode}
+                  onChange={(e) => setVerifyOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm tracking-widest tabular-nums focus:outline-none focus:border-[#006A62]"
+                />
+                {verifyDevOtp && (
+                  <p className="text-[11px] text-[#79510E] bg-[#FFF4DB] rounded-lg px-2.5 py-1.5">
+                    Dev/Test code: <span className="font-mono font-semibold">{verifyDevOtp}</span>
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={confirmMobileOtpMut.isPending || verifyOtpCode.length !== 6}
+                  onClick={() =>
+                    confirmMobileOtpMut.mutate({
+                      id: verifyPhoneTarget._id,
+                      phone: verifyPhoneInput,
+                      code: verifyOtpCode,
+                    })
+                  }
+                  className="w-full min-h-[42px] rounded-lg bg-[#06281F] text-white font-medium cursor-pointer disabled:opacity-60"
+                >
+                  {confirmMobileOtpMut.isPending ? 'Verifying...' : 'Confirm OTP'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </OwnerSheet>
 
       {/* Unpublish Confirmation Dialog (OW-PROP-01) */}
@@ -987,6 +982,22 @@ export function OwnerPropertiesPage() {
         onConfirm={() => {
           if (unpublishTarget) {
             togglePublishMut.mutate({ id: unpublishTarget._id, isPublished: false });
+          }
+        }}
+      />
+
+      {/* Delete Property Confirmation Dialog */}
+      <OwnerConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={`Delete ${deleteTarget?.name || 'property'}?`}
+        message="This removes the property from your dashboard and hides it from Explore. Deletion is blocked if there are active residents or active holds."
+        confirmLabel="Delete"
+        destructive
+        loading={deleteMut.isPending}
+        onConfirm={() => {
+          if (deleteTarget) {
+            deleteMut.mutate(deleteTarget._id);
           }
         }}
       />

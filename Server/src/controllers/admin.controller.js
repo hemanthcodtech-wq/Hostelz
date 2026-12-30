@@ -9,6 +9,7 @@ import SupportTicket from '../models/SupportTicket.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import OwnerLead from '../models/OwnerLead.js';
 import {
+  auditLivePropertiesCompliance,
   createAdminLead,
   createCatalogItem,
   createInternalTeamMember,
@@ -36,6 +37,7 @@ import {
   updateAdminBrand,
   updateAdminCommission,
   updateAdminContentPage,
+  updateAdminPropertyStatus,
   updateAdminResidentAccess,
   updateAdminSettlement,
   updateAdminSubscription,
@@ -137,6 +139,9 @@ export const adminVerifyPropertyCtrl = asyncHandler(async (req, res) => {
     reason: req.body.reason,
     message: req.body.message,
     checklist: req.body.checklist,
+    visitInspectorName: req.body.visitInspectorName,
+    visitDate: req.body.visitDate,
+    visitPhotos: req.body.visitPhotos,
     actorId: req.user._id,
     req,
   });
@@ -166,19 +171,18 @@ export const adminUpdateOrganizationStatusCtrl = asyncHandler(async (req, res) =
 });
 
 export const adminUpdatePropertyStatusCtrl = asyncHandler(async (req, res) => {
-  const prop = await Property.findByIdAndUpdate(
-    req.params.propertyId,
-    {
-      $set: {
-        ...(req.body.status ? { status: req.body.status } : {}),
-        ...(typeof req.body.isFeatured === 'boolean' ? { isFeatured: req.body.isFeatured } : {}),
-        ...(typeof req.body.isPublished === 'boolean' ? { isPublished: req.body.isPublished } : {}),
-        ...(typeof req.body.isVerified === 'boolean' ? { isVerified: req.body.isVerified } : {}),
-      },
-    },
-    { new: true }
-  );
+  const prop = await updateAdminPropertyStatus({
+    propertyId: req.params.propertyId,
+    updates: req.body,
+    actorId: req.user._id,
+    req,
+  });
   return sendResponse(res, { message: 'Property governance updated', data: { property: prop } });
+});
+
+export const adminLiveComplianceAuditCtrl = asyncHandler(async (req, res) => {
+  const data = await auditLivePropertiesCompliance();
+  return sendResponse(res, { data });
 });
 
 export const adminSuspendUserCtrl = asyncHandler(async (req, res) => {

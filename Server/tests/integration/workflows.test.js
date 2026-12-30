@@ -26,6 +26,7 @@ import Commission from '../../src/models/Commission.js';
 import { finalizeCapturedPayment } from '../../src/services/payment.service.js';
 import { releaseExpiredBookingHolds } from '../../src/services/booking.service.js';
 import { hashToken } from '../../src/utils/security.js';
+import { REQUIRED_VERIFICATION_CHECKLIST } from '../../src/constants/index.js';
 
 let replSet;
 
@@ -483,7 +484,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     const approveVerif = await request(app)
       .post(`/api/v1/admin/verifications/${pending._id}/decide`)
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ decision: 'APPROVE' });
+      .send({ decision: 'APPROVE', checklist: [...REQUIRED_VERIFICATION_CHECKLIST] });
     expect(approveVerif.status).toBe(200);
     expect(approveVerif.body.data.property.isVerified).toBe(true);
     expect(approveVerif.body.data.property.isPublished).toBe(true);

@@ -1214,6 +1214,13 @@ export function OwnerVacancyPage() {
                   {ps.occupancyPercent ?? 0}% occupied · {ps.vacantCount ?? 0} of{' '}
                   {ps.totalBeds ?? 0} beds vacant
                 </span>
+                <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-[#52655F] tabular-nums">
+                  <span>{ps.bedCounts?.occupied ?? ps.occupiedCount ?? 0} occ</span>
+                  <span>{ps.bedCounts?.booked ?? ps.bookedCount ?? 0} booked</span>
+                  <span>{ps.bedCounts?.onHold ?? ps.onHoldCount ?? 0} on hold</span>
+                  <span>{ps.bedCounts?.vacant ?? ps.vacantCount ?? 0} vacant</span>
+                  <span>{ps.bedCounts?.blocked ?? ps.blockedCount ?? 0} blocked</span>
+                </div>
               </div>
 
               {ps.occupancyPercent < 40 && ps.vacantCount > 0 && (
@@ -1534,11 +1541,52 @@ export function OwnerFinanceDashboardPage() {
         <div className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col justify-between gap-1.5">
           <span className="text-xs text-[#52655F]">Occupancy</span>
           <span className="font-heading text-xl font-semibold text-[#06281F] tabular-nums">
-            {summary.occupiedBeds ?? 0}/{summary.totalBeds ?? 0} beds
+            {summary.bedCounts?.occupied ?? summary.occupiedBeds ?? 0}/
+            {summary.bedCounts?.total ?? summary.totalBeds ?? 0} beds
           </span>
           <span className="text-[11px] text-[#52655F] tabular-nums">
-            {summary.occupancyPercent ?? 0}% occupied
+            {summary.occupancyPercent ?? 0}% occ · {summary.bedCounts?.booked ?? 0} booked ·{' '}
+            {summary.bedCounts?.onHold ?? 0} hold · {summary.bedCounts?.blocked ?? 0} blocked
           </span>
+        </div>
+      </section>
+
+      {/* C2) Separate Advance vs Deposit vs Rent note */}
+      <section
+        aria-label="Booking advance and deposit breakdown"
+        className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-sm font-semibold text-[#06281F]">
+            Advance &amp; deposit ledger (separate from rent)
+          </h2>
+          <span className="text-[11px] text-[#52655F]">
+            Records entered by owner · Hostelzzz does not collect this money.
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] p-3 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[#52655F]">Booking advances</div>
+              <div className="font-heading text-base font-semibold text-[#06281F] tabular-nums mt-0.5">
+                {formatINR(summary.moneyBreakdown?.advance?.receivedPaise ?? summary.advanceCollectedPaise ?? 0)} received
+              </div>
+            </div>
+            <span className="text-[11px] text-[#79510E] tabular-nums">
+              {formatINR(summary.moneyBreakdown?.advance?.pendingPaise ?? 0)} pending
+            </span>
+          </div>
+          <div className="rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] p-3 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[#52655F]">Security deposits</div>
+              <div className="font-heading text-base font-semibold text-[#06281F] tabular-nums mt-0.5">
+                {formatINR(summary.moneyBreakdown?.deposit?.receivedPaise ?? summary.depositCollectedPaise ?? 0)} received
+              </div>
+            </div>
+            <span className="text-[11px] text-[#79510E] tabular-nums">
+              {formatINR(summary.moneyBreakdown?.deposit?.pendingPaise ?? 0)} pending
+            </span>
+          </div>
         </div>
       </section>
 
