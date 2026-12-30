@@ -70,6 +70,7 @@ export function ComplaintsPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [detailTicket, setDetailTicket] = useState(null);
 
+  const stayQ = useQuery({ queryKey: ['my-stay'], queryFn: residentService.getMyStay, staleTime: 60000 });
   const q = useQuery({ queryKey: ['complaints'], queryFn: residentService.listComplaints });
 
   const createMut = useMutation({
@@ -153,10 +154,38 @@ export function ComplaintsPage() {
     return 'Medium';
   };
 
-  if (q.isLoading) {
+  if (q.isLoading || stayQ.isLoading) {
     return (
       <div className="max-w-5xl mx-auto p-4">
         <PageSkeleton rows={4} />
+      </div>
+    );
+  }
+
+  if (
+    stayQ.data?.activeStayDetails?.eliteEnabled === false ||
+    q.error?.response?.data?.code === 'ELITE_PLAN_REQUIRED'
+  ) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-10">
+        <div className="bg-white border border-[#DEE5E1] rounded-3xl p-8 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center mx-auto">
+            <Wrench className="w-6 h-6" />
+          </div>
+          <h1 className="font-heading text-xl font-semibold text-[#06281F]">
+            Complaints &amp; requests require Elite
+          </h1>
+          <p className="text-sm text-[#52655F] max-w-md mx-auto">
+            {stayQ.data?.activeStayDetails?.myStayLockedMessage ||
+              'Complaints and maintenance tracking are available only for hostels on the Elite plan.'}
+          </p>
+          <Link
+            to="/my-stay"
+            className="inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-[#006A62] text-white text-sm font-semibold hover:bg-[#06281F] transition"
+          >
+            Back to My Stay
+          </Link>
+        </div>
       </div>
     );
   }

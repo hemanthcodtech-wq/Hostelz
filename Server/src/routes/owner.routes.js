@@ -57,9 +57,11 @@ import {
   recordMealProductionCtrl,
   recordSalaryCtrl,
   remindRentInvoiceCtrl,
+  removeOwnerCommunityMessageCtrl,
   requestPropertyMobileOtpCtrl,
   settleDepositRefundCtrl,
   submitVerificationCtrl,
+  togglePinOwnerCommunityMessageCtrl,
   transferResidentCtrl,
   updateAnnouncementCtrl,
   updateBedCtrl,
@@ -251,6 +253,8 @@ router.get('/owner/settings', ...withTenant, requirePermission('owner:dashboard'
 router.patch('/owner/settings', ...withTenant, requirePermission('owner:properties'), updateOwnerSettingsCtrl);
 router.get('/owner/community', ...withTenant, requirePermission('owner:announcements'), requireSubscriptionEntitlement('communityChannel'), ownerCommunityCtrl);
 router.post('/owner/community/message', ...withTenant, requirePermission('owner:announcements'), requireSubscriptionEntitlement('communityChannel'), postOwnerCommunityMessageCtrl);
+router.patch('/owner/community/messages/:messageId/pin', ...withTenant, requirePermission('owner:announcements'), requireSubscriptionEntitlement('communityChannel'), togglePinOwnerCommunityMessageCtrl);
+router.delete('/owner/community/messages/:messageId', ...withTenant, requirePermission('owner:announcements'), requireSubscriptionEntitlement('communityChannel'), removeOwnerCommunityMessageCtrl);
 router.patch('/owner/community/reports/:reportId', ...withTenant, requirePermission('owner:announcements'), requireSubscriptionEntitlement('communityChannel'), decideOwnerCommunityReportCtrl);
 
 router.get('/subscriptions', ...withTenant, requirePermission('owner:subscription'), ownerSubscriptionCtrl);

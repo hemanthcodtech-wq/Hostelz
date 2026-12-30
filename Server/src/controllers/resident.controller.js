@@ -5,11 +5,14 @@ import {
   getCommunityDashboard,
   getComplaintWithComments,
   getConversationMessages,
+  getHostelChannelForResident,
   getResidentStaysOverview,
   listFoodMenusForStay,
   listResidentComplaints,
   listResidentServiceRequests,
+  postToHostelChannelForResident,
   reportCommunityMessage,
+  reportHostelChannelPost,
   requestStayExtension,
   sendCommunityMessage,
   startDirectCommunityChat,
@@ -87,6 +90,31 @@ export const createServiceRequestCtrl = asyncHandler(async (req, res) => {
 export const listServiceRequestsCtrl = asyncHandler(async (req, res) => {
   const requests = await listResidentServiceRequests(req.activeStay, req.user._id);
   return sendResponse(res, { data: { requests } });
+});
+
+export const getHostelChannelCtrl = asyncHandler(async (req, res) => {
+  const data = await getHostelChannelForResident(req.activeStay, req.user._id, req.query.propertyId);
+  return sendResponse(res, { data });
+});
+
+export const postHostelChannelCtrl = asyncHandler(async (req, res) => {
+  const post = await postToHostelChannelForResident(
+    req.activeStay,
+    req.user._id,
+    req.body.body,
+    req.body.propertyId
+  );
+  return sendResponse(res, { statusCode: 201, message: 'Post published to hostel channel', data: { post } });
+});
+
+export const reportHostelChannelPostCtrl = asyncHandler(async (req, res) => {
+  const report = await reportHostelChannelPost(
+    req.activeStay,
+    req.user._id,
+    req.params.messageId,
+    req.body.reason
+  );
+  return sendResponse(res, { statusCode: 201, message: 'Post reported to hostel owner and moderation', data: { report } });
 });
 
 export const communityDashboardCtrl = asyncHandler(async (req, res) => {

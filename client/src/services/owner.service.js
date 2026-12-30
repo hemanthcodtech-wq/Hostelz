@@ -51,6 +51,10 @@ export const ownerService = {
   getCommunityOverview: async () => (await api.get('/owner/community')).data.data,
   postCommunityAnnouncement: async (payload) =>
     (await api.post('/owner/community/message', payload)).data.data,
+  togglePinCommunityMessage: async (messageId, isPinned) =>
+    (await api.patch(`/owner/community/messages/${messageId}/pin`, { isPinned })).data.data,
+  removeCommunityMessage: async (messageId) =>
+    (await api.delete(`/owner/community/messages/${messageId}`)).data.data,
   decideCommunityReport: async (reportId, payload) =>
     (await api.patch(`/owner/community/reports/${reportId}`, payload)).data.data,
   getFoodDashboard: async (date) => (await api.get('/owner/food', { params: date ? { date } : {} })).data.data,

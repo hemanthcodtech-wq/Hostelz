@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Lock, MessageSquare, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRight, Lock, ShieldCheck, Users } from 'lucide-react';
 import { residentService } from '../../services/resident.service';
+import HostelChannelPanel from '../../components/resident/HostelChannelPanel';
 
 export default function CommunityPage() {
-  const [activeTab, setActiveTab] = useState('CHANNELS');
+  const [activeTab, setActiveTab] = useState('CHANNEL');
 
   const stayQuery = useQuery({
     queryKey: ['my-stay'],
@@ -14,6 +15,7 @@ export default function CommunityPage() {
 
   const activeStay = stayQuery.data?.activeStayDetails || null;
   const hostelName = activeStay?.property?.name || '';
+  const isEliteHostel = Boolean(activeStay && activeStay.eliteEnabled !== false);
 
   return (
     <div className="bg-[#F4F8F6] min-h-full pb-24">
@@ -26,9 +28,9 @@ export default function CommunityPage() {
               </p>
               <h1 className="font-heading text-2xl font-semibold mt-0.5">Connect</h1>
               <p className="text-xs text-[#ABCEC0] mt-1">
-                {hostelName
-                  ? `Same-hostel community & resident network for ${hostelName}.`
-                  : 'Meet residents staying in your hostel once you have an active stay.'}
+                {isEliteHostel
+                  ? `Your ${hostelName} community channel & nearby network.`
+                  : 'Meet residents and nearby verified users once available.'}
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#16362C] border border-[#2D4D42] px-3 py-1 text-[11px] text-[#02D8B4] shrink-0">
@@ -44,11 +46,10 @@ export default function CommunityPage() {
                 <Users className="w-7 h-7" />
               </span>
               <h2 className="font-heading text-lg font-semibold text-[#06281F]">
-                No active stay linked yet
+                No active hostel stay yet
               </h2>
               <p className="text-sm text-[#52655F] max-w-md">
-                Hostelzzz Connect unlocks for residents with an active stay at an eligible hostel.
-                Once checked in, your hostel channel and resident connections will appear here.
+                Hostel community channels unlock after check-in at an Elite hostel. Nearby Connect discovery is coming next.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                 <Link
@@ -66,12 +67,31 @@ export default function CommunityPage() {
                 </Link>
               </div>
             </section>
+          ) : !isEliteHostel ? (
+            <section className="bg-white border border-[#DEE5E1] rounded-3xl p-8 text-center flex flex-col items-center gap-3">
+              <span className="w-14 h-14 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                <Lock className="w-7 h-7" />
+              </span>
+              <h2 className="font-heading text-lg font-semibold text-[#06281F]">
+                Hostel community channel is on Elite
+              </h2>
+              <p className="text-sm text-[#52655F] max-w-md">
+                {activeStay.myStayLockedMessage ||
+                  `${hostelName} does not currently have the Elite plan enabled for its community channel. Your stay details remain available in My Stay.`}
+              </p>
+              <Link
+                to="/my-stay"
+                className="min-h-11 px-5 rounded-2xl bg-[#006A62] text-white text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-[#06281F] transition"
+              >
+                Back to My Stay
+              </Link>
+            </section>
           ) : (
             <>
               <div className="flex items-center gap-2" role="tablist">
                 {[
-                  { key: 'CHANNELS', label: 'Channels & Chats' },
-                  { key: 'CONNECTIONS', label: 'Connections' },
+                  { key: 'CHANNEL', label: 'Hostel Channel' },
+                  { key: 'NEARBY', label: 'Nearby People (Coming Next)' },
                 ].map((tab) => (
                   <button
                     key={tab.key}
@@ -90,28 +110,18 @@ export default function CommunityPage() {
                 ))}
               </div>
 
-              {activeTab === 'CHANNELS' ? (
-                <section className="bg-white border border-[#DEE5E1] rounded-3xl p-8 text-center flex flex-col items-center gap-2.5">
-                  <span className="w-12 h-12 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
-                    <MessageSquare className="w-6 h-6" />
-                  </span>
-                  <h2 className="font-heading text-base font-semibold text-[#06281F]">
-                    No messages yet
-                  </h2>
-                  <p className="text-xs text-[#52655F] max-w-sm">
-                    Official updates from {hostelName} and private resident chats will show up here once enabled for your hostel.
-                  </p>
-                </section>
+              {activeTab === 'CHANNEL' ? (
+                <HostelChannelPanel />
               ) : (
                 <section className="bg-white border border-[#DEE5E1] rounded-3xl p-8 text-center flex flex-col items-center gap-2.5">
                   <span className="w-12 h-12 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
                     <Users className="w-6 h-6" />
                   </span>
                   <h2 className="font-heading text-base font-semibold text-[#06281F]">
-                    No connections yet
+                    Nearby people coming next
                   </h2>
                   <p className="text-xs text-[#52655F] max-w-sm">
-                    Verified resident discovery and end-to-end encrypted direct messaging are coming soon for {hostelName}.
+                    Opt-in 18+ discovery, requests, end-to-end encrypted direct chat, and groups are coming in the next update.
                   </p>
                 </section>
               )}

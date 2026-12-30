@@ -24,6 +24,7 @@ import { syncPropertyBedCounts } from '../repositories/property.repository.js';
 import { emitToInventory, emitToOrganization, emitToUser } from '../config/socket.js';
 import { notifyUser, notifyUsers } from './notification.service.js';
 import { recordAudit } from './audit.service.js';
+import { getEffectivePropertySubscription } from '../middleware/subscription.middleware.js';
 
 async function computeCouponDiscount({ couponCode, userId, propertyId, organizationId, basePaise, session }) {
   if (!couponCode) return { discountPaise: 0, coupon: null };
@@ -718,13 +719,18 @@ export async function checkInBookingToActiveStay({ organizationId, bookingId, ac
   });
   await session.endSession();
 
+  const staySub = await getEffectivePropertySubscription(organizationId, stayDoc.property);
+  const myStayActivated = Boolean(staySub?.plan?.entitlements?.myStay);
+
   await notifyUser({
     userId: stayDoc.user,
     organizationId,
     propertyId: stayDoc.property,
     type: 'BOOKING',
-    title: 'Welcome! My Stay Activated',
-    message: `You are checked in (${stayDoc.stayNumber}). Open My Stay to view Wi-Fi credentials, food menu, and rent details.`,
+    title: myStayActivated ? 'Welcome! My Stay Activated' : 'Check-In Confirmed',
+    message: myStayActivated
+      ? `You are checked in (${stayDoc.stayNumber}). Open My Stay to view Wi-Fi credentials, food menu, and community updates.`
+      : `You are checked in (${stayDoc.stayNumber}). View your stay summary anytime in My Stay.`,
     actionUrl: '/my-stay',
   });
 
@@ -741,7 +747,7 @@ export async function checkInBookingToActiveStay({ organizationId, bookingId, ac
     resourceId: stayDoc._id,
   });
 
-  return { stay: stayDoc, resident: residentDoc };
+  return { stay: stayDoc, resident: residentDoc, myStayActivated };
 }
 
 export async function releaseExpiredBookingHolds() {

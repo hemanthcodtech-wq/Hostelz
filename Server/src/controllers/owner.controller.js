@@ -59,6 +59,8 @@ import {
   listOwnerSubscriptionAndPlans,
   markOwnerNotificationRead,
   postOwnerCommunityMessage,
+  removeOwnerCommunityMessage,
+  togglePinOwnerCommunityMessage,
   recordMealProductionStats,
   remindOwnerRentInvoice,
   requestPropertyMobileOtp,
@@ -223,7 +225,13 @@ export const checkInBookingCtrl = asyncHandler(async (req, res) => {
     expectedCheckoutDate: req.body.expectedCheckoutDate,
     req,
   });
-  return sendResponse(res, { statusCode: 201, message: 'Resident checked in & My Stay activated', data });
+  return sendResponse(res, {
+    statusCode: 201,
+    message: data.myStayActivated
+      ? 'Resident checked in & My Stay activated'
+      : 'Resident checked in (My Stay requires Elite plan)',
+    data,
+  });
 });
 
 export const listOwnerResidentsCtrl = asyncHandler(async (req, res) => {
@@ -807,6 +815,27 @@ export const decideOwnerCommunityReportCtrl = asyncHandler(async (req, res) => {
     reason: req.body.reason,
   });
   return sendResponse(res, { message: 'Moderation action recorded', data });
+});
+
+export const togglePinOwnerCommunityMessageCtrl = asyncHandler(async (req, res) => {
+  const message = await togglePinOwnerCommunityMessage({
+    organizationId: req.tenant.organizationId,
+    messageId: req.params.messageId,
+    actorId: req.user._id,
+    isPinned: req.body?.isPinned,
+  });
+  return sendResponse(res, {
+    message: message.isPinned ? 'Post pinned' : 'Post unpinned',
+    data: { message },
+  });
+});
+
+export const removeOwnerCommunityMessageCtrl = asyncHandler(async (req, res) => {
+  const data = await removeOwnerCommunityMessage({
+    organizationId: req.tenant.organizationId,
+    messageId: req.params.messageId,
+  });
+  return sendResponse(res, { message: 'Post removed from channel', data });
 });
 
 export const adjustRentInvoiceCtrl = asyncHandler(async (req, res) => {

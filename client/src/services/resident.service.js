@@ -15,6 +15,10 @@ export const residentService = {
   listServiceRequests: async () => (await api.get('/service-requests')).data.data,
   createServiceRequest: async (payload) => (await api.post('/service-requests', payload)).data.data,
   getCommunity: async () => (await api.get('/messages/community')).data.data,
+  getHostelChannel: async () => (await api.get('/stays/channel')).data.data,
+  postHostelChannelMessage: async (body) => (await api.post('/stays/channel/posts', { body })).data.data,
+  reportHostelChannelPost: async (messageId, reason) =>
+    (await api.post(`/stays/channel/posts/${messageId}/report`, { reason })).data.data,
   startDirectChat: async (peerUserId) => (await api.post('/messages/direct', { peerUserId })).data.data,
   getMessages: async (convId) => (await api.get(`/messages/${convId}`)).data.data,
   sendMessage: async (convId, body) => (await api.post(`/messages/${convId}`, { body })).data.data,

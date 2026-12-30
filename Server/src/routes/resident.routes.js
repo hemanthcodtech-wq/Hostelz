@@ -8,18 +8,21 @@ import {
   createServiceRequestCtrl,
   extendStayCtrl,
   getComplaintDetailCtrl,
+  getHostelChannelCtrl,
   getMessagesCtrl,
   listComplaintsCtrl,
   listFoodMenuCtrl,
   listServiceRequestsCtrl,
   myStayOverviewCtrl,
+  postHostelChannelCtrl,
+  reportHostelChannelPostCtrl,
   reportMessageCtrl,
   sendMessageCtrl,
   startDirectChatCtrl,
   submitMealRsvpCtrl,
   toggleCommunityOptInCtrl,
 } from '../controllers/resident.controller.js';
-import { requireActiveStay, requireAuth } from '../middleware/auth.middleware.js';
+import { requireActiveStay, requireAuth, requireStayFeature } from '../middleware/auth.middleware.js';
 import { validate } from '../middleware/validation.middleware.js';
 import {
   createComplaintSchema,
@@ -32,33 +35,38 @@ const router = Router();
 // Overview does not fail for customers with upcoming/past stays only
 router.get('/stays/my-stay', requireAuth, myStayOverviewCtrl);
 
-// Private property modules strictly enforce active stay in DB
-router.patch('/stays/community-opt-in', requireAuth, requireActiveStay, toggleCommunityOptInCtrl);
+// Private property modules strictly enforce active stay in DB and Elite feature entitlements
+router.patch('/stays/community-opt-in', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), toggleCommunityOptInCtrl);
 router.post('/stays/extend', requireAuth, requireActiveStay, extendStayCtrl);
 router.post('/stays/checkout-notice', requireAuth, requireActiveStay, checkoutNoticeCtrl);
 
-router.get('/food/menu', requireAuth, requireActiveStay, listFoodMenuCtrl);
-router.post('/meal-rsvp', requireAuth, requireActiveStay, validate({ body: mealRsvpSchema }), submitMealRsvpCtrl);
+router.get('/stays/channel', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), getHostelChannelCtrl);
+router.post('/stays/channel/posts', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), postHostelChannelCtrl);
+router.post('/stays/channel/posts/:messageId/report', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), reportHostelChannelPostCtrl);
 
-router.get('/complaints', requireAuth, requireActiveStay, listComplaintsCtrl);
-router.post('/complaints', requireAuth, requireActiveStay, validate({ body: createComplaintSchema }), createComplaintCtrl);
-router.get('/complaints/:id', requireAuth, requireActiveStay, getComplaintDetailCtrl);
-router.post('/complaints/:id/comments', requireAuth, requireActiveStay, addComplaintCommentCtrl);
+router.get('/food/menu', requireAuth, requireActiveStay, requireStayFeature('food'), listFoodMenuCtrl);
+router.post('/meal-rsvp', requireAuth, requireActiveStay, requireStayFeature('food'), validate({ body: mealRsvpSchema }), submitMealRsvpCtrl);
 
-router.get('/service-requests', requireAuth, requireActiveStay, listServiceRequestsCtrl);
+router.get('/complaints', requireAuth, requireActiveStay, requireStayFeature('complaints'), listComplaintsCtrl);
+router.post('/complaints', requireAuth, requireActiveStay, requireStayFeature('complaints'), validate({ body: createComplaintSchema }), createComplaintCtrl);
+router.get('/complaints/:id', requireAuth, requireActiveStay, requireStayFeature('complaints'), getComplaintDetailCtrl);
+router.post('/complaints/:id/comments', requireAuth, requireActiveStay, requireStayFeature('complaints'), addComplaintCommentCtrl);
+
+router.get('/service-requests', requireAuth, requireActiveStay, requireStayFeature('complaints'), listServiceRequestsCtrl);
 router.post(
   '/service-requests',
   requireAuth,
   requireActiveStay,
+  requireStayFeature('complaints'),
   validate({ body: createServiceRequestSchema }),
   createServiceRequestCtrl
 );
 
-router.get('/messages/community', requireAuth, requireActiveStay, communityDashboardCtrl);
-router.post('/messages/direct', requireAuth, requireActiveStay, startDirectChatCtrl);
-router.get('/messages/:conversationId', requireAuth, requireActiveStay, getMessagesCtrl);
-router.post('/messages/:conversationId', requireAuth, requireActiveStay, sendMessageCtrl);
-router.post('/messages/:messageId/report', requireAuth, requireActiveStay, reportMessageCtrl);
-router.post('/messages/:conversationId/block', requireAuth, requireActiveStay, blockPeerCtrl);
+router.get('/messages/community', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), communityDashboardCtrl);
+router.post('/messages/direct', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), startDirectChatCtrl);
+router.get('/messages/:conversationId', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), getMessagesCtrl);
+router.post('/messages/:conversationId', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), sendMessageCtrl);
+router.post('/messages/:messageId/report', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), reportMessageCtrl);
+router.post('/messages/:conversationId/block', requireAuth, requireActiveStay, requireStayFeature('communityChannel'), blockPeerCtrl);
 
 export default router;

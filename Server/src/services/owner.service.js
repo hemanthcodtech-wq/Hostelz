@@ -49,7 +49,7 @@ import { addCalendarMonths, getNextPlanCode, normalizePlanEntitlements } from '.
 import { getEffectivePropertySubscription } from '../middleware/subscription.middleware.js';
 import { getPlatformConfigMap } from '../repositories/booking.repository.js';
 import { getRazorpayClient, verifyRazorpaySubscriptionSignature } from '../config/razorpay.js';
-import { badRequest, conflict, notFound } from '../utils/ApiError.js';
+import { badRequest, conflict, forbidden, notFound } from '../utils/ApiError.js';
 import { generateReference, hashToken } from '../utils/security.js';
 import { groupBedCountsByProperty, mergeBedCounts, summarizeBedCounts } from '../utils/bedCounts.js';
 import { sendSmsOtp } from '../config/sms.js';
@@ -58,8 +58,8 @@ import { slugify } from '../utils/format.js';
 import { syncPropertyBedCounts } from '../repositories/property.repository.js';
 import { syncMealProductionCounts } from './resident.service.js';
 import { appendLedgerEntry } from './ledger.service.js';
-import { notifyUser } from './notification.service.js';
-import { emitToInventory, emitToUser } from '../config/socket.js';
+import { notifyUser, notifyUsers } from './notification.service.js';
+import { emitToInventory, emitToOrganization, emitToProperty, emitToResidentProperty, emitToUser } from '../config/socket.js';
 import env from '../config/env.js';
 import { DEFAULT_MAP_CENTER, geocodeForward, isMapsConfigured } from '../config/maps.js';
 import logger from '../utils/logger.js';
@@ -2447,8 +2447,9 @@ export async function getOwnerCommunityOverview(tenant) {
 
   const properties = await Property.find(propFilter).sort({ createdAt: -1 }).lean();
   const propertyIds = properties.map((p) => p._id);
+  const propNameMap = new Map(properties.map((p) => [String(p._id), p.name]));
 
-  const [activeStays, reports] = await Promise.all([
+  const [activeStays, reports, groupConvs] = await Promise.all([
     Stay.find({
       property: { $in: propertyIds },
       status: { $in: ['ACTIVE', 'NOTICE_PERIOD'] },
@@ -2466,7 +2467,25 @@ export async function getOwnerCommunityOverview(tenant) {
       .sort({ createdAt: -1 })
       .limit(50)
       .lean(),
+    Conversation.find({
+      property: { $in: propertyIds },
+      type: 'PROPERTY_GROUP',
+    })
+      .select('_id property')
+      .lean(),
   ]);
+
+  const convIds = groupConvs.map((c) => c._id);
+  const rawChannelPosts = convIds.length
+    ? await Message.find({
+        conversation: { $in: convIds },
+        isHiddenByModeration: false,
+      })
+        .populate('sender', 'fullName avatarUrl roles')
+        .sort({ isPinned: -1, pinnedAt: -1, createdAt: -1 })
+        .limit(100)
+        .lean()
+    : [];
 
   const stayCounts = new Map();
   for (const s of activeStays) {
@@ -2507,14 +2526,58 @@ export async function getOwnerCommunityOverview(tenant) {
     createdAt: r.createdAt,
   }));
 
-  return { properties: mappedProperties, reports: formattedReports };
+  const channelPosts = rawChannelPosts.map((m) => ({
+    ...m,
+    propertyId: m.property,
+    propertyName: propNameMap.get(String(m.property)) || 'Property',
+  }));
+
+  return { properties: mappedProperties, reports: formattedReports, channelPosts };
 }
 
 export async function postOwnerCommunityMessage({ organizationId, propertyId, actorId, text }) {
   const cleanText = String(text || '').trim();
   if (!cleanText) throw badRequest('Message text is required');
+  if (cleanText.length > 2000) throw badRequest('Message must be 2000 characters or fewer');
   const property = await Property.findOne({ _id: propertyId, organization: organizationId }).lean();
   if (!property) throw notFound('Property not found');
+
+  const propSub = await getEffectivePropertySubscription(organizationId, property._id);
+  if (!propSub?.plan?.entitlements?.communityChannel) {
+    throw forbidden(
+      'Hostel community channel is available only on the Elite plan.',
+      'ELITE_PLAN_REQUIRED'
+    );
+  }
+
+  let groupConv = await Conversation.findOne({
+    property: property._id,
+    type: 'PROPERTY_GROUP',
+  });
+  if (!groupConv) {
+    groupConv = await Conversation.create({
+      organization: organizationId,
+      property: property._id,
+      type: 'PROPERTY_GROUP',
+      title: `${property.name} Residents Channel`,
+      participants: [actorId],
+      isActive: true,
+    });
+  } else if (!groupConv.participants.some((p) => String(p) === String(actorId))) {
+    groupConv.participants.push(actorId);
+  }
+
+  const createdMsg = await Message.create({
+    conversation: groupConv._id,
+    property: property._id,
+    sender: actorId,
+    authorRole: 'OWNER',
+    body: cleanText,
+    readBy: [actorId],
+  });
+  groupConv.lastMessageAt = new Date();
+  groupConv.lastMessagePreview = cleanText.slice(0, 120);
+  await groupConv.save();
 
   const announcement = await Announcement.create({
     organization: organizationId,
@@ -2526,25 +2589,93 @@ export async function postOwnerCommunityMessage({ organizationId, propertyId, ac
     createdBy: actorId,
   });
 
-  const groupConv = await Conversation.findOne({
+  const post = await Message.findById(createdMsg._id)
+    .populate('sender', 'fullName avatarUrl roles')
+    .lean();
+
+  const payload = {
+    conversationId: groupConv._id.toString(),
+    propertyId: property._id.toString(),
+    message: post,
+  };
+  emitToResidentProperty(property._id.toString(), 'community:message', payload);
+  emitToOrganization(organizationId.toString(), 'community:message', payload);
+  emitToProperty(property._id.toString(), 'community:message', payload);
+
+  const activeStays = await Stay.find({
     property: property._id,
-    type: 'PROPERTY_GROUP',
-    isActive: true,
-  });
-  if (groupConv) {
-    await Message.create({
-      conversation: groupConv._id,
-      property: property._id,
-      sender: actorId,
-      body: cleanText,
-      readBy: [actorId],
-    });
-    groupConv.lastMessageAt = new Date();
-    groupConv.lastMessagePreview = cleanText.slice(0, 120);
-    await groupConv.save();
+    status: { $in: ['ACTIVE', 'NOTICE_PERIOD'] },
+    user: { $ne: null },
+  })
+    .select('user')
+    .lean();
+  if (activeStays.length > 0) {
+    await notifyUsers(
+      activeStays.map((s) => s.user),
+      {
+        organizationId,
+        propertyId: property._id,
+        type: 'COMMUNITY',
+        title: `New post in ${property.name} channel`,
+        message: cleanText.slice(0, 120),
+        actionUrl: '/my-stay/community',
+      }
+    );
   }
 
-  return { announcement };
+  return { post, announcement };
+}
+
+export async function togglePinOwnerCommunityMessage({ organizationId, messageId, actorId, isPinned }) {
+  const msg = await Message.findById(messageId);
+  if (!msg) throw notFound('Community message not found');
+  const property = await Property.findOne({ _id: msg.property, organization: organizationId }).lean();
+  if (!property) throw notFound('Community message not found in your organization');
+
+  const propSub = await getEffectivePropertySubscription(organizationId, property._id);
+  if (!propSub?.plan?.entitlements?.communityChannel) {
+    throw forbidden(
+      'Hostel community channel is available only on the Elite plan.',
+      'ELITE_PLAN_REQUIRED'
+    );
+  }
+
+  const nextPinned = typeof isPinned === 'boolean' ? isPinned : !msg.isPinned;
+  msg.isPinned = nextPinned;
+  msg.pinnedAt = nextPinned ? new Date() : null;
+  msg.pinnedBy = nextPinned ? actorId : null;
+  await msg.save();
+
+  const populated = await Message.findById(msg._id).populate('sender', 'fullName avatarUrl roles').lean();
+  const payload = { propertyId: property._id.toString(), messageId: msg._id.toString(), isPinned: nextPinned };
+  emitToResidentProperty(property._id.toString(), 'community:updated', payload);
+  emitToOrganization(organizationId.toString(), 'community:updated', payload);
+  return populated;
+}
+
+export async function removeOwnerCommunityMessage({ organizationId, messageId }) {
+  const msg = await Message.findById(messageId);
+  if (!msg) throw notFound('Community message not found');
+  const property = await Property.findOne({ _id: msg.property, organization: organizationId }).lean();
+  if (!property) throw notFound('Community message not found in your organization');
+
+  const propSub = await getEffectivePropertySubscription(organizationId, property._id);
+  if (!propSub?.plan?.entitlements?.communityChannel) {
+    throw forbidden(
+      'Hostel community channel is available only on the Elite plan.',
+      'ELITE_PLAN_REQUIRED'
+    );
+  }
+
+  msg.isHiddenByModeration = true;
+  msg.isPinned = false;
+  msg.pinnedAt = null;
+  await msg.save();
+
+  const payload = { propertyId: property._id.toString(), messageId: msg._id.toString(), removed: true };
+  emitToResidentProperty(property._id.toString(), 'community:updated', payload);
+  emitToOrganization(organizationId.toString(), 'community:updated', payload);
+  return { removed: true, messageId: msg._id };
 }
 
 export async function decideOwnerCommunityReport({

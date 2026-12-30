@@ -21,6 +21,7 @@ import {
   MoreHorizontal,
   Pencil,
   Phone,
+  Pin,
   Plus,
   Search,
   Send,
@@ -654,7 +655,7 @@ export function OwnerCommunityPage() {
     enabled: Boolean(activeOrganizationId),
   });
 
-  const [tab, setTab] = useState('reports');
+  const [tab, setTab] = useState('channel');
   const [propertyId, setPropertyId] = useState('');
   const [text, setText] = useState('');
   const [disableTarget, setDisableTarget] = useState(null);
@@ -665,8 +666,27 @@ export function OwnerCommunityPage() {
   const postMut = useMutation({
     mutationFn: ownerService.postCommunityAnnouncement,
     onSuccess: () => {
-      toast.success('Host update sent to property community!');
+      toast.success('Post published to hostel channel!');
       setText('');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'community'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const pinMut = useMutation({
+    mutationFn: ({ messageId, isPinned }) =>
+      ownerService.togglePinCommunityMessage(messageId, isPinned),
+    onSuccess: (res) => {
+      toast.success(res?.message?.isPinned ? 'Post pinned' : 'Post unpinned');
+      queryClient.invalidateQueries({ queryKey: ['owner', 'community'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const removeMut = useMutation({
+    mutationFn: (messageId) => ownerService.removeCommunityMessage(messageId),
+    onSuccess: () => {
+      toast.success('Post removed from channel');
       queryClient.invalidateQueries({ queryKey: ['owner', 'community'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -697,26 +717,41 @@ export function OwnerCommunityPage() {
   });
 
   if (q.isLoading) return <PageSkeleton rows={3} />;
-  const { properties = [], reports = [] } = q.data || {};
+  const { properties = [], reports = [], channelPosts = [] } = q.data || {};
   const openReports = reports.filter((r) => r.status === 'OPEN');
+  const activePropertyId = propertyId || properties[0]?._id || '';
+  const visibleChannelPosts = channelPosts.filter(
+    (p) => !activePropertyId || String(p.propertyId) === String(activePropertyId)
+  );
 
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <div className="hidden md:block">
         <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
-          Community chat
+          Community channel
         </h1>
         <p className="text-xs text-[#52655F] mt-0.5">
-          Review reported messages, enable property community channels &amp; send host updates
+          Post updates to residents, pin important messages, remove unsafe posts, and review reports
         </p>
       </div>
 
       {/* A) Segmented Tabs */}
       <div
         role="tablist"
-        aria-label="Community chat sections"
-        className="bg-white rounded-xl border border-[#DEE5E1] p-1 grid grid-cols-2 gap-1"
+        aria-label="Community channel sections"
+        className="bg-white rounded-xl border border-[#DEE5E1] p-1 grid grid-cols-3 gap-1"
       >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'channel'}
+          onClick={() => setTab('channel')}
+          className={`min-h-[44px] rounded-lg text-xs font-medium tabular-nums cursor-pointer transition-colors ${
+            tab === 'channel' ? 'bg-[#006A62] text-white' : 'text-[#06281F] hover:bg-[#F8FAF9]'
+          }`}
+        >
+          Channel ({visibleChannelPosts.length})
+        </button>
         <button
           type="button"
           role="tab"
@@ -740,6 +775,130 @@ export function OwnerCommunityPage() {
           Properties ({properties.length})
         </button>
       </div>
+
+      {/* A2) Hostel Channel Composer & Live Feed */}
+      {tab === 'channel' && (
+        <section className="flex flex-col gap-4">
+          {properties.length > 0 && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postMut.mutate({ propertyId: activePropertyId, text });
+              }}
+              className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-3 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-heading text-base font-semibold text-[#06281F]">
+                  Post to hostel channel
+                </h2>
+                <select
+                  aria-label="Select hostel"
+                  value={activePropertyId}
+                  onChange={(e) => setPropertyId(e.target.value)}
+                  className="min-h-[38px] px-3 rounded-xl border border-[#DEE5E1] bg-white text-xs font-medium focus:outline-none focus:border-[#006A62]"
+                >
+                  {properties.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                required
+                rows={3}
+                maxLength={2000}
+                placeholder="Share a live update, reminder, or poll with current residents..."
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className="w-full p-3 rounded-xl border border-[#DEE5E1] text-sm focus:outline-none focus:border-[#006A62]"
+              />
+              <button
+                type="submit"
+                disabled={postMut.isPending || !text.trim()}
+                className="self-start min-h-[42px] px-4 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {postMut.isPending ? 'Posting...' : 'Post to hostel channel'}
+              </button>
+            </form>
+          )}
+
+          {visibleChannelPosts.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#DEE5E1] p-8 text-center text-xs text-[#52655F]">
+              No posts in this hostel channel yet. Write the first update above!
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {visibleChannelPosts.map((post) => {
+                const isOwnerPost = post.authorRole === 'OWNER' || post.authorRole === 'STAFF';
+                return (
+                  <article
+                    key={post._id}
+                    className={`rounded-2xl border p-4 space-y-2.5 ${
+                      post.isPinned
+                        ? 'bg-[#F3FFF9] border-[#008B80]/40'
+                        : 'bg-white border-[#DEE5E1]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
+                        <span className="font-semibold text-xs text-[#06281F]">
+                          {post.sender?.fullName || (isOwnerPost ? 'Owner' : 'Resident')}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            isOwnerPost
+                              ? 'bg-[#06281F] text-[#02D8B4]'
+                              : 'bg-[#E6F7F2] text-[#006A62]'
+                          }`}
+                        >
+                          {isOwnerPost ? 'Owner' : 'Resident'}
+                        </span>
+                        {post.isPinned && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#79510E] text-[10px] font-semibold">
+                            <Pin className="w-3 h-3" /> Pinned
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-[#52655F] shrink-0">
+                        {formatDateIN(post.createdAt)}
+                      </span>
+                    </div>
+
+                    <p className="text-sm text-[#06281F] whitespace-pre-line break-words">
+                      {post.body}
+                    </p>
+
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#DEE5E1]">
+                      <button
+                        type="button"
+                        disabled={pinMut.isPending}
+                        onClick={() =>
+                          pinMut.mutate({ messageId: post._id, isPinned: !post.isPinned })
+                        }
+                        className="min-h-[34px] px-3 rounded-lg bg-[#E6F7F2] text-[#006A62] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                      >
+                        <Pin className="w-3 h-3" />
+                        {post.isPinned ? 'Unpin' : 'Pin'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={removeMut.isPending}
+                        onClick={() => removeMut.mutate(post._id)}
+                        className="min-h-[34px] px-3 rounded-lg bg-[#FCEDEA] text-[#B42318] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Remove
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* B) Reports Panel */}
       {tab === 'reports' && (

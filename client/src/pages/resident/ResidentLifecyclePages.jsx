@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '../../store/useAuthStore';
+import { residentService } from '../../services/resident.service';
 
 function StitchPageHeader({ eyebrow, title, subtitle, backTo = '/my-stay' }) {
   return (
@@ -35,17 +37,48 @@ function StitchPageHeader({ eyebrow, title, subtitle, backTo = '/my-stay' }) {
 /* HZ-RES-031: Flagship Digital Resident ID */
 export function ResidentIdPage() {
   const user = useAuthStore((s) => s.user);
-  const residentId = 'HZ-RES-260001';
+  const stayQ = useQuery({ queryKey: ['my-stay'], queryFn: residentService.getMyStay });
+  const active = stayQ.data?.activeStayDetails || null;
+  const residentId = active?.stayNumber || '';
   const name = user?.fullName || 'Resident';
 
   const handleCopy = () => {
+    if (!residentId) return;
     navigator.clipboard?.writeText(residentId);
     toast.success('Resident ID copied');
   };
 
+  if (stayQ.isLoading) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-6">
+        <StitchPageHeader eyebrow="DIGITAL RESIDENT ID" title="Your stay. Your identity." subtitle="Loading your resident details..." />
+      </div>
+    );
+  }
+
+  if (!active || active.eliteEnabled === false) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
+        <StitchPageHeader eyebrow="DIGITAL RESIDENT ID" title="Your stay. Your identity." subtitle="Your official Hostelzzz resident card." />
+        <div className="bg-white rounded-2xl border border-[#D2E7DF] p-6 text-center space-y-3">
+          <p className="text-sm text-[#52655F]">
+            {active?.myStayLockedMessage ||
+              'Check in at an Elite hostel to unlock your Digital Resident ID.'}
+          </p>
+          <Link
+            to="/my-stay"
+            className="inline-flex items-center justify-center min-h-10 px-5 rounded-full bg-[#006A62] text-white text-xs font-semibold"
+          >
+            Back to My Stay
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
-      <StitchPageHeader eyebrow="DIGITAL RESIDENT ID" title="Your stay. Your identity." subtitle="Your official Hostelzzz resident card." />
+      <StitchPageHeader eyebrow="DIGITAL RESIDENT ID" title="Your stay. Your identity." subtitle={active.property?.name || 'Your official Hostelzzz resident card.'} />
 
       <div className="rounded-2xl bg-[#06281F] text-white p-6 border border-[#16362C] space-y-5">
         <div className="flex items-center justify-between">
@@ -61,22 +94,23 @@ export function ResidentIdPage() {
           </div>
           <div>
             <div className="font-heading text-xl font-semibold">{name}</div>
-            <div className="text-xs text-[#ABCEC0]">Resident ID: {residentId}</div>
+            <div className="text-xs text-[#ABCEC0]">Stay ID: {residentId}</div>
+            <div className="text-xs text-[#ABCEC0] mt-0.5">{active.property?.name}</div>
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-[#16362C] border border-[#2D4D42] text-xs">
           <div>
             <div className="text-[#ABCEC0]">Room</div>
-            <div className="font-semibold mt-0.5">204</div>
+            <div className="font-semibold mt-0.5">{active.room?.roomNumber || '—'}</div>
           </div>
           <div>
             <div className="text-[#ABCEC0]">Bed</div>
-            <div className="font-semibold mt-0.5">B</div>
+            <div className="font-semibold mt-0.5">{active.bed?.bedNumber || '—'}</div>
           </div>
           <div>
             <div className="text-[#ABCEC0]">Floor</div>
-            <div className="font-semibold mt-0.5">2nd</div>
+            <div className="font-semibold mt-0.5">{active.floor?.label || '—'}</div>
           </div>
         </div>
 
