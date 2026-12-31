@@ -16,12 +16,14 @@ import {
 } from '../utils/connectGeo.js';
 import { geocodeReverse, isMapsConfigured } from '../config/maps.js';
 import { emitToAdmin, emitToUser } from '../config/socket.js';
-import { notifyUser } from './notification.service.js';
+import { notifyUser, notifyUsers } from './notification.service.js';
 
 export const NEW_ACCOUNT_AGE_DAYS = 7;
 export const NEW_ACCOUNT_DAILY_REQUEST_LIMIT = 5;
 export const ESTABLISHED_DAILY_REQUEST_LIMIT = 20;
 export const E2EE_ALGORITHM = 'ECDH-P256-AES-256-GCM';
+export const GROUP_E2EE_ALGORITHM = 'GROUP-AES-256-GCM';
+export const MAX_GROUP_MEMBERS = 25;
 
 function makePairKey(idA, idB) {
   return [String(idA), String(idB)].sort().join(':');
@@ -832,9 +834,16 @@ export async function getConnectConversationMessages(userId, conversationId) {
   const conv = await ConnectConversation.findById(conversationId).lean();
   if (!conv) throw notFound('Conversation not found');
   const isParticipant = (conv.participants || []).some((p) => String(p) === String(userId));
-  if (!isParticipant) throw forbidden('You are not a participant in this conversation');
+  if (!isParticipant) {
+    throw forbidden(
+      conv.type === 'GROUP' ? 'You are not a member of this group' : 'You are not a participant in this conversation',
+      conv.type === 'GROUP' ? 'NOT_GROUP_MEMBER' : 'FORBIDDEN'
+    );
+  }
 
   let peer = null;
+  let participants = [];
+  let myKeyBundles = [];
   if (conv.type === 'DIRECT') {
     const peerId = (conv.participants || []).find((p) => String(p) !== String(userId));
     if (!peerId) throw notFound('Conversation peer not found');
@@ -846,8 +855,17 @@ export async function getConnectConversationMessages(userId, conversationId) {
       ConnectProfile.findOne({ user: peerId }).lean(),
     ]);
     peer = formatSafePeer(peerUser, peerProfile);
-  } else if (!conv.isActive) {
-    throw forbidden('This conversation is inactive');
+  } else {
+    if (!conv.isActive) throw forbidden('This group is no longer active');
+    const [memberUsers, memberProfiles] = await Promise.all([
+      User.find({ _id: { $in: conv.participants } }).select('fullName avatarUrl status').lean(),
+      ConnectProfile.find({ user: { $in: conv.participants } }).lean(),
+    ]);
+    const profMap = new Map(memberProfiles.map((p) => [String(p.user), p]));
+    participants = memberUsers
+      .filter((u) => u.status === 'ACTIVE')
+      .map((u) => formatSafePeer(u, profMap.get(String(u._id))));
+    myKeyBundles = (conv.groupKeyBundles || []).filter((b) => String(b.user) === String(userId));
   }
 
   const messages = await ConnectMessage.find({
@@ -859,6 +877,26 @@ export async function getConnectConversationMessages(userId, conversationId) {
     .limit(150)
     .lean();
 
+  if (conv.type === 'GROUP') {
+    return {
+      conversation: {
+        _id: conv._id,
+        type: conv.type,
+        title: conv.title,
+        createdBy: conv.createdBy,
+        admins: conv.admins || [],
+        groupKeyVersion: conv.groupKeyVersion || 1,
+        lastMessageAt: conv.lastMessageAt,
+        lastMessagePreview: conv.lastMessagePreview || '',
+        isActive: conv.isActive,
+      },
+      participants,
+      groupKeyVersion: conv.groupKeyVersion || 1,
+      myKeyBundles,
+      messages,
+    };
+  }
+
   return { conversation: conv, peer, messages };
 }
 
@@ -867,8 +905,18 @@ export async function sendConnectEncryptedMessage(userId, conversationId, payloa
   const conv = await ConnectConversation.findById(conversationId);
   if (!conv) throw notFound('Conversation not found');
   const isParticipant = (conv.participants || []).some((p) => String(p) === String(userId));
-  if (!isParticipant) throw forbidden('You are not a participant in this conversation');
-  if (!conv.isActive) throw forbidden('This conversation is inactive', 'USER_BLOCKED');
+  if (!isParticipant) {
+    throw forbidden(
+      conv.type === 'GROUP' ? 'You are not a member of this group' : 'You are not a participant in this conversation',
+      conv.type === 'GROUP' ? 'NOT_GROUP_MEMBER' : 'FORBIDDEN'
+    );
+  }
+  if (!conv.isActive) {
+    throw forbidden(
+      conv.type === 'GROUP' ? 'This group is no longer active' : 'This conversation is inactive',
+      conv.type === 'GROUP' ? 'GROUP_INACTIVE' : 'USER_BLOCKED'
+    );
+  }
 
   let peerId = null;
   if (conv.type === 'DIRECT') {
@@ -876,7 +924,8 @@ export async function sendConnectEncryptedMessage(userId, conversationId, payloa
     await assertAcceptedConnection(userId, peerId);
   }
 
-  if (payload.encryption !== E2EE_ALGORITHM) {
+  const expectedAlgo = conv.type === 'GROUP' ? GROUP_E2EE_ALGORITHM : E2EE_ALGORITHM;
+  if (payload.encryption !== expectedAlgo) {
     throw badRequest('Connect messages must be end-to-end encrypted', 'E2EE_REQUIRED');
   }
   const ciphertext = String(payload.ciphertext || '').trim();
@@ -892,12 +941,12 @@ export async function sendConnectEncryptedMessage(userId, conversationId, payloa
   const created = await ConnectMessage.create({
     conversation: conv._id,
     sender: userId,
-    encryption: E2EE_ALGORITHM,
+    encryption: expectedAlgo,
     ciphertext,
     iv,
     senderPublicKey: cleanSenderKey,
     recipientPublicKey: cleanRecipientKey,
-    keyVersion: Number(payload.keyVersion || 1),
+    keyVersion: Number(payload.keyVersion || conv.groupKeyVersion || 1),
     readBy: [userId],
   });
 
@@ -925,6 +974,16 @@ export async function sendConnectEncryptedMessage(userId, conversationId, payloa
       message: 'You have a new private message in Connect.',
       actionUrl: '/connect',
     });
+  } else if (conv.type === 'GROUP') {
+    const others = (conv.participants || []).filter((pid) => String(pid) !== String(userId));
+    if (others.length > 0) {
+      await notifyUsers(others, {
+        type: 'COMMUNITY',
+        title: `New message in ${conv.title || 'group'}`,
+        message: 'You have a new encrypted group message in Connect.',
+        actionUrl: '/connect',
+      });
+    }
   }
 
   return { message: populated };
@@ -1029,6 +1088,334 @@ export async function reportConnectSafetyIssue(
     source: 'CONNECT',
     reportId: report._id.toString(),
     targetType: resolvedType,
+  });
+
+  return { report };
+}
+
+function validateGroupKeyBundles(bundles, allowedUserIdSet, targetKeyVersion) {
+  if (!Array.isArray(bundles)) {
+    throw badRequest('groupKeyBundles must be an array', 'INVALID_KEY_BUNDLE');
+  }
+  const cleaned = [];
+  for (const b of bundles) {
+    const uid = String(b?.user || '');
+    if (!uid || !allowedUserIdSet.has(uid)) {
+      throw badRequest('Key bundle references a user who is not a group member', 'INVALID_KEY_BUNDLE');
+    }
+    const wrappedKey = String(b?.wrappedKey || '').trim();
+    const iv = String(b?.iv || '').trim();
+    if (!wrappedKey || !iv) {
+      throw badRequest('Each key bundle requires wrappedKey and iv', 'INVALID_KEY_BUNDLE');
+    }
+    const wrappedByPublicKey = validatePublicKeyJwk(b?.wrappedByPublicKey);
+    cleaned.push({
+      user: uid,
+      keyVersion: Number(targetKeyVersion || 1),
+      wrappedKey,
+      iv,
+      wrappedByPublicKey,
+    });
+  }
+  return cleaned;
+}
+
+async function serializeGroupConversation(convDoc, viewerUserId) {
+  const participantIds = (convDoc.participants || []).map((p) => p._id || p);
+  const [users, profiles] = await Promise.all([
+    User.find({ _id: { $in: participantIds } }).select('fullName avatarUrl status').lean(),
+    ConnectProfile.find({ user: { $in: participantIds } }).lean(),
+  ]);
+  const profMap = new Map(profiles.map((p) => [String(p.user), p]));
+  const participants = users
+    .filter((u) => u.status === 'ACTIVE')
+    .map((u) => formatSafePeer(u, profMap.get(String(u._id))));
+
+  return {
+    conversationId: convDoc._id,
+    title: convDoc.title || 'Group',
+    createdBy: convDoc.createdBy,
+    admins: (convDoc.admins || []).map((a) => String(a)),
+    participants,
+    groupKeyVersion: convDoc.groupKeyVersion || 1,
+    myKeyBundles: (convDoc.groupKeyBundles || []).filter(
+      (b) => String(b.user) === String(viewerUserId)
+    ),
+    lastMessageAt: convDoc.lastMessageAt,
+    lastMessagePreview: convDoc.lastMessagePreview || '',
+    isActive: convDoc.isActive,
+  };
+}
+
+export async function listConnectGroups(userId) {
+  await ensureAdultProfile(userId, 'Confirm you are 18 or older to use Connect groups');
+  const convs = await ConnectConversation.find({
+    type: 'GROUP',
+    participants: userId,
+    isActive: true,
+  })
+    .sort({ lastMessageAt: -1 })
+    .lean();
+
+  const groups = await Promise.all(convs.map((c) => serializeGroupConversation(c, userId)));
+  return { groups };
+}
+
+export async function createConnectGroup(
+  creatorId,
+  { title, memberUserIds = [], groupKeyBundles = [] } = {}
+) {
+  await ensureAdultProfile(creatorId, 'Confirm you are 18 or older before creating a group');
+  const cleanTitle = String(title || '').trim().slice(0, 80);
+  if (cleanTitle.length < 2) {
+    throw badRequest('Group name must be at least 2 characters');
+  }
+
+  const dedupedMembers = Array.from(
+    new Set(
+      (Array.isArray(memberUserIds) ? memberUserIds : [])
+        .map((id) => String(id || '').trim())
+        .filter((id) => id && id !== String(creatorId))
+    )
+  );
+  if (dedupedMembers.length < 1) {
+    throw badRequest('Select at least 1 accepted connection to start a group');
+  }
+  if (dedupedMembers.length + 1 > MAX_GROUP_MEMBERS) {
+    throw badRequest(`Groups can have at most ${MAX_GROUP_MEMBERS} members`);
+  }
+
+  for (const memberId of dedupedMembers) {
+    await assertAcceptedConnection(creatorId, memberId);
+  }
+
+  const allParticipantIds = [String(creatorId), ...dedupedMembers];
+  const allowedSet = new Set(allParticipantIds);
+  const cleanBundles = validateGroupKeyBundles(groupKeyBundles, allowedSet, 1);
+
+  const conv = await ConnectConversation.create({
+    type: 'GROUP',
+    title: cleanTitle,
+    createdBy: creatorId,
+    admins: [creatorId],
+    participants: allParticipantIds,
+    groupKeyVersion: 1,
+    groupKeyBundles: cleanBundles,
+    isActive: true,
+    lastMessageAt: new Date(),
+    lastMessagePreview: 'Group created',
+  });
+
+  await notifyUsers(dedupedMembers, {
+    type: 'COMMUNITY',
+    title: `Added to group: ${cleanTitle}`,
+    message: 'You were added to a private Connect group.',
+    actionUrl: '/connect',
+  });
+
+  for (const pid of allParticipantIds) {
+    emitToUser(pid, 'connect:group-updated', { groupId: conv._id.toString() });
+  }
+
+  return { group: await serializeGroupConversation(conv.toObject(), creatorId) };
+}
+
+export async function addConnectGroupMember(
+  adminId,
+  groupId,
+  { memberUserId, groupKeyBundles = [], rotate = false } = {}
+) {
+  await ensureAdultProfile(adminId);
+  const conv = await ConnectConversation.findById(groupId);
+  if (!conv || conv.type !== 'GROUP' || !conv.isActive) {
+    throw notFound('Group not found');
+  }
+  if (!(conv.admins || []).some((a) => String(a) === String(adminId))) {
+    throw forbidden('Only group admins can add members', 'ONLY_GROUP_ADMIN');
+  }
+  const targetId = String(memberUserId || '').trim();
+  if (!targetId) throw badRequest('memberUserId is required');
+  if ((conv.participants || []).some((p) => String(p) === targetId)) {
+    throw conflict('User is already a member of this group');
+  }
+  if ((conv.participants || []).length >= MAX_GROUP_MEMBERS) {
+    throw badRequest(`Groups can have at most ${MAX_GROUP_MEMBERS} members`);
+  }
+
+  await assertAcceptedConnection(adminId, targetId);
+
+  const nextVersion = rotate ? (conv.groupKeyVersion || 1) + 1 : conv.groupKeyVersion || 1;
+  conv.participants.push(targetId);
+  const allowedSet = new Set(conv.participants.map((p) => String(p)));
+
+  if (Array.isArray(groupKeyBundles) && groupKeyBundles.length > 0) {
+    const cleanBundles = validateGroupKeyBundles(groupKeyBundles, allowedSet, nextVersion);
+    conv.groupKeyBundles.push(...cleanBundles);
+  }
+  conv.groupKeyVersion = nextVersion;
+  await conv.save();
+
+  await notifyUser({
+    userId: targetId,
+    type: 'COMMUNITY',
+    title: `Added to group: ${conv.title}`,
+    message: 'You were added to a private Connect group.',
+    actionUrl: '/connect',
+  });
+  for (const pid of conv.participants) {
+    emitToUser(String(pid), 'connect:group-updated', { groupId: conv._id.toString() });
+  }
+
+  return { group: await serializeGroupConversation(conv.toObject(), adminId) };
+}
+
+export async function removeConnectGroupMember(
+  adminId,
+  groupId,
+  targetUserId,
+  { rotatedKeyBundles = [] } = {}
+) {
+  await ensureAdultProfile(adminId);
+  const conv = await ConnectConversation.findById(groupId);
+  if (!conv || conv.type !== 'GROUP' || !conv.isActive) {
+    throw notFound('Group not found');
+  }
+  if (!(conv.admins || []).some((a) => String(a) === String(adminId))) {
+    throw forbidden('Only group admins can remove members', 'ONLY_GROUP_ADMIN');
+  }
+  const targetId = String(targetUserId || '').trim();
+  if (!targetId || targetId === String(adminId)) {
+    throw badRequest('Use Leave group to remove yourself');
+  }
+  if (!(conv.participants || []).some((p) => String(p) === targetId)) {
+    throw notFound('Member not found in this group');
+  }
+
+  conv.participants = conv.participants.filter((p) => String(p) !== targetId);
+  conv.admins = (conv.admins || []).filter((a) => String(a) !== targetId);
+  conv.groupKeyBundles = (conv.groupKeyBundles || []).filter((b) => String(b.user) !== targetId);
+
+  if (Array.isArray(rotatedKeyBundles) && rotatedKeyBundles.length > 0) {
+    const nextVersion = (conv.groupKeyVersion || 1) + 1;
+    const allowedSet = new Set(conv.participants.map((p) => String(p)));
+    const cleanRotated = validateGroupKeyBundles(rotatedKeyBundles, allowedSet, nextVersion);
+    conv.groupKeyVersion = nextVersion;
+    conv.groupKeyBundles.push(...cleanRotated);
+  }
+
+  await conv.save();
+
+  emitToUser(targetId, 'connect:group-removed', { groupId: conv._id.toString() });
+  for (const pid of conv.participants) {
+    emitToUser(String(pid), 'connect:group-updated', { groupId: conv._id.toString() });
+  }
+
+  return { group: await serializeGroupConversation(conv.toObject(), adminId) };
+}
+
+export async function leaveConnectGroup(userId, groupId) {
+  await ensureAdultProfile(userId);
+  const conv = await ConnectConversation.findById(groupId);
+  if (!conv || conv.type !== 'GROUP' || !conv.isActive) {
+    throw notFound('Group not found');
+  }
+  const uid = String(userId);
+  if (!(conv.participants || []).some((p) => String(p) === uid)) {
+    throw forbidden('You are not a member of this group', 'NOT_GROUP_MEMBER');
+  }
+
+  conv.participants = conv.participants.filter((p) => String(p) !== uid);
+  conv.admins = (conv.admins || []).filter((a) => String(a) !== uid);
+  conv.groupKeyBundles = (conv.groupKeyBundles || []).filter((b) => String(b.user) !== uid);
+
+  if (conv.participants.length === 0) {
+    conv.isActive = false;
+  } else if (conv.admins.length === 0) {
+    conv.admins = [conv.participants[0]];
+  }
+
+  await conv.save();
+
+  for (const pid of conv.participants) {
+    emitToUser(String(pid), 'connect:group-updated', { groupId: conv._id.toString() });
+  }
+
+  return { left: true, groupActive: conv.isActive };
+}
+
+export async function rotateConnectGroupKeys(adminId, groupId, { groupKeyBundles = [] } = {}) {
+  await ensureAdultProfile(adminId);
+  const conv = await ConnectConversation.findById(groupId);
+  if (!conv || conv.type !== 'GROUP' || !conv.isActive) {
+    throw notFound('Group not found');
+  }
+  if (!(conv.admins || []).some((a) => String(a) === String(adminId))) {
+    throw forbidden('Only group admins can rotate group keys', 'ONLY_GROUP_ADMIN');
+  }
+  if (!Array.isArray(groupKeyBundles) || groupKeyBundles.length === 0) {
+    throw badRequest('Rotated group key bundles are required');
+  }
+
+  const nextVersion = (conv.groupKeyVersion || 1) + 1;
+  const allowedSet = new Set(conv.participants.map((p) => String(p)));
+  const cleanBundles = validateGroupKeyBundles(groupKeyBundles, allowedSet, nextVersion);
+  conv.groupKeyVersion = nextVersion;
+  conv.groupKeyBundles.push(...cleanBundles);
+  await conv.save();
+
+  for (const pid of conv.participants) {
+    emitToUser(String(pid), 'connect:group-updated', { groupId: conv._id.toString() });
+  }
+
+  return { group: await serializeGroupConversation(conv.toObject(), adminId) };
+}
+
+export async function reportConnectGroup(
+  userId,
+  groupId,
+  { reason, messageId = null, reportedExcerpt = '' } = {}
+) {
+  await ensureAdultProfile(userId);
+  const conv = await ConnectConversation.findById(groupId);
+  if (!conv || conv.type !== 'GROUP') {
+    throw notFound('Group not found');
+  }
+  if (!(conv.participants || []).some((p) => String(p) === String(userId))) {
+    throw forbidden('You are not a member of this group', 'NOT_GROUP_MEMBER');
+  }
+  const cleanReason = String(reason || '').trim().slice(0, 500);
+  if (!cleanReason) {
+    throw badRequest('Please provide a reason for reporting this group');
+  }
+
+  let reportedUser = conv.createdBy || conv.admins?.[0] || userId;
+  if (messageId) {
+    const msg = await ConnectMessage.findById(messageId);
+    if (msg && String(msg.conversation) === String(conv._id)) {
+      reportedUser = msg.sender;
+      msg.isFlagged = true;
+      await msg.save();
+    }
+  } else if (String(reportedUser) === String(userId)) {
+    const other = (conv.participants || []).find((p) => String(p) !== String(userId));
+    if (other) reportedUser = other;
+  }
+
+  const report = await ConnectReport.create({
+    targetType: 'GROUP',
+    reportedUser,
+    reportedBy: userId,
+    conversation: conv._id,
+    message: messageId || null,
+    reason: cleanReason,
+    reportedExcerpt: String(reportedExcerpt || '').trim().slice(0, 1000),
+    status: 'OPEN',
+  });
+
+  emitToAdmin('admin:moderation-report', {
+    source: 'CONNECT',
+    reportId: report._id.toString(),
+    targetType: 'GROUP',
   });
 
   return { report };

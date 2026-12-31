@@ -11,7 +11,7 @@ const connectMessageSchema = new mongoose.Schema(
     sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     encryption: {
       type: String,
-      enum: ['ECDH-P256-AES-256-GCM'],
+      enum: ['ECDH-P256-AES-256-GCM', 'GROUP-AES-256-GCM'],
       default: 'ECDH-P256-AES-256-GCM',
       required: true,
     },

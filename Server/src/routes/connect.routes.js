@@ -1,20 +1,27 @@
 import { Router } from 'express';
 import {
   acceptConnectRequestCtrl,
+  addConnectGroupMemberCtrl,
   blockConnectUserCtrl,
   cancelConnectRequestCtrl,
   clearConnectLocationCtrl,
   confirmConnectAgeCtrl,
+  createConnectGroupCtrl,
   declineConnectRequestCtrl,
   getConnectMessagesCtrl,
   getConnectProfileCtrl,
+  leaveConnectGroupCtrl,
   listConnectBlocksCtrl,
   listConnectChatsCtrl,
+  listConnectGroupsCtrl,
   listConnectNearbyCtrl,
   listConnectRequestsCtrl,
   openDirectConnectChatCtrl,
   registerConnectKeyCtrl,
+  removeConnectGroupMemberCtrl,
+  reportConnectGroupCtrl,
   reportConnectSafetyCtrl,
+  rotateConnectGroupKeysCtrl,
   sendConnectMessageCtrl,
   sendConnectRequestCtrl,
   unblockConnectUserCtrl,
@@ -48,5 +55,13 @@ router.get('/blocks', requireAuth, listConnectBlocksCtrl);
 router.post('/blocks', requireAuth, blockConnectUserCtrl);
 router.delete('/blocks/:targetUserId', requireAuth, unblockConnectUserCtrl);
 router.post('/reports', requireAuth, reportConnectSafetyCtrl);
+
+router.get('/groups', requireAuth, listConnectGroupsCtrl);
+router.post('/groups', requireAuth, createConnectGroupCtrl);
+router.post('/groups/:groupId/members', requireAuth, addConnectGroupMemberCtrl);
+router.delete('/groups/:groupId/members/:targetUserId', requireAuth, removeConnectGroupMemberCtrl);
+router.post('/groups/:groupId/leave', requireAuth, leaveConnectGroupCtrl);
+router.post('/groups/:groupId/rotate-keys', requireAuth, rotateConnectGroupKeysCtrl);
+router.post('/groups/:groupId/report', requireAuth, reportConnectGroupCtrl);
 
 export default router;

@@ -31,4 +31,17 @@ export const connectService = {
   unblockUser: async (targetUserId) =>
     (await api.delete(`/connect/blocks/${targetUserId}`)).data.data,
   reportEntity: async (payload) => (await api.post('/connect/reports', payload)).data.data,
+
+  listGroups: async () => (await api.get('/connect/groups')).data.data,
+  createGroup: async (payload) => (await api.post('/connect/groups', payload)).data.data,
+  addGroupMember: async (groupId, payload) =>
+    (await api.post(`/connect/groups/${groupId}/members`, payload)).data.data,
+  removeGroupMember: async (groupId, targetUserId, payload = {}) =>
+    (await api.delete(`/connect/groups/${groupId}/members/${targetUserId}`, { data: payload })).data.data,
+  leaveGroup: async (groupId) =>
+    (await api.post(`/connect/groups/${groupId}/leave`)).data.data,
+  rotateGroupKeys: async (groupId, payload) =>
+    (await api.post(`/connect/groups/${groupId}/rotate-keys`, payload)).data.data,
+  reportGroup: async (groupId, payload) =>
+    (await api.post(`/connect/groups/${groupId}/report`, payload)).data.data,
 };

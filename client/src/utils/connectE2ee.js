@@ -1,4 +1,5 @@
 export const E2EE_ALGORITHM = 'ECDH-P256-AES-256-GCM';
+export const GROUP_E2EE_ALGORITHM = 'GROUP-AES-256-GCM';
 
 function getSubtle() {
   return globalThis.crypto?.subtle || null;
@@ -162,5 +163,108 @@ export async function decryptDirectMessage(msg, myUserId, myPrivateKeyJwk, conve
     return { ok: true, text: new TextDecoder().decode(plainBuffer) };
   } catch {
     return { ok: false, text: 'Encrypted on another device — unable to decrypt here' };
+  }
+}
+
+export async function generateGroupSymmetricKey() {
+  const subtle = getSubtle();
+  if (!subtle) throw new Error('Web Crypto API is unavailable');
+  const rawKeyBytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(rawKeyBytes);
+  const cryptoKey = await subtle.importKey(
+    'raw',
+    rawKeyBytes,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+  return { rawKeyBytes, cryptoKey };
+}
+
+export async function wrapGroupKeyForMember(
+  rawKeyBytes,
+  myPrivateKeyJwk,
+  myPublicKeyJwk,
+  memberPublicKeyJwk,
+  groupContext = 'group-key-wrap-v1'
+) {
+  const subtle = getSubtle();
+  if (!subtle) throw new Error('Web Crypto API is unavailable');
+  const wrapKey = await deriveSharedAesKey(myPrivateKeyJwk, memberPublicKeyJwk, groupContext);
+  const ivBytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(ivBytes);
+  const wrappedBuf = await subtle.encrypt({ name: 'AES-GCM', iv: ivBytes }, wrapKey, rawKeyBytes);
+  return {
+    wrappedKey: bytesToBase64(new Uint8Array(wrappedBuf)),
+    iv: bytesToBase64(ivBytes),
+    wrappedByPublicKey: toPublicOnlyJwk(myPublicKeyJwk),
+  };
+}
+
+export async function unwrapGroupKey(
+  bundle,
+  myPrivateKeyJwk,
+  groupContext = 'group-key-wrap-v1'
+) {
+  const subtle = getSubtle();
+  if (!subtle) throw new Error('Web Crypto API is unavailable');
+  const wrapKey = await deriveSharedAesKey(
+    myPrivateKeyJwk,
+    bundle.wrappedByPublicKey,
+    groupContext
+  );
+  const rawBuf = await subtle.decrypt(
+    { name: 'AES-GCM', iv: base64ToBytes(bundle.iv) },
+    wrapKey,
+    base64ToBytes(bundle.wrappedKey)
+  );
+  return subtle.importKey(
+    'raw',
+    rawBuf,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+export async function encryptGroupMessage(
+  plaintext,
+  groupCryptoKey,
+  myPublicKeyJwk,
+  keyVersion = 1
+) {
+  const subtle = getSubtle();
+  if (!subtle) throw new Error('Web Crypto API is unavailable');
+  const ivBytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(ivBytes);
+  const encoded = new TextEncoder().encode(String(plaintext));
+  const cipherBuffer = await subtle.encrypt(
+    { name: 'AES-GCM', iv: ivBytes },
+    groupCryptoKey,
+    encoded
+  );
+  return {
+    encryption: GROUP_E2EE_ALGORITHM,
+    ciphertext: bytesToBase64(new Uint8Array(cipherBuffer)),
+    iv: bytesToBase64(ivBytes),
+    senderPublicKey: toPublicOnlyJwk(myPublicKeyJwk),
+    keyVersion: Number(keyVersion || 1),
+  };
+}
+
+export async function decryptGroupMessage(msg, groupCryptoKey) {
+  try {
+    const subtle = getSubtle();
+    if (!subtle || !groupCryptoKey || !msg?.ciphertext || !msg?.iv) {
+      return { ok: false, text: 'Encrypted group message — unable to decrypt on this device' };
+    }
+    const plainBuffer = await subtle.decrypt(
+      { name: 'AES-GCM', iv: base64ToBytes(msg.iv) },
+      groupCryptoKey,
+      base64ToBytes(msg.ciphertext)
+    );
+    return { ok: true, text: new TextDecoder().decode(plainBuffer) };
+  } catch {
+    return { ok: false, text: 'Encrypted group message — unable to decrypt on this device' };
   }
 }

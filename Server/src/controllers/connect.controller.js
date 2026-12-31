@@ -1,19 +1,26 @@
 import {
   acceptConnectRequest,
+  addConnectGroupMember,
   blockConnectUser,
   cancelConnectRequest,
   clearMyConnectLocation,
   confirmConnectAge18Plus,
+  createConnectGroup,
   declineConnectRequest,
   getConnectConversationMessages,
   getMyConnectProfile,
+  leaveConnectGroup,
   listBlockedConnectUsers,
   listConnectDirectChats,
+  listConnectGroups,
   listConnectRequestsAndConnections,
   listNearbyConnectUsers,
   openDirectConnectChat,
   registerConnectPublicKey,
+  removeConnectGroupMember,
+  reportConnectGroup,
   reportConnectSafetyIssue,
+  rotateConnectGroupKeys,
   sendConnectEncryptedMessage,
   sendConnectRequest,
   unblockConnectUser,
@@ -130,6 +137,50 @@ export const reportConnectSafetyCtrl = asyncHandler(async (req, res) => {
   return sendResponse(res, {
     statusCode: 201,
     message: 'Report submitted to the Hostelzzz safety team',
+    data,
+  });
+});
+
+export const listConnectGroupsCtrl = asyncHandler(async (req, res) => {
+  const data = await listConnectGroups(req.user._id);
+  return sendResponse(res, { data });
+});
+
+export const createConnectGroupCtrl = asyncHandler(async (req, res) => {
+  const data = await createConnectGroup(req.user._id, req.body || {});
+  return sendResponse(res, { statusCode: 201, message: 'Encrypted group created', data });
+});
+
+export const addConnectGroupMemberCtrl = asyncHandler(async (req, res) => {
+  const data = await addConnectGroupMember(req.user._id, req.params.groupId, req.body || {});
+  return sendResponse(res, { message: 'Member added to group', data });
+});
+
+export const removeConnectGroupMemberCtrl = asyncHandler(async (req, res) => {
+  const data = await removeConnectGroupMember(
+    req.user._id,
+    req.params.groupId,
+    req.params.targetUserId,
+    req.body || {}
+  );
+  return sendResponse(res, { message: 'Member removed from group', data });
+});
+
+export const leaveConnectGroupCtrl = asyncHandler(async (req, res) => {
+  const data = await leaveConnectGroup(req.user._id, req.params.groupId);
+  return sendResponse(res, { message: 'You left the group', data });
+});
+
+export const rotateConnectGroupKeysCtrl = asyncHandler(async (req, res) => {
+  const data = await rotateConnectGroupKeys(req.user._id, req.params.groupId, req.body || {});
+  return sendResponse(res, { message: 'Group encryption keys rotated', data });
+});
+
+export const reportConnectGroupCtrl = asyncHandler(async (req, res) => {
+  const data = await reportConnectGroup(req.user._id, req.params.groupId, req.body || {});
+  return sendResponse(res, {
+    statusCode: 201,
+    message: 'Group report submitted to the Hostelzzz safety team',
     data,
   });
 });

@@ -7,6 +7,7 @@ import { connectService } from '../../services/connect.service';
 import HostelChannelPanel from '../../components/resident/HostelChannelPanel';
 import ConnectNearbyPanel from '../../components/connect/ConnectNearbyPanel';
 import ConnectChatsPanel from '../../components/connect/ConnectChatsPanel';
+import ConnectGroupsPanel from '../../components/connect/ConnectGroupsPanel';
 
 export default function CommunityPage() {
   const [activeTab, setActiveTab] = useState('NEARBY');
@@ -58,6 +59,7 @@ export default function CommunityPage() {
                 key: 'CHATS',
                 label: incomingCount > 0 ? `Requests & Chats (${incomingCount})` : 'Requests & Chats',
               },
+              { key: 'GROUPS', label: 'Groups' },
               { key: 'CHANNEL', label: 'Hostel Channel' },
             ].map((tab) => (
               <button
@@ -89,6 +91,8 @@ export default function CommunityPage() {
               initialPeerUserId={pendingPeerUserId}
               onConsumedInitialPeer={() => setPendingPeerUserId(null)}
             />
+          ) : activeTab === 'GROUPS' ? (
+            <ConnectGroupsPanel />
           ) : !activeStay ? (
             <section className="bg-white border border-[#DEE5E1] rounded-3xl p-8 text-center flex flex-col items-center gap-3">
               <span className="w-14 h-14 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">

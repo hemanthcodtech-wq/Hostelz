@@ -1366,6 +1366,7 @@ export async function listAdminModerationReports() {
     ConnectReport.find({})
       .populate('reportedUser', 'fullName email status')
       .populate('reportedBy', 'fullName email')
+      .populate('conversation', 'title type')
       .sort({ createdAt: -1 })
       .lean(),
   ]);
@@ -1388,7 +1389,7 @@ export async function listAdminModerationReports() {
     reportedUser: r.reportedUser?._id || r.reportedUser || null,
     reportedUserName: r.reportedUser?.fullName || 'Connect user',
     reportedMessageBody: r.reportedExcerpt || '',
-    propertyName: 'Hostelzzz Connect',
+    propertyName: r.conversation?.title ? `Connect Group: ${r.conversation.title}` : 'Hostelzzz Connect',
     reporterName: r.reportedBy?.fullName || 'Member',
   }));
 
