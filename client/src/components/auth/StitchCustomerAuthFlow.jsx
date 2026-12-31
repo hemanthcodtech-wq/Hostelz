@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import HostelzzzLogo from '../common/HostelzzzLogo';
+import SimulatedMobileVerifyFlow from './SimulatedMobileVerifyFlow';
 import { appEnv } from '../../config/env';
 import { authService } from '../../services/auth.service';
 import { mapsService } from '../../services/maps.service';
@@ -158,6 +159,7 @@ export default function StitchCustomerAuthFlow({
   });
 
   const googleOAuthEnabled = Boolean(capabilitiesQuery.data?.integrations?.googleOAuth);
+  const realSmsOtpEnabled = Boolean(capabilitiesQuery.data?.integrations?.otp);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -418,7 +420,7 @@ export default function StitchCustomerAuthFlow({
         accessToken: data.accessToken,
       });
 
-      if (!appEnv.standaloneDemo && !data.user?.isPhoneVerified) {
+      if (!data.user?.isPhoneVerified && (selectedRole !== 'OWNER' || !appEnv.standaloneDemo)) {
         setPendingIsNewUser(Boolean(data.isNewUser));
         const existingDigits = String(data.user?.phone || '').replace(/\D/g, '').slice(-10);
         if (existingDigits.length === 10) setPhone(existingDigits);
@@ -1660,8 +1662,61 @@ export default function StitchCustomerAuthFlow({
     );
   }
 
-  // Mandatory Mobile OTP Verification Step (non-skippable)
+  // Mandatory Mobile Verification Step (non-skippable)
+  // Customers use the simulated auto-detect flow until live SMS OTP is configured.
   if (step === 'phoneVerify') {
+    const useSimulatedCustomerMobile = selectedRole !== 'OWNER' && !realSmsOtpEnabled;
+    if (useSimulatedCustomerMobile) {
+      return (
+        <div className={containerClass}>
+          <div className="px-5 pt-5 pb-5 text-white max-w-lg w-full mx-auto flex items-center justify-between">
+            <div className="w-9" />
+            <HostelzzzLogo theme="dark" size="sm" showTagline={false} />
+            <div className="w-9" />
+          </div>
+
+          <div className="flex-1 bg-white rounded-t-3xl px-6 pt-7 pb-8 flex flex-col justify-between max-w-lg w-full mx-auto">
+            <div className="space-y-5">
+              <div className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">
+                <Phone className="w-5 h-5" />
+              </div>
+
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#006A62]">
+                  REQUIRED SECURITY STEP
+                </p>
+                <h1 className="font-heading text-2xl font-semibold text-[#06281F] mt-1">
+                  Verify your mobile number.
+                </h1>
+                <p className="text-xs text-[#52655F] mt-1.5">
+                  Please enter your genuine 10-digit Indian mobile number so hostel owners can reach you for holds and check-ins.
+                </p>
+              </div>
+
+              <SimulatedMobileVerifyFlow
+                initialPhone={phone}
+                user={useAuthStore.getState().user}
+                onVerified={(updatedUser) => {
+                  const currentAuth = useAuthStore.getState();
+                  setAuth({
+                    user: updatedUser,
+                    memberships: currentAuth.memberships || [],
+                    accessToken: currentAuth.accessToken,
+                  });
+                  toast.success('Number verified!');
+                  finishAuthenticatedRedirect(updatedUser, pendingIsNewUser);
+                }}
+              />
+            </div>
+
+            <p className="mt-6 text-center text-[11px] text-[#52655F]">
+              Your number is only used for account security and booking coordination.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     const cleanPhoneDigits = phone.replace(/\D/g, '').slice(-10);
     return (
       <div className={containerClass}>

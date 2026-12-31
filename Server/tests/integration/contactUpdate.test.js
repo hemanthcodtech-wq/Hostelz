@@ -199,5 +199,74 @@ describe('Contact editing (mobile number & email OTP updates)', () => {
       .expect(200);
     expect(validRes.body.data.user.phone).toBe('+919876543288');
     expect(validRes.body.data.user.isPhoneVerified).toBe(false);
+    expect(validRes.body.data.user.phoneVerificationMethod).toBe('NONE');
+  });
+
+  it('supports simulated customer mobile verification with dummy-number blocking and future-ready flag', async () => {
+    // Rejects invalid starting digit
+    const badPrefix = await request(app)
+      .post('/api/v1/auth/phone/confirm-simulated')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ phone: '5123456789' })
+      .expect(400);
+    expect(badPrefix.body.code).toBe('INVALID_PHONE');
+
+    // Rejects obvious dummy numbers
+    for (const dummy of ['0000000000', '1234567890', '9999999999', '9876543210']) {
+      const res = await request(app)
+        .post('/api/v1/auth/phone/confirm-simulated')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ phone: dummy })
+        .expect(400);
+      expect(['INVALID_PHONE', 'DUMMY_PHONE']).toContain(res.body.code);
+    }
+
+    // Rejects duplicate phone already belonging to another user
+    const dupRes = await request(app)
+      .post('/api/v1/auth/phone/confirm-simulated')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ phone: existingOtherPhone })
+      .expect(409);
+    expect(dupRes.body.code).toBe('PHONE_ALREADY_IN_USE');
+
+    // Rejects non-customer account (SUPER_ADMIN only)
+    const adminUser = await User.create({
+      fullName: 'Simulated Guard Admin',
+      email: 'sim.admin.guard@example.com',
+      roles: ['SUPER_ADMIN'],
+      status: 'ACTIVE',
+      isEmailVerified: true,
+    });
+    const adminLogin = await request(app)
+      .post('/api/v1/auth/otp/request')
+      .send({ identifier: adminUser.email, channel: 'EMAIL', purpose: 'LOGIN' });
+    expect([200, 403]).toContain(adminLogin.status);
+
+    const { signAccessToken } = await import('../../src/utils/security.js');
+    const adminToken = signAccessToken(adminUser);
+    const adminBlocked = await request(app)
+      .post('/api/v1/auth/phone/confirm-simulated')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ phone: '9502155091' })
+      .expect(403);
+    expect(adminBlocked.body.code).toBe('CUSTOMER_ONLY');
+
+    // Accepts genuine customer mobile and persists future-ready flags
+    const okRes = await request(app)
+      .post('/api/v1/auth/phone/confirm-simulated')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ phone: '9502155091' })
+      .expect(200);
+    expect(okRes.body.data.user.phone).toBe('+919502155091');
+    expect(okRes.body.data.user.isPhoneVerified).toBe(true);
+    expect(okRes.body.data.user.phoneVerificationMethod).toBe('SIMULATED');
+
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(meRes.body.data.user.phone).toBe('+919502155091');
+    expect(meRes.body.data.user.isPhoneVerified).toBe(true);
+    expect(meRes.body.data.user.phoneVerificationMethod).toBe('SIMULATED');
   });
 });

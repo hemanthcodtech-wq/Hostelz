@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Check,
@@ -10,8 +11,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { appEnv } from '../../config/env';
 import { authService } from '../../services/auth.service';
 import { getErrorMessage } from '../../utils/format';
+import SimulatedMobileVerifyFlow from '../auth/SimulatedMobileVerifyFlow';
 
 const EMAIL_REGEX = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 
@@ -23,6 +26,15 @@ function extractIndianDigits(phone) {
 
 export default function ContactEditSection({ mode = 'mobile', user, onUpdated, onCancel }) {
   const isMobile = mode === 'mobile';
+  const capabilitiesQuery = useQuery({
+    queryKey: ['auth', 'capabilities'],
+    queryFn: authService.getCapabilities,
+    staleTime: 60000,
+    enabled: isMobile && !appEnv.standaloneDemo,
+  });
+  const isCustomerAccount = !user?.roles?.length || user.roles.includes('CUSTOMER');
+  const realSmsOtpEnabled = Boolean(capabilitiesQuery.data?.integrations?.otp);
+  const useSimulatedCustomerMobile = isMobile && isCustomerAccount && !realSmsOtpEnabled;
 
   const [mobileDigits, setMobileDigits] = useState(() => extractIndianDigits(user?.phone));
   const [emailInput, setEmailInput] = useState(() => String(user?.email || ''));
@@ -231,7 +243,17 @@ export default function ContactEditSection({ mode = 'mobile', user, onUpdated, o
 
       {/* Edit / OTP Form Card */}
       <section className="bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 space-y-5">
-        {step === 'input' ? (
+        {useSimulatedCustomerMobile ? (
+          <SimulatedMobileVerifyFlow
+            initialPhone={user?.phone || ''}
+            user={user}
+            onVerified={(updatedUser) => {
+              toast.success('Mobile number verified and saved!');
+              onUpdated(updatedUser);
+            }}
+            onCancel={onCancel}
+          />
+        ) : step === 'input' ? (
           <form onSubmit={handleRequestOtp} className="space-y-4" noValidate>
             {isMobile ? (
               <div className="space-y-1.5">

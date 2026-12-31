@@ -285,7 +285,7 @@ export async function standaloneDemoAdapter(config) {
   // ---------------- AUTH & CAPABILITIES ----------------
   if (method === 'GET' && path === '/auth/capabilities') {
     return ok(config, {
-      integrations: { googleOAuth: false, razorpay: true, razorpayWebhook: true, s3: false, smtp: true, otp: true, maps: false },
+      integrations: { googleOAuth: false, razorpay: true, razorpayWebhook: true, s3: false, smtp: true, otp: false, maps: false },
       defaultCity: 'Hyderabad',
       currency: 'INR',
       standaloneDemo: true,
@@ -487,6 +487,39 @@ export async function standaloneDemoAdapter(config) {
     }
     user.phone = normalized;
     user.isPhoneVerified = true;
+    saveStandaloneDb(db);
+    return ok(config, { user: sanitizeUser(user) });
+  }
+
+  if (method === 'POST' && path === '/auth/phone/confirm-simulated') {
+    if (!user) return fail(config, 401, 'Login required');
+    if (!Array.isArray(user.roles) || !user.roles.includes('CUSTOMER')) {
+      return fail(config, 403, 'Simulated mobile verification is only available for customer accounts', 'CUSTOMER_ONLY');
+    }
+    const digits = String(body.phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      return fail(config, 400, 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.', 'INVALID_PHONE');
+    }
+    const dummySet = new Set([
+      '0000000000', '1234567890', '0123456789', '9876543210',
+      '6789012345', '7890123456', '8901234567', '9012345678',
+      '9123456789', '8123456789', '7123456789', '6123456789',
+      '9000000000', '8000000000', '7000000000', '6000000000',
+      '9999900000', '8888800000', '9876598765',
+    ]);
+    if (dummySet.has(digits) || /^(\d)\1{9}$/.test(digits) || /(\d)\1{7}/.test(digits) || /^(\d{2})\1{4}$/.test(digits)) {
+      return fail(config, 400, 'Please enter your genuine mobile number. Dummy or repeated numbers are not allowed.', 'DUMMY_PHONE');
+    }
+    const normalized = `+91${digits}`;
+    if (user.phone === normalized && user.isPhoneVerified) {
+      return fail(config, 400, 'This mobile number is already verified on your account', 'PHONE_UNCHANGED');
+    }
+    if (db.users.some((u) => u._id !== user._id && u.phone === normalized && u.status !== 'DELETED')) {
+      return fail(config, 409, 'This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
+    }
+    user.phone = normalized;
+    user.isPhoneVerified = true;
+    user.phoneVerificationMethod = 'SIMULATED';
     saveStandaloneDb(db);
     return ok(config, { user: sanitizeUser(user) });
   }

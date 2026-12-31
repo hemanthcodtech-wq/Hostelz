@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   confirmMfaCtrl,
+  confirmSimulatedPhoneCtrl,
   forgotPasswordCtrl,
   googleAuthCallbackCtrl,
   integrationCapabilitiesCtrl,
@@ -56,6 +57,7 @@ router.post('/otp/request', otpLimiter, validate({ body: otpRequestSchema }), re
 router.post('/otp/verify', otpLimiter, validate({ body: otpVerifySchema }), verifyOtpCtrl);
 router.post('/phone/request-otp', requireAuth, otpLimiter, requestPhoneOtpCtrl);
 router.post('/phone/verify-otp', requireAuth, otpLimiter, verifyPhoneOtpCtrl);
+router.post('/phone/confirm-simulated', requireAuth, otpLimiter, confirmSimulatedPhoneCtrl);
 router.post('/email/request-otp', requireAuth, otpLimiter, requestEmailOtpCtrl);
 router.post('/email/verify-otp', requireAuth, otpLimiter, verifyEmailOtpCtrl);
 router.post('/forgot-password', authLimiter, forgotPasswordCtrl);

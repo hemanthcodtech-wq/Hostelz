@@ -21,7 +21,7 @@ import {
   tooManyRequests,
   unauthorized,
 } from '../utils/ApiError.js';
-import { normalizeIndianPhone } from '../utils/phone.js';
+import { normalizeIndianPhone, validateGenuineIndianPhone } from '../utils/phone.js';
 import { sendSmsOtp } from '../config/sms.js';
 import {
   generateRandomCode,
@@ -1088,7 +1088,7 @@ export async function verifyUserPhoneOtp(userId, rawPhone, code, req) {
 
   const user = await User.findByIdAndUpdate(
     userId,
-    { $set: { phone: normalized, isPhoneVerified: true } },
+    { $set: { phone: normalized, isPhoneVerified: true, phoneVerificationMethod: 'SMS_OTP' } },
     { new: true }
   );
   await recordAudit({
@@ -1099,6 +1099,65 @@ export async function verifyUserPhoneOtp(userId, rawPhone, code, req) {
     resourceType: 'User',
     resourceId: userId,
     changes: { phone: normalized },
+  });
+  return { user: sanitizeUser(user) };
+}
+
+export async function confirmSimulatedCustomerPhone(userId, rawPhone, req) {
+  if (env.integrations.otp) {
+    throw forbidden(
+      'Real SMS OTP verification is active on this server. Please verify using SMS OTP.',
+      'SMS_OTP_REQUIRED'
+    );
+  }
+  const currentUser = await User.findById(userId).select('roles phone isPhoneVerified').lean();
+  if (!currentUser) {
+    throw notFound('User not found');
+  }
+  if (!Array.isArray(currentUser.roles) || !currentUser.roles.includes(ROLES.CUSTOMER)) {
+    throw forbidden(
+      'Simulated mobile verification is only available for customer accounts',
+      'CUSTOMER_ONLY'
+    );
+  }
+
+  const check = validateGenuineIndianPhone(rawPhone);
+  if (!check.valid) {
+    throw badRequest(check.reason, check.code);
+  }
+  if (currentUser.phone === check.normalized && currentUser.isPhoneVerified) {
+    throw badRequest('This mobile number is already verified on your account', 'PHONE_UNCHANGED');
+  }
+  const existing = await User.findOne({
+    phone: check.normalized,
+    _id: { $ne: userId },
+    status: { $ne: 'DELETED' },
+  })
+    .select('_id')
+    .lean();
+  if (existing) {
+    throw conflict('This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
+  }
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    {
+      $set: {
+        phone: check.normalized,
+        isPhoneVerified: true,
+        phoneVerificationMethod: 'SIMULATED',
+      },
+    },
+    { new: true }
+  );
+  await recordAudit({
+    req,
+    actorId: userId,
+    actorRoles: user?.roles || [],
+    action: 'AUTH_PHONE_VERIFIED_SIMULATED',
+    resourceType: 'User',
+    resourceId: userId,
+    changes: { phone: check.normalized, method: 'SIMULATED' },
   });
   return { user: sanitizeUser(user) };
 }

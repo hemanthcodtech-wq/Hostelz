@@ -40,6 +40,7 @@ export const updateProfileCtrl = asyncHandler(async (req, res) => {
       update.phone = normalized;
       if (normalized !== req.user.phone) {
         update.isPhoneVerified = false;
+        update.phoneVerificationMethod = 'NONE';
       }
     }
   }

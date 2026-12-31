@@ -36,6 +36,7 @@ const userSchema = new mongoose.Schema(
     },
     isEmailVerified: { type: Boolean, default: false },
     isPhoneVerified: { type: Boolean, default: false },
+    phoneVerificationMethod: { type: String, enum: ['NONE', 'SIMULATED', 'SMS_OTP'], default: 'NONE' },
     isIdentityVerified: { type: Boolean, default: false },
     gender: { type: String, enum: ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'], default: 'PREFER_NOT_TO_SAY' },
     occupation: { type: String, trim: true, maxlength: 80, default: '' },

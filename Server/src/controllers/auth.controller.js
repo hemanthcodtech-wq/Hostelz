@@ -9,6 +9,7 @@ import {
 } from '../config/googleAuth.js';
 import {
   confirmAdminMfa,
+  confirmSimulatedCustomerPhone,
   forgotPassword,
   getUserAuthContext,
   listUserSessions,
@@ -324,6 +325,11 @@ export const requestPhoneOtpCtrl = asyncHandler(async (req, res) => {
 
 export const verifyPhoneOtpCtrl = asyncHandler(async (req, res) => {
   const data = await verifyUserPhoneOtp(req.user._id, req.body.phone, req.body.code, req);
+  return sendResponse(res, { message: 'Mobile number verified successfully', data });
+});
+
+export const confirmSimulatedPhoneCtrl = asyncHandler(async (req, res) => {
+  const data = await confirmSimulatedCustomerPhone(req.user._id, req.body.phone, req);
   return sendResponse(res, { message: 'Mobile number verified successfully', data });
 });
 
