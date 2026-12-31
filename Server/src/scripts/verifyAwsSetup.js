@@ -5,6 +5,7 @@ import { checkS3BucketAccess } from '../config/s3.js';
 import { verifyMailConnection } from '../config/mail.js';
 import { checkMapboxAccess } from '../config/maps.js';
 import { checkRazorpayAccess } from '../config/razorpay.js';
+import { checkSmsConfig } from '../config/sms.js';
 
 const results = [];
 
@@ -146,6 +147,16 @@ async function runPreflight() {
       'Google OAuth',
       'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET not set (optional; Continue with Google disabled)'
     );
+  }
+
+  // 8. SMS OTP Provider
+  const smsResult = checkSmsConfig();
+  if (smsResult.ok) {
+    record('PASS', 'SMS OTP', smsResult.detail);
+  } else if (smsResult.missingConfig) {
+    record('FAIL', 'SMS OTP', smsResult.reason);
+  } else {
+    record('WARN', 'SMS OTP', smsResult.reason);
   }
 
   console.log('------------------------------------------------------------');

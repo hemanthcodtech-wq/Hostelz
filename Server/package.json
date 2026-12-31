@@ -12,6 +12,7 @@
     "verify:aws": "node src/scripts/verifyAwsSetup.js",
     "audit:duplicate-phones": "node src/scripts/checkDuplicatePhones.js",
     "migrate:plans-v2": "node src/scripts/migratePlansV2.js",
+    "sync:v2-settings": "node src/scripts/syncLiveV2Settings.js",
     "audit:live-properties": "node src/scripts/auditLiveProperties.js",
     "test": "vitest run",
     "test:watch": "vitest"
