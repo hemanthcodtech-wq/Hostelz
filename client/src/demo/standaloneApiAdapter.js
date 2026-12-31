@@ -456,6 +456,74 @@ export async function standaloneDemoAdapter(config) {
     });
   }
 
+  if (method === 'POST' && path === '/auth/phone/request-otp') {
+    if (!user) return fail(config, 401, 'Login required');
+    const digits = String(body.phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      return fail(config, 400, 'Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
+    }
+    const normalized = `+91${digits}`;
+    if (user.phone === normalized && user.isPhoneVerified) {
+      return fail(config, 400, 'This mobile number is already verified on your account', 'PHONE_UNCHANGED');
+    }
+    if (db.users.some((u) => u._id !== user._id && u.phone === normalized && u.status !== 'DELETED')) {
+      return fail(config, 409, 'This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
+    }
+    return ok(config, { sent: true, channel: 'PHONE', phone: normalized, devOtp: '123456', deliveryMode: 'console', expiresInMinutes: 10 });
+  }
+
+  if (method === 'POST' && path === '/auth/phone/verify-otp') {
+    if (!user) return fail(config, 401, 'Login required');
+    if (String(body.code || '').trim() !== '123456') {
+      return fail(config, 400, 'Use demo OTP 123456 to verify', 'INVALID_OTP');
+    }
+    const digits = String(body.phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      return fail(config, 400, 'Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
+    }
+    const normalized = `+91${digits}`;
+    if (db.users.some((u) => u._id !== user._id && u.phone === normalized && u.status !== 'DELETED')) {
+      return fail(config, 409, 'This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
+    }
+    user.phone = normalized;
+    user.isPhoneVerified = true;
+    saveStandaloneDb(db);
+    return ok(config, { user: sanitizeUser(user) });
+  }
+
+  if (method === 'POST' && path === '/auth/email/request-otp') {
+    if (!user) return fail(config, 401, 'Login required');
+    const cleanEmail = String(body.email || '').trim().toLowerCase();
+    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(cleanEmail)) {
+      return fail(config, 400, 'Please enter a valid email address', 'INVALID_EMAIL');
+    }
+    if (user.email === cleanEmail && user.isEmailVerified) {
+      return fail(config, 400, 'This email address is already registered on your account', 'EMAIL_UNCHANGED');
+    }
+    if (db.users.some((u) => u._id !== user._id && u.email?.toLowerCase() === cleanEmail && u.status !== 'DELETED')) {
+      return fail(config, 409, 'This email address is already linked to another account', 'EMAIL_ALREADY_IN_USE');
+    }
+    return ok(config, { sent: true, channel: 'EMAIL', devOtp: '123456', deliveryMode: 'console', expiresInMinutes: 10 });
+  }
+
+  if (method === 'POST' && path === '/auth/email/verify-otp') {
+    if (!user) return fail(config, 401, 'Login required');
+    if (String(body.code || '').trim() !== '123456') {
+      return fail(config, 400, 'Use demo OTP 123456 to verify', 'INVALID_OTP');
+    }
+    const cleanEmail = String(body.email || '').trim().toLowerCase();
+    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(cleanEmail)) {
+      return fail(config, 400, 'Please enter a valid email address', 'INVALID_EMAIL');
+    }
+    if (db.users.some((u) => u._id !== user._id && u.email?.toLowerCase() === cleanEmail && u.status !== 'DELETED')) {
+      return fail(config, 409, 'This email address is already linked to another account', 'EMAIL_ALREADY_IN_USE');
+    }
+    user.email = cleanEmail;
+    user.isEmailVerified = true;
+    saveStandaloneDb(db);
+    return ok(config, { user: sanitizeUser(user) });
+  }
+
   if (method === 'POST' && (path === '/auth/forgot-password' || path === '/auth/reset-password')) {
     return ok(config, { sent: true, reset: true });
   }

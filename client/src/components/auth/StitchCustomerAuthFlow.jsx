@@ -822,28 +822,9 @@ export default function StitchCustomerAuthFlow({
         <div className="w-full bg-[#06281F] text-white shrink-0">
           <div className="max-w-lg w-full mx-auto px-5 pt-5 pb-8">
             <div className="flex items-center justify-between gap-3">
-              {/* Brand Lockup matching reference */}
-              <div className="inline-flex items-center gap-2.5 select-none">
-                <div className="w-9 h-9 rounded-xl bg-[#0D382B] border border-[#1E5344] flex items-center justify-center shrink-0">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M5 4v16M19 4v16M5 12h14"
-                      stroke="#02D8B4"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    />
-                    <rect x="7" y="8" width="4" height="3" rx="1" stroke="#FFFFFF" strokeWidth="1.4" />
-                  </svg>
-                </div>
-                <div className="leading-none">
-                  <div className="font-heading text-[22px] font-bold tracking-tight">
-                    <span className="text-white">Hostel</span>
-                    <span className="text-[#02D8B4]">zzz</span>
-                  </div>
-                  <div className="text-[11px] font-medium text-[#ABCEC0] mt-1 tracking-wide">
-                    Book · Stay · Manage
-                  </div>
-                </div>
+              {/* Brand Lockup using official Hostelzzz logo */}
+              <div className="min-w-0 shrink">
+                <HostelzzzLogo theme="dark" size="sm" />
               </div>
 
               {/* Language Switcher Pill */}

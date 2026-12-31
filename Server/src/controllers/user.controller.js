@@ -5,7 +5,7 @@ import SupportTicket from '../models/SupportTicket.js';
 import OwnerLead from '../models/OwnerLead.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { generateReference } from '../utils/security.js';
-import { conflict, notFound } from '../utils/ApiError.js';
+import { badRequest, conflict, notFound } from '../utils/ApiError.js';
 import env from '../config/env.js';
 import { normalizeIndianPhone } from '../utils/phone.js';
 import { deleteUserAccount } from '../services/auth.service.js';
@@ -25,8 +25,15 @@ export const updateProfileCtrl = asyncHandler(async (req, res) => {
   if (typeof req.body.phone === 'string') {
     const rawPhone = req.body.phone.trim();
     if (rawPhone) {
-      const normalized = normalizeIndianPhone(rawPhone) || rawPhone;
-      const existing = await User.findOne({ phone: normalized, _id: { $ne: req.user._id } }).select('_id');
+      const normalized = normalizeIndianPhone(rawPhone);
+      if (!normalized) {
+        throw badRequest('Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
+      }
+      const existing = await User.findOne({
+        phone: normalized,
+        _id: { $ne: req.user._id },
+        status: { $ne: 'DELETED' },
+      }).select('_id');
       if (existing) {
         throw conflict('This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
       }

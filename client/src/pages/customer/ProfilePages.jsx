@@ -58,6 +58,7 @@ import { bookingService } from '../../services/booking.service';
 import { residentService } from '../../services/resident.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
+import ContactEditSection from '../../components/profile/ContactEditSection';
 import { EmptyState, PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, getErrorMessage, getInitials, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
@@ -78,9 +79,19 @@ function maskPhone(phone) {
 export function ProfilePage({ initialSection = 'overview' }) {
   const { i18n, t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const { user, setAuth, clearAuth } = useAuthStore();
   const section = initialSection;
+
+  const handleContactUpdated = (updatedUser) => {
+    setAuth({ user: updatedUser });
+    queryClient.invalidateQueries({ queryKey: ['auth-me'] });
+    queryClient.invalidateQueries({ queryKey: ['my-stay'] });
+    queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    queryClient.invalidateQueries({ queryKey: ['connect-profile'] });
+    navigate('/profile/edit', { replace: true });
+  };
   const [editFullName, setEditFullName] = useState(null);
   const [editCity, setEditCity] = useState(null);
   const [occupation, setOccupation] = useState('student');
@@ -848,7 +859,9 @@ export function ProfilePage({ initialSection = 'overview' }) {
           <div className="bg-white border border-[#DEE5E1] rounded-2xl divide-y divide-[#DEE5E1] overflow-hidden">
             {accountMenu.map((item) => {
               const Icon = item.icon;
-              const active = section === item.key;
+              const active =
+                section === item.key ||
+                (item.key === 'edit' && (section === 'edit-mobile' || section === 'edit-email'));
               return (
                 <Link
                   key={item.key}
@@ -882,7 +895,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
 
         {/* Sub-Section Content Panel */}
         <section className="lg:col-span-8 lg:bg-white lg:border lg:border-[#DEE5E1] lg:rounded-2xl lg:p-6 space-y-5">
-          {isMobileSubSection && !['privacy', 'addresses', 'payment-methods', 'settings', 'edit'].includes(section) && (
+          {isMobileSubSection && !['privacy', 'addresses', 'payment-methods', 'settings', 'edit', 'edit-mobile', 'edit-email'].includes(section) && (
             <button
               type="button"
               onClick={() => navigate('/profile')}
@@ -1145,7 +1158,11 @@ export function ProfilePage({ initialSection = 'overview' }) {
                   </div>
 
                   <div className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden divide-y divide-[#DEE5E1]">
-                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                    <Link
+                      to="/profile/edit/mobile"
+                      aria-label="Edit registered mobile number"
+                      className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F3FFF9] active:bg-[#E6F7F2] transition"
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#008B80] flex items-center justify-center shrink-0">
                           <Phone className="w-5 h-5" />
@@ -1155,12 +1172,19 @@ export function ProfilePage({ initialSection = 'overview' }) {
                           <span className="block text-sm font-medium text-[#06281F] tabular-nums">{maskPhone(user?.phone)}</span>
                         </div>
                       </div>
-                      <span className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${user?.isPhoneVerified ? 'text-[#006A62]' : 'text-[#52655F]'}`}>
-                        <CheckCircle2 className="w-3.5 h-3.5" /> {user?.isPhoneVerified ? 'Verified' : 'Pending'}
-                      </span>
-                    </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${user?.isPhoneVerified ? 'text-[#006A62]' : 'text-[#52655F]'}`}>
+                          <CheckCircle2 className="w-3.5 h-3.5" /> {user?.isPhoneVerified ? 'Verified' : 'Pending'}
+                        </span>
+                        <ChevronRight className="w-4 h-4 text-[#52655F]" />
+                      </div>
+                    </Link>
 
-                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                    <Link
+                      to="/profile/edit/email"
+                      aria-label="Edit registered email address"
+                      className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F3FFF9] active:bg-[#E6F7F2] transition"
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-10 h-10 rounded-xl bg-[#E6F7F2] text-[#008B80] flex items-center justify-center shrink-0">
                           <Mail className="w-5 h-5" />
@@ -1170,8 +1194,15 @@ export function ProfilePage({ initialSection = 'overview' }) {
                           <span className="block text-sm font-medium text-[#06281F] truncate">{maskEmail(user?.email)}</span>
                         </div>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-[#52655F] shrink-0" />
-                    </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {user?.isEmailVerified && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#006A62]">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                          </span>
+                        )}
+                        <ChevronRight className="w-4 h-4 text-[#52655F]" />
+                      </div>
+                    </Link>
                   </div>
                 </section>
 
@@ -1265,6 +1296,24 @@ export function ProfilePage({ initialSection = 'overview' }) {
               </form>
             );
           })()}
+
+          {section === 'edit-mobile' && (
+            <ContactEditSection
+              mode="mobile"
+              user={user}
+              onUpdated={handleContactUpdated}
+              onCancel={() => navigate('/profile/edit')}
+            />
+          )}
+
+          {section === 'edit-email' && (
+            <ContactEditSection
+              mode="email"
+              user={user}
+              onUpdated={handleContactUpdated}
+              onCancel={() => navigate('/profile/edit')}
+            />
+          )}
 
           {section === 'addresses' && (
             <SavedAddressesSection

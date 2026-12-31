@@ -408,6 +408,8 @@ export default function AppRoutes() {
           <Route path="/support" element={<SupportPage />} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage initialSection="overview" /></ProtectedRoute>} />
           <Route path="/profile/edit" element={<ProtectedRoute><ProfilePage initialSection="edit" /></ProtectedRoute>} />
+          <Route path="/profile/edit/mobile" element={<ProtectedRoute><ProfilePage initialSection="edit-mobile" /></ProtectedRoute>} />
+          <Route path="/profile/edit/email" element={<ProtectedRoute><ProfilePage initialSection="edit-email" /></ProtectedRoute>} />
           <Route path="/profile/addresses" element={<Navigate to="/profile" replace />} />
           <Route path="/profile/payment-methods" element={<Navigate to="/profile" replace />} />
           <Route path="/profile/settings" element={<ProtectedRoute><ProfilePage initialSection="settings" /></ProtectedRoute>} />

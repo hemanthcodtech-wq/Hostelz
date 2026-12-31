@@ -20,11 +20,13 @@ import {
   registerCustomer,
   registerOwner,
   requestOtp,
+  requestUserEmailOtp,
   requestUserPhoneOtp,
   resetPassword,
   revokeUserSession,
   setupAdminMfa,
   verifyOtpCode,
+  verifyUserEmailOtp,
   verifyUserPhoneOtp,
 } from '../services/auth.service.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
@@ -323,4 +325,20 @@ export const requestPhoneOtpCtrl = asyncHandler(async (req, res) => {
 export const verifyPhoneOtpCtrl = asyncHandler(async (req, res) => {
   const data = await verifyUserPhoneOtp(req.user._id, req.body.phone, req.body.code, req);
   return sendResponse(res, { message: 'Mobile number verified successfully', data });
+});
+
+export const requestEmailOtpCtrl = asyncHandler(async (req, res) => {
+  const data = await requestUserEmailOtp(req.user._id, req.body.email);
+  return sendResponse(res, {
+    message:
+      data.deliveryMode === 'smtp'
+        ? 'Verification code sent to your new email address'
+        : 'Test verification code generated',
+    data,
+  });
+});
+
+export const verifyEmailOtpCtrl = asyncHandler(async (req, res) => {
+  const data = await verifyUserEmailOtp(req.user._id, req.body.email, req.body.code, req);
+  return sendResponse(res, { message: 'Email address verified and updated', data });
 });

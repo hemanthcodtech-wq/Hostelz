@@ -34,7 +34,7 @@ function resolveMobileHeaderConfig(pathname, t) {
     pathname === '/' ||
     pathname === '/my-stay' ||
     pathname === '/profile' ||
-    pathname === '/profile/edit' ||
+    pathname.startsWith('/profile/edit') ||
     pathname === '/connect' ||
     pathname === '/my-stay/community' ||
     pathname === '/my-stay/food-menu' ||

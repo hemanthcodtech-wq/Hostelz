@@ -13,12 +13,14 @@ import {
   registerCustomerCtrl,
   registerOwnerCtrl,
   requestOtpCtrl,
+  requestEmailOtpCtrl,
   requestPhoneOtpCtrl,
   resetPasswordCtrl,
   revokeSessionCtrl,
   sessionCtrl,
   setupMfaCtrl,
   startGoogleAuthCtrl,
+  verifyEmailOtpCtrl,
   verifyOtpCtrl,
   verifyPhoneOtpCtrl,
 } from '../controllers/auth.controller.js';
@@ -54,6 +56,8 @@ router.post('/otp/request', otpLimiter, validate({ body: otpRequestSchema }), re
 router.post('/otp/verify', otpLimiter, validate({ body: otpVerifySchema }), verifyOtpCtrl);
 router.post('/phone/request-otp', requireAuth, otpLimiter, requestPhoneOtpCtrl);
 router.post('/phone/verify-otp', requireAuth, otpLimiter, verifyPhoneOtpCtrl);
+router.post('/email/request-otp', requireAuth, otpLimiter, requestEmailOtpCtrl);
+router.post('/email/verify-otp', requireAuth, otpLimiter, verifyEmailOtpCtrl);
 router.post('/forgot-password', authLimiter, forgotPasswordCtrl);
 router.post('/reset-password', authLimiter, resetPasswordCtrl);
 router.get('/google', authLimiter, startGoogleAuthCtrl);

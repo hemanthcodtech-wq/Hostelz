@@ -1033,6 +1033,13 @@ export async function requestUserPhoneOtp(userId, rawPhone) {
   if (!normalized) {
     throw badRequest('Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
   }
+  const currentUser = await User.findById(userId).select('phone isPhoneVerified').lean();
+  if (!currentUser) {
+    throw notFound('User not found');
+  }
+  if (currentUser.phone === normalized && currentUser.isPhoneVerified) {
+    throw badRequest('This mobile number is already verified on your account', 'PHONE_UNCHANGED');
+  }
   const existing = await User.findOne({ phone: normalized, _id: { $ne: userId }, status: { $ne: 'DELETED' } })
     .select('_id')
     .lean();
@@ -1092,6 +1099,90 @@ export async function verifyUserPhoneOtp(userId, rawPhone, code, req) {
     resourceType: 'User',
     resourceId: userId,
     changes: { phone: normalized },
+  });
+  return { user: sanitizeUser(user) };
+}
+
+const EMAIL_FORMAT_REGEX = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+export async function requestUserEmailOtp(userId, rawEmail) {
+  const normalized = String(rawEmail || '').trim().toLowerCase();
+  if (!normalized || !EMAIL_FORMAT_REGEX.test(normalized)) {
+    throw badRequest('Please enter a valid email address', 'INVALID_EMAIL');
+  }
+  const currentUser = await User.findById(userId).select('email isEmailVerified').lean();
+  if (!currentUser) {
+    throw notFound('User not found');
+  }
+  if (currentUser.email === normalized && currentUser.isEmailVerified) {
+    throw badRequest('This email address is already registered on your account', 'EMAIL_UNCHANGED');
+  }
+  const existing = await User.findOne({ email: normalized, _id: { $ne: userId }, status: { $ne: 'DELETED' } })
+    .select('_id')
+    .lean();
+  if (existing) {
+    throw conflict('This email address is already linked to another account', 'EMAIL_ALREADY_IN_USE');
+  }
+  return requestOtp({ identifier: normalized, channel: 'EMAIL', purpose: 'VERIFY_EMAIL' });
+}
+
+export async function verifyUserEmailOtp(userId, rawEmail, code, req) {
+  const normalized = String(rawEmail || '').trim().toLowerCase();
+  if (!normalized || !EMAIL_FORMAT_REGEX.test(normalized)) {
+    throw badRequest('Please enter a valid email address', 'INVALID_EMAIL');
+  }
+  const cleanCode = String(code || '').trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
+    throw badRequest('Please enter a valid 6-digit verification code', 'INVALID_OTP');
+  }
+  const record = await OtpVerification.findOne({
+    identifier: normalized,
+    purpose: 'VERIFY_EMAIL',
+    verifiedAt: null,
+  })
+    .select('+otpHash')
+    .sort({ createdAt: -1 });
+  if (!record || record.expiresAt <= new Date()) {
+    throw badRequest('OTP has expired or does not exist', 'OTP_EXPIRED');
+  }
+  if (record.attempts >= record.maxAttempts) {
+    throw forbidden('Maximum OTP verification attempts exceeded', 'OTP_ATTEMPTS_EXCEEDED');
+  }
+  if (record.otpHash !== hashToken(`${normalized}:${cleanCode}`)) {
+    await OtpVerification.findByIdAndUpdate(record._id, { $inc: { attempts: 1 } });
+    throw badRequest('Invalid OTP code', 'INVALID_OTP');
+  }
+
+  const otherUser = await User.findOne({
+    email: normalized,
+    _id: { $ne: userId },
+    status: { $ne: 'DELETED' },
+  })
+    .select('_id')
+    .lean();
+  if (otherUser) {
+    throw conflict('This email address is already linked to another account', 'EMAIL_ALREADY_IN_USE');
+  }
+
+  const currentUser = await User.findById(userId).select('email').lean();
+  const previousEmail = currentUser?.email || '';
+
+  record.verifiedAt = new Date();
+  await record.save();
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { email: normalized, isEmailVerified: true } },
+    { new: true }
+  );
+  await recordAudit({
+    req,
+    actorId: userId,
+    actorRoles: user?.roles || [],
+    action: 'AUTH_EMAIL_UPDATED',
+    resourceType: 'User',
+    resourceId: userId,
+    changes: { previousEmail, email: normalized },
   });
   return { user: sanitizeUser(user) };
 }
