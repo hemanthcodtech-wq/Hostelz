@@ -59,6 +59,8 @@ import { residentService } from '../../services/resident.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
 import ContactEditSection from '../../components/profile/ContactEditSection';
+import PushNotificationCard from '../../components/pwa/PushNotificationCard';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { EmptyState, PageSkeleton } from '../../components/common/StateFeedback';
 import { formatDateIN, getErrorMessage, getInitials, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
@@ -1959,6 +1961,7 @@ function PaymentMethodsSection() {
 
 function AppSettingsSection({ currentLanguage, onChangeLanguage }) {
   const navigate = useNavigate();
+  const { installed, canPrompt, isIos, promptInstall } = usePwaInstall();
   const [pendingLang, setPendingLang] = useState(null);
   const [prefs, setPrefs] = useState(() => {
     try {
@@ -2116,6 +2119,40 @@ function AppSettingsSection({ currentLanguage, onChangeLanguage }) {
           </div>
         </div>
 
+        {/* Push Alerts & Install App Card */}
+        <PushNotificationCard />
+
+        {!installed && (canPrompt || isIos) && (
+          <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/images/hostelzzz-icon-192.png"
+                alt=""
+                className="w-10 h-10 rounded-xl shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="font-heading text-sm font-semibold text-[#06281F]">
+                  Install Hostelzzz App
+                </p>
+                <p className="text-xs text-[#52655F]">
+                  {canPrompt
+                    ? 'Get full-screen app mode, offline fallback, and quick shortcuts.'
+                    : 'On iPhone/iPad: tap Share → Add to Home Screen.'}
+                </p>
+              </div>
+            </div>
+            {canPrompt && (
+              <button
+                type="button"
+                onClick={() => promptInstall()}
+                className="h-9 px-3.5 rounded-xl bg-[#02D8B4] text-[#06281F] text-xs font-bold shrink-0 cursor-pointer hover:opacity-95"
+              >
+                Install
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Permissions Card */}
         <div className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden">
           <div className="px-4 py-3 border-b border-[#DEE5E1]">
@@ -2126,7 +2163,17 @@ function AppSettingsSection({ currentLanguage, onChangeLanguage }) {
           <div className="divide-y divide-[#DEE5E1]">
             {[
               { label: 'Location access', value: 'While using app' },
-              { label: 'Push notifications', value: 'Enabled' },
+              {
+                label: 'Push notifications',
+                value:
+                  typeof Notification === 'undefined'
+                    ? 'Not supported'
+                    : Notification.permission === 'granted'
+                      ? 'Allowed'
+                      : Notification.permission === 'denied'
+                        ? 'Blocked'
+                        : 'Not asked yet',
+              },
               { label: 'Camera & photos', value: 'Ask every time' },
             ].map((perm) => (
               <div key={perm.label} className="px-4 py-3.5 flex items-center justify-between gap-3">
@@ -3112,6 +3159,8 @@ export function NotificationsPage() {
         </header>
 
         <div className="px-4 md:px-0 space-y-4">
+          <PushNotificationCard compact />
+
           {/* Filter Chips */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {[

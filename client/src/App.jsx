@@ -2,7 +2,7 @@ import { Component, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { QueryClientProvider, useIsFetching } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { WifiOff } from 'lucide-react';
 import i18n from './locales/i18n';
 import { queryClient } from './config/queryClient';
@@ -14,6 +14,7 @@ import { useAppStore } from './store/useAppStore';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import SplashOnboarding from './components/common/SplashOnboarding';
 import ScrollToTop from './components/common/ScrollToTop';
+import InstallAppBanner from './components/pwa/InstallAppBanner';
 
 function isChunkOrNetworkError(error) {
   const msg = String(error?.message || '');
@@ -235,6 +236,33 @@ function AppShell() {
     };
   }, [setAuth, clearAuth]);
 
+  useEffect(() => {
+    if (!import.meta.env.PROD || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return undefined;
+    }
+
+    let hadController = Boolean(navigator.serviceWorker.controller);
+    const onControllerChange = () => {
+      if (hadController) {
+        toast.info('A new version of Hostelzzz is ready.', {
+          duration: 8000,
+          action: {
+            label: 'Refresh',
+            onClick: () => window.location.reload(),
+          },
+        });
+      }
+      hadController = true;
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    };
+  }, []);
+
   const isBypassPath = BYPASS_ONBOARDING_PATHS.some(
     (p) => location.pathname === p || location.pathname.startsWith(`${p}/`)
   );
@@ -248,6 +276,7 @@ function AppShell() {
       <AppErrorBoundary>
         <AppRoutes />
       </AppErrorBoundary>
+      {!showOnboardingOverlay && <InstallAppBanner />}
     </>
   );
 }

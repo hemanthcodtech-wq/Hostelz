@@ -1,23 +1,59 @@
 {
-  "name": "Hostelzzz",
+  "name": "Hostelzzz — Book • Stay • Manage",
   "short_name": "Hostelzzz",
-  "description": "Book • Stay • Manage — Verified Hostels, PGs & Co-Living",
-  "start_url": "/",
+  "description": "Book • Stay • Manage — Verified Hostels, PGs & Co-Living in India",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#06281F",
-  "theme_color": "#006A62",
+  "theme_color": "#06281F",
+  "categories": ["travel", "lifestyle", "utilities"],
   "icons": [
     {
       "src": "/images/hostelzzz-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/images/hostelzzz-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/images/hostelzzz-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/images/hostelzzz-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Explore Stays",
+      "short_name": "Explore",
+      "url": "/explore",
+      "icons": [{ "src": "/images/hostelzzz-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "My Holds",
+      "short_name": "Holds",
+      "url": "/bookings",
+      "icons": [{ "src": "/images/hostelzzz-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "My Stay",
+      "short_name": "My Stay",
+      "url": "/my-stay",
+      "icons": [{ "src": "/images/hostelzzz-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

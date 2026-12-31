@@ -589,6 +589,14 @@ export async function standaloneDemoAdapter(config) {
     return ok(config, { notifications: list, unreadCount: list.filter((n) => !n.isRead).length });
   }
 
+  if (method === 'GET' && path === '/push/config') {
+    return ok(config, { enabled: false, publicKey: '' });
+  }
+
+  if (method === 'POST' && (path === '/push/subscribe' || path === '/push/unsubscribe')) {
+    return ok(config, { subscribed: path.endsWith('/subscribe') });
+  }
+
   if (method === 'PATCH' && /^\/notifications\/[^/]+\/read$/.test(path)) {
     const id = path.split('/')[2];
     for (const n of db.notifications) {

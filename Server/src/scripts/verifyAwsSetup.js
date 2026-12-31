@@ -159,6 +159,17 @@ async function runPreflight() {
     record('WARN', 'SMS OTP', smsResult.reason);
   }
 
+  // 9. Web Push (PWA VAPID)
+  if (env.integrations.webPush) {
+    record('PASS', 'Web Push (PWA)', `Configured (subject=${env.VAPID_SUBJECT})`);
+  } else {
+    record(
+      'WARN',
+      'Web Push (PWA)',
+      'VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY not set (optional; run npm run generate:vapid to enable live Web Push)'
+    );
+  }
+
   console.log('------------------------------------------------------------');
   const failCount = results.filter((r) => r.status === 'FAIL').length;
   const warnCount = results.filter((r) => r.status === 'WARN').length;

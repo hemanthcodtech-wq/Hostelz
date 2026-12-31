@@ -18,6 +18,12 @@ import {
   servePublicMediaCtrl,
   uploadFileCtrl,
 } from '../controllers/upload.controller.js';
+import {
+  getPushConfigCtrl,
+  subscribePushCtrl,
+  testPushCtrl,
+  unsubscribePushCtrl,
+} from '../controllers/push.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { uploadSingleFile, validateUploadedFileSignature } from '../middleware/upload.middleware.js';
 
@@ -32,6 +38,11 @@ router.delete('/users/addresses/:addressId', requireAuth, deleteAddressCtrl);
 
 router.get('/notifications', requireAuth, listNotificationsCtrl);
 router.patch('/notifications/:id/read', requireAuth, markNotificationsReadCtrl);
+
+router.get('/push/config', getPushConfigCtrl);
+router.post('/push/subscribe', requireAuth, subscribePushCtrl);
+router.post('/push/unsubscribe', requireAuth, unsubscribePushCtrl);
+router.post('/push/test', requireAuth, testPushCtrl);
 
 router.get('/support/tickets', requireAuth, listMySupportTicketsCtrl);
 router.post('/support/tickets', requireAuth, createSupportTicketCtrl);

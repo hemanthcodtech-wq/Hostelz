@@ -1,5 +1,6 @@
 import Notification from '../models/Notification.js';
 import { emitToUser } from '../config/socket.js';
+import { sendWebPushToUser } from '../config/webPush.js';
 
 export async function notifyUser({
   userId,
@@ -23,6 +24,8 @@ export async function notifyUser({
     metadata,
   });
   emitToUser(userId, 'notification:new', doc);
+  // Fire-and-forget native Web Push delivery (never fails caller)
+  sendWebPushToUser(userId, { title, message, actionUrl, type }).catch(() => {});
   return doc;
 }
 

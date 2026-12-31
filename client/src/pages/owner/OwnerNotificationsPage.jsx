@@ -8,6 +8,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { formatISTDateTime, getErrorMessage } from '../../utils/format';
 import { OwnerFilterTabs } from '../../components/owner/OwnerStitchUI';
+import PushNotificationCard from '../../components/pwa/PushNotificationCard';
 
 export default function OwnerNotificationsPage() {
   const queryClient = useQueryClient();
@@ -52,6 +53,8 @@ export default function OwnerNotificationsPage() {
           </button>
         )}
       </div>
+
+      <PushNotificationCard compact />
 
       <OwnerFilterTabs
         ariaLabel="Filter notifications by category"
