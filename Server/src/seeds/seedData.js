@@ -367,8 +367,10 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
       landmark: 'Near AMB Cinemas & Kondapur X Roads',
       coordinates: [78.3619, 17.4622],
       images: [
-        { url: '/images/room-lakeview.jpg', caption: 'Bright Twin Room at Lakeview Hostel', isPrimary: true },
+        { url: '/images/room-staybuddy.jpg', caption: 'Bright Twin Room at Lakeview Hostel', isPrimary: true },
         { url: '/images/building-hero.jpg', caption: 'Lakeview Hostel Exterior', isPrimary: false },
+        { url: '/images/room-mystay.jpg', caption: 'Comfortable Study & Sleeping Space', isPrimary: false },
+        { url: '/images/room-colive.jpg', caption: 'Common Lounge & Co-Living Area', isPrimary: false },
       ],
       hasFood: true,
       hasWifi: true,
@@ -1266,8 +1268,8 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     images: [
       { url: '/images/room-colive.jpg', isPrimary: true, caption: 'Suite' },
       { url: '/images/building-hero.jpg', isPrimary: false, caption: 'Exterior' },
-      { url: '/images/dining-hall.jpg', isPrimary: false, caption: 'Dining' },
-      { url: '/images/study-lounge.jpg', isPrimary: false, caption: 'Lounge' },
+      { url: '/images/room-mystay.jpg', isPrimary: false, caption: 'Dining & Study Room' },
+      { url: '/images/room-staybuddy.jpg', isPrimary: false, caption: 'Lounge & Twin Room' },
     ],
   });
 

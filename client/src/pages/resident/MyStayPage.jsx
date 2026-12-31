@@ -36,7 +36,7 @@ import { residentService } from '../../services/resident.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { EmptyState, ErrorState, PageSkeleton } from '../../components/common/StateFeedback';
 import HostelChannelPanel from '../../components/resident/HostelChannelPanel';
-import { formatDateIN, formatINR } from '../../utils/format';
+import { formatDateIN, formatINR, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
 export default function MyStayPage() {
   const navigate = useNavigate();
@@ -301,9 +301,9 @@ export default function MyStayPage() {
 
                     <article className="bg-white border border-[#DEE5E1] rounded-2xl overflow-hidden flex flex-col">
                       <div className="relative aspect-video sm:aspect-[16/9] bg-[#F3FFF9] overflow-hidden">
-                        {active.property?.images?.[0]?.url && !String(active.property.images[0].url).includes('/images/room-lakeview.jpg') ? (
+                        {isRealPropertyPhoto(active.property?.images?.[0]?.url) ? (
                           <img
-                            src={active.property.images[0].url}
+                            src={resolveMediaUrl(active.property.images[0].url, '')}
                             alt={active.property?.name}
                             className="w-full h-full object-cover"
                           />

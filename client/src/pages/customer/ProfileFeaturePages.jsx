@@ -18,7 +18,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
 import PropertyCard from '../../components/cards/PropertyCard';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatINR } from '../../utils/format';
+import { formatINR, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
 export function OffersDealsPage() {
   const navigate = useNavigate();
@@ -221,7 +221,7 @@ export function OffersDealsPage() {
                 <div className="flex md:hidden gap-4 overflow-x-auto snap-x snap-mandatory no-scrollbar -mx-5 px-5 pb-1">
                   {deals.map((p) => {
                     const rawImg = p.images?.[0]?.url || '';
-                    const hasPhoto = Boolean(rawImg) && !rawImg.includes('/images/room-lakeview.jpg');
+                    const hasPhoto = isRealPropertyPhoto(rawImg);
                     const applyCode = offers[0]?.badgeText || coupons[0]?.code || '';
                     return (
                       <article
@@ -230,7 +230,7 @@ export function OffersDealsPage() {
                       >
                         <div className="relative h-40 w-full bg-[#F3FFF9]">
                           {hasPhoto ? (
-                            <img src={rawImg} alt={p.name} className="w-full h-40 object-cover" />
+                            <img src={resolveMediaUrl(rawImg, '')} alt={p.name} className="w-full h-40 object-cover" />
                           ) : (
                             <div className="w-full h-40 flex items-center justify-center text-xs text-[#52655F]">
                               No photo yet

@@ -1,8 +1,10 @@
-import { Component, useEffect } from 'react';
+import { Component, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useIsFetching } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'sonner';
+import { WifiOff } from 'lucide-react';
+import i18n from './locales/i18n';
 import { queryClient } from './config/queryClient';
 import AppRoutes from './routes/AppRoutes';
 import { appEnv } from './config/env';
@@ -13,10 +15,77 @@ import { useRealtimeSync } from './hooks/useRealtimeSync';
 import SplashOnboarding from './components/common/SplashOnboarding';
 import ScrollToTop from './components/common/ScrollToTop';
 
+function isChunkOrNetworkError(error) {
+  const msg = String(error?.message || '');
+  return (
+    /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(
+      msg
+    ) ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  );
+}
+
+function OfflineBanner() {
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+
+  useEffect(() => {
+    const onOffline = () => setIsOffline(true);
+    const onOnline = () => setIsOffline(false);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+
+  if (!isOffline) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-0 inset-x-0 z-[70] bg-[#79510E] text-white px-4 py-2 text-xs font-medium flex items-center justify-center gap-2 shadow-sm"
+    >
+      <WifiOff className="w-3.5 h-3.5 shrink-0" />
+      <span>{i18n.t('common.offlineBanner')}</span>
+    </div>
+  );
+}
+
+function TopLoadingBar() {
+  const location = useLocation();
+  const isFetching = useIsFetching();
+  const [routePulse, setRoutePulse] = useState(false);
+
+  useEffect(() => {
+    const start = setTimeout(() => setRoutePulse(true), 0);
+    const stop = setTimeout(() => setRoutePulse(false), 450);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(stop);
+    };
+  }, [location.pathname, location.search]);
+
+  const active = isFetching > 0 || routePulse;
+  if (!active) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed top-0 inset-x-0 h-[3px] z-[65] pointer-events-none bg-[#06281F]/15 overflow-hidden"
+    >
+      <div className="h-full w-2/5 bg-[#02D8B4] animate-pulse rounded-r-full" />
+    </div>
+  );
+}
+
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, errorMessage: '', errorPath: '' };
+    this.state = { hasError: false, errorMessage: '', errorPath: '', isNetworkError: false };
   }
 
   static getDerivedStateFromError(error) {
@@ -24,6 +93,7 @@ class AppErrorBoundary extends Component {
       hasError: true,
       errorMessage: error?.message || '',
       errorPath: typeof window !== 'undefined' ? window.location.pathname : '',
+      isNetworkError: isChunkOrNetworkError(error),
     };
   }
 
@@ -34,7 +104,7 @@ class AppErrorBoundary extends Component {
       message: error?.message,
       stack: info?.componentStack,
     });
-    if (!appEnv.standaloneDemo && typeof fetch === 'function') {
+    if (!appEnv.standaloneDemo && !isChunkOrNetworkError(error) && typeof fetch === 'function') {
       fetch(`${appEnv.apiBaseUrl}/client-errors`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -50,16 +120,24 @@ class AppErrorBoundary extends Component {
 
   render() {
     if (this.state.hasError) {
+      const offline = this.state.isNetworkError;
       return (
         <div className="min-h-dvh bg-[#F3FFF9] flex items-center justify-center p-6">
           <div className="bg-white border border-[#D2E7DF] rounded-2xl p-6 max-w-md w-full text-center space-y-4">
+            {offline && (
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF4DB] text-[#79510E] flex items-center justify-center">
+                <WifiOff className="w-6 h-6" />
+              </div>
+            )}
             <h1 className="font-heading text-xl font-semibold text-[#06281F]">
-              Something went wrong loading this view
+              {offline ? i18n.t('common.connectionInterrupted') : i18n.t('common.somethingWentWrong')}
             </h1>
             <p className="text-sm text-[#52655F]">
-              Please reload the page or return to the Hostelzzz home page.
+              {offline
+                ? i18n.t('common.connectionInterruptedDesc')
+                : i18n.t('common.somethingWentWrongDesc')}
             </p>
-            {this.state.errorMessage && (
+            {import.meta.env.DEV && !offline && this.state.errorMessage && (
               <p className="text-[11px] font-mono text-[#B42318] bg-[#FCEDEA] rounded-lg px-3 py-2 break-words">
                 {this.state.errorPath ? `${this.state.errorPath}: ` : ''}
                 {this.state.errorMessage}
@@ -71,14 +149,21 @@ class AppErrorBoundary extends Component {
                 onClick={() => window.location.reload()}
                 className="px-5 py-2.5 rounded-full bg-[#06281F] text-white text-sm font-medium cursor-pointer"
               >
-                Reload
+                {i18n.t('common.reload')}
               </button>
               <a
                 href="/"
-                onClick={() => this.setState({ hasError: false, errorMessage: '', errorPath: '' })}
+                onClick={() =>
+                  this.setState({
+                    hasError: false,
+                    errorMessage: '',
+                    errorPath: '',
+                    isNetworkError: false,
+                  })
+                }
                 className="px-5 py-2.5 rounded-full border border-[#D2E7DF] text-[#06281F] text-sm font-medium"
               >
-                Go Home
+                {i18n.t('common.goHome')}
               </a>
             </div>
           </div>
@@ -157,6 +242,8 @@ function AppShell() {
 
   return (
     <>
+      <OfflineBanner />
+      <TopLoadingBar />
       {showOnboardingOverlay && <SplashOnboarding onComplete={completeOnboarding} />}
       <AppErrorBoundary>
         <AppRoutes />

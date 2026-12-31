@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   ArrowRight,
@@ -38,10 +39,11 @@ import { toast } from 'sonner';
 import { propertyService } from '../../services/property.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ErrorState, PageSkeleton } from '../../components/common/StateFeedback';
-import { formatINR, getErrorMessage, resolveMediaUrl } from '../../utils/format';
+import { formatINR, getErrorMessage, getInitials, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 import PropertyLocationMap from '../../components/maps/PropertyLocationMap';
 
 export default function PropertyDetailsPage() {
+  const { t } = useTranslation();
   const { slug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -72,11 +74,41 @@ export default function PropertyDetailsPage() {
   }
 
   if (detailQuery.isError || !detailQuery.data?.property) {
+    const status = detailQuery.error?.response?.status;
+    const isNotFound = status === 404 || (!detailQuery.isError && !detailQuery.data?.property);
+    if (isNotFound) {
+      return (
+        <div className="max-w-3xl mx-auto p-6">
+          <div className="bg-white border border-[#DEE5E1] rounded-2xl p-8 text-center space-y-4">
+              <h1 className="font-heading text-xl font-semibold text-[#06281F]">
+                {t('property.unavailableTitle')}
+              </h1>
+              <p className="text-sm text-[#52655F] max-w-md mx-auto">
+                {t('property.unavailableDesc')}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <Link
+                  to="/explore"
+                  className="min-h-11 px-5 rounded-full bg-[#06281F] text-white text-sm font-medium inline-flex items-center justify-center hover:bg-[#16362C] transition"
+                >
+                  {t('home.exploreStays')}
+                </Link>
+                <Link
+                  to="/"
+                  className="min-h-11 px-5 rounded-full border border-[#D2E7DF] text-[#06281F] text-sm font-medium inline-flex items-center justify-center hover:bg-[#F3FFF9] transition"
+                >
+                  {t('common.goHome')}
+                </Link>
+              </div>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="max-w-3xl mx-auto p-6">
         <ErrorState
-          title="Property unavailable"
-          message="This property could not be found or is no longer published."
+          title="Could not load property"
+          message={getErrorMessage(detailQuery.error, 'Please try again in a moment.')}
           onRetry={() => detailQuery.refetch()}
         />
       </div>
@@ -88,7 +120,7 @@ export default function PropertyDetailsPage() {
   const rooms = inventory?.rooms || [];
   const availableBeds = beds.filter((b) => b.status === 'AVAILABLE');
   const rawImages = Array.isArray(property.images)
-    ? property.images.filter((img) => img?.url && !String(img.url).includes('/images/room-lakeview.jpg'))
+    ? property.images.filter((img) => isRealPropertyPhoto(img?.url))
     : [];
   const images = rawImages.map((img) => ({ ...img, url: resolveMediaUrl(img.url, '') }));
   const lowestRoom = rooms.length
@@ -752,7 +784,7 @@ export default function PropertyDetailsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#06281F] font-headline text-xs font-semibold flex items-center justify-center shrink-0">
-                              {(rev.user?.fullName || 'RK').slice(0, 2).toUpperCase()}
+                              {getInitials(rev.user?.fullName, 'RS')}
                             </span>
                             <span className="font-headline text-sm font-semibold text-[#06281F]">
                               {rev.user?.fullName || 'Resident'}
