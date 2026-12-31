@@ -59,7 +59,7 @@ import { residentService } from '../../services/resident.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
 import { EmptyState, PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, getErrorMessage } from '../../utils/format';
+import { formatDateIN, getErrorMessage, getInitials, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
 function maskEmail(email) {
   if (!email || !email.includes('@')) return 'Not added yet';
@@ -76,7 +76,7 @@ function maskPhone(phone) {
 }
 
 export function ProfilePage({ initialSection = 'overview' }) {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, setAuth, clearAuth } = useAuthStore();
@@ -342,14 +342,14 @@ export function ProfilePage({ initialSection = 'overview' }) {
               {/* 2. Personalized Editorial Headline */}
               <div className="lg:col-span-6 space-y-1">
                 <span className="hidden md:inline-block text-[11px] font-medium uppercase tracking-[0.08em] text-[#02D8B4]">
-                  YOUR PERSONAL SPACE
+                  {t('profile.personalSpace')}
                 </span>
                 <h2 className="font-headline text-2xl md:text-3xl font-semibold text-white leading-snug">
-                  Made for you,
-                  <span className="block md:inline md:ml-1.5 text-[#02D8B4]">{firstName}.</span>
+                  {t('profile.madeForYou')}{' '}
+                  <span className="block md:inline text-[#02D8B4]">{firstName}.</span>
                 </h2>
                 <p className="text-xs md:text-sm text-[#ABCEC0]">
-                  Your account, your preferences, your journey.
+                  {t('profile.subtitle')}
                 </p>
               </div>
 
@@ -372,7 +372,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                         <img src={user.avatarUrl} alt={fullName} className="w-full h-full object-cover" />
                       ) : (
                         <span className="font-headline text-xl font-semibold text-[#06281F]">
-                          {(fullName || 'HZ').slice(0, 2).toUpperCase()}
+                          {getInitials(fullName, 'HZ')}
                         </span>
                       )}
                     </div>
@@ -509,9 +509,9 @@ export function ProfilePage({ initialSection = 'overview' }) {
                 <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      {activeStay?.property?.images?.[0]?.url && !String(activeStay.property.images[0].url).includes('/images/room-lakeview.jpg') ? (
+                      {isRealPropertyPhoto(activeStay?.property?.images?.[0]?.url) ? (
                         <img
-                          src={activeStay.property.images[0].url}
+                          src={resolveMediaUrl(activeStay.property.images[0].url, '')}
                           alt={activeStay?.property?.name || 'Your stay'}
                           className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#DEE5E1]"
                         />
@@ -971,7 +971,7 @@ export function ProfilePage({ initialSection = 'overview' }) {
                       <img src={user.avatarUrl} alt={fullName} className="w-full h-full object-cover" />
                     ) : (
                       <span className="font-headline text-2xl font-semibold text-[#06281F]">
-                        {(fullName || 'HZ').slice(0, 2).toUpperCase()}
+                        {getInitials(fullName, 'HZ')}
                       </span>
                     )}
                   </div>
@@ -2640,13 +2640,13 @@ export function SavedStaysPage() {
                       </th>
                       {compareItems.map((p) => {
                         const rawThumb = p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url || '';
-                        const hasThumb = Boolean(rawThumb) && !rawThumb.includes('/images/room-lakeview.jpg');
+                        const hasThumb = isRealPropertyPhoto(rawThumb);
                         return (
                           <th key={p._id} className="p-3.5 min-w-[185px] sm:min-w-[220px] align-top border-r border-[#DEE5E1] last:border-r-0">
                             <div className="space-y-2 font-normal">
                               <div className="relative h-24 rounded-xl overflow-hidden bg-[#E6F7F2] border border-[#D2E7DF]">
                                 {hasThumb ? (
-                                  <img src={rawThumb} alt={p.name} className="w-full h-full object-cover" />
+                                  <img src={resolveMediaUrl(rawThumb, '')} alt={p.name} className="w-full h-full object-cover" />
                                 ) : (
                                   <div className="w-full h-full flex items-center justify-center text-[11px] text-[#52655F]">
                                     No photo yet
@@ -2779,7 +2779,7 @@ export function SavedStaysPage() {
               {filteredProps.map((p) => {
                 const isSelectedForCompare = activeCompareIds.includes(p._id);
                 const rawImg = p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url || '';
-                const hasImg = Boolean(rawImg) && !rawImg.includes('/images/room-lakeview.jpg');
+                const hasImg = isRealPropertyPhoto(rawImg);
                 return (
                   <article
                     key={p._id}
@@ -2787,7 +2787,7 @@ export function SavedStaysPage() {
                   >
                     <div className="relative h-52 bg-[#F3FFF9] overflow-hidden">
                       {hasImg ? (
-                        <img src={rawImg} alt={p.name} className="w-full h-full object-cover" />
+                        <img src={resolveMediaUrl(rawImg, '')} alt={p.name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-xs text-[#52655F]">
                           No photo yet

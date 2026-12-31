@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, CheckCircle2, Heart, MapPin, BedDouble } from 'lucide-react';
-import { formatINR, resolveMediaUrl } from '../../utils/format';
+import { formatINR, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
 const AMENITY_CODE_LABELS = {
   WIFI: 'Wi-Fi',
@@ -73,9 +74,10 @@ export default function PropertyCard({
   compact = false,
   showBedsBadge = false,
 }) {
+  const { t } = useTranslation();
   const amenityPills = getAmenityPills(property);
   const rawImg = property.images?.find((i) => i.isPrimary)?.url || property.images?.[0]?.url || '';
-  const hasRealPhoto = Boolean(rawImg) && !rawImg.includes('/images/room-lakeview.jpg');
+  const hasRealPhoto = isRealPropertyPhoto(rawImg);
   const primaryImage = hasRealPhoto ? resolveMediaUrl(rawImg, '') : '';
 
   const handleHeart = (e) => {
@@ -92,17 +94,17 @@ export default function PropertyCard({
 
   const categoryLabel =
     property.propertyType === 'CO_LIVING'
-      ? 'Co-living'
+      ? t('home.coLivings')
       : property.propertyType === 'HOSTEL'
-      ? 'Hostel'
-      : 'PG';
+      ? t('home.hostels')
+      : t('home.pgs');
 
   const genderLabel =
     property.genderEligibility === 'BOYS'
-      ? "Men's"
+      ? t('explore.mens')
       : property.genderEligibility === 'GIRLS'
-      ? "Women's"
-      : 'Co-ed';
+      ? t('explore.womens')
+      : t('explore.coed');
 
   const rawSharing = property.sharingTypes?.[0];
   const sharingLabel = rawSharing ? SHARING_LABELS[rawSharing] || rawSharing : '';
@@ -125,13 +127,13 @@ export default function PropertyCard({
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-[#52655F] bg-[#F3FFF9]">
               <BedDouble className="w-6 h-6 text-[#81958E]" />
-              <span className="text-[11px] font-medium">No photo yet</span>
+              <span className="text-[11px] font-medium">{t('common.noPhotoYet')}</span>
             </div>
           )}
           {property.isVerified && (
             <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#06281F]/90 text-white text-[11px] font-medium">
               <CheckCircle2 className="w-3 h-3 text-[#02D8B4]" />
-              Verified
+              {t('common.verified')}
             </span>
           )}
           <div className="absolute top-3 right-3 flex items-center gap-1.5">
@@ -166,7 +168,9 @@ export default function PropertyCard({
           {showBedsBadge && property.availableBedsCount > 0 && (
             <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#06281F]/85 text-white text-[11px] font-medium">
               <BedDouble className="w-3 h-3 text-[#02D8B4]" />
-              {property.availableBedsCount} beds free
+              {property.availableBedsCount === 1
+                ? t('common.bedFree')
+                : t('common.bedsFree', { count: property.availableBedsCount })}
             </span>
           )}
         </div>
@@ -209,15 +213,15 @@ export default function PropertyCard({
 
           <div className="pt-2 border-t border-[#D2E7DF] space-y-2.5">
             <div>
-              <span className="text-[11px] text-[#52655F] block">Starting from</span>
+              <span className="text-[11px] text-[#52655F] block">{t('common.startingFrom')}</span>
               <div className="font-heading font-semibold text-base text-[#06281F]">
                 {formatINR(property.startingRentPaise)}
-                <span className="text-xs font-normal text-[#52655F]"> / person / month</span>
+                <span className="text-xs font-normal text-[#52655F]"> {t('common.perMonth')}</span>
               </div>
             </div>
 
             <span className="w-full py-2.5 rounded-full bg-[#06281F] group-hover:bg-[#006A62] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors">
-              <span>View stay</span>
+              <span>{t('home.viewStay')}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </span>
           </div>

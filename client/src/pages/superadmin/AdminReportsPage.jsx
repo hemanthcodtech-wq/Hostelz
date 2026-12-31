@@ -16,7 +16,7 @@ import {
 import { toast } from 'sonner';
 import { adminService } from '../../services/admin.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, formatINR } from '../../utils/format';
+import { formatDateIN, formatINR, getInitials } from '../../utils/format';
 
 const ADMIN_REPORT_TABS = [
   { key: 'customers', label: 'Customers Report', icon: Users },
@@ -88,7 +88,7 @@ export default function AdminReportsPage() {
       return {
         id: r._id,
         hasPii: Boolean(r.email || r.phone),
-        avatar: (r.fullName || 'US').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.fullName, 'US'),
         title: r.fullName || 'Customer',
         subTitle: `Referral: ${r.referralCode || 'HZUSER'}`,
         contactTitle: isRevealed ? (r.email || '—') : maskEmail(r.email),
@@ -108,7 +108,7 @@ export default function AdminReportsPage() {
       return {
         id: r._id,
         hasPii: Boolean(ownerEmail || ownerPhone),
-        avatar: (r.name || 'CL').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.name, 'CL'),
         title: r.name || 'Owner Org',
         subTitle: r.legalName || r.city || 'Partner Organization',
         contactTitle: r.ownerUser?.fullName || 'Primary Owner',
@@ -128,7 +128,7 @@ export default function AdminReportsPage() {
       return {
         id: r._id,
         hasPii: Boolean(phone),
-        avatar: name.slice(0, 2).toUpperCase(),
+        avatar: getInitials(name, 'RS'),
         title: name,
         subTitle: r.stayNumber || r.residentCode || 'RESIDENT',
         contactTitle: r.property?.name || 'Property',
@@ -148,7 +148,7 @@ export default function AdminReportsPage() {
       return {
         id: r._id,
         hasPii: Boolean(phone),
-        avatar: guest.slice(0, 2).toUpperCase(),
+        avatar: getInitials(guest, 'BK'),
         title: r.bookingNumber || r._id,
         subTitle: `${guest} (${isRevealed ? (phone || '—') : maskPhone(phone)})`,
         contactTitle: r.property?.name || 'Property',
@@ -166,7 +166,7 @@ export default function AdminReportsPage() {
       return {
         id: r._id,
         hasPii: false,
-        avatar: (r.name || 'PR').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.name, 'PR'),
         title: r.name,
         subTitle: `${r.locality || ''}, ${r.city || ''} • ${r.propertyType}`,
         city: r.city || '',
@@ -185,7 +185,7 @@ export default function AdminReportsPage() {
     return {
       id: r._id,
       hasPii: false,
-      avatar: (r.organization?.name || 'SB').slice(0, 2).toUpperCase(),
+      avatar: getInitials(r.organization?.name, 'SB'),
       title: r.organization?.name || 'Partner Org',
       subTitle: `Cycle: ${r.billingCycle || 'MONTHLY'}`,
       city: r.organization?.city || '',

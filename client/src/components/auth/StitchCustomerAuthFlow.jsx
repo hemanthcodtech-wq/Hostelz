@@ -85,7 +85,7 @@ export default function StitchCustomerAuthFlow({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const { city, setCity, completeOnboarding } = useAppStore();
   const setAuth = useAuthStore((s) => s.setAuth);
 
@@ -93,6 +93,11 @@ export default function StitchCustomerAuthFlow({
 
   const [step, setStep] = useState(normalizedInitialStep);
   const [selectedRole, setSelectedRole] = useState(initialRole);
+  const [prevInitialRole, setPrevInitialRole] = useState(initialRole);
+  if (prevInitialRole !== initialRole) {
+    setPrevInitialRole(initialRole);
+    setSelectedRole(initialRole);
+  }
   const [ownerAuthMode, setOwnerAuthMode] = useState('PASSWORD'); // 'PASSWORD' | 'OTP'
   const [authError, setAuthError] = useState('');
   const [selectedLang, setSelectedLang] = useState(i18n.language || 'en');
@@ -299,7 +304,7 @@ export default function StitchCustomerAuthFlow({
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!isValidEmail(cleanEmail)) {
-      setAuthError('Please enter a valid email address.');
+      setAuthError(t('auth.invalidEmail'));
       return;
     }
     setEmail(cleanEmail);
@@ -627,7 +632,7 @@ export default function StitchCustomerAuthFlow({
           <img
             src="/images/room-lakeview.jpg"
             alt="Modern Hostelzzz co-living space"
-            className="w-full h-full object-cover opacity-75"
+            className="absolute inset-0 w-full h-full object-cover opacity-75"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#06281F]/80 via-[#06281F]/45 to-[#06281F]/90" />
 
@@ -653,10 +658,10 @@ export default function StitchCustomerAuthFlow({
               A BETTER WAY TO STAY
             </p>
             <h1 className="font-heading text-[26px] font-semibold text-[#06281F] leading-tight mt-1.5">
-              Find your stay. Feel at home.
+              {t('auth.welcomeTitle')}
             </h1>
             <p className="text-xs text-[#52655F] mt-2 leading-relaxed">
-              Discover hostels, PGs and co-living spaces that fit your lifestyle, budget and everyday needs.
+              {t('auth.welcomeSubtitle')}
             </p>
 
             <div className="mt-6 grid grid-cols-3 gap-2.5 text-center">
@@ -684,7 +689,7 @@ export default function StitchCustomerAuthFlow({
               onClick={() => setStep('language')}
               className="w-full py-3.5 rounded-full bg-[#06281F] hover:bg-[#16362C] text-white font-medium text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              <span>Get started</span>
+              <span>{t('auth.getStarted')}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -1020,42 +1025,44 @@ export default function StitchCustomerAuthFlow({
                     setSelectedRole('CUSTOMER');
                     setAuthError('');
                   }}
-                  className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer min-w-0 ${
+                  className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center justify-between gap-2 cursor-pointer min-w-0 ${
                     isCustomer
                       ? 'bg-[#06281F] border-2 border-[#02D8B4] shadow-[0_6px_20px_rgba(2,216,180,0.16)]'
                       : 'bg-white border border-[#DEE5E1] hover:border-[#9ADAC9] hover:bg-[#F7FDFB]'
                   }`}
                 >
+                  <span className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                    <span
+                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 transition ${
+                        isCustomer
+                          ? 'bg-[#02D8B4] text-[#06281F]'
+                          : 'bg-[#E6F7F2] text-[#006A62]'
+                      }`}
+                    >
+                      <BedDouble className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block font-heading text-[13px] sm:text-sm font-bold leading-snug ${
+                          isCustomer ? 'text-white' : 'text-[#06281F]'
+                        }`}
+                      >
+                        {t('auth.lookingForStay')}
+                      </span>
+                      <span
+                        className={`block text-[11px] sm:text-xs font-medium mt-0.5 leading-tight ${
+                          isCustomer ? 'text-[#ABCEC0]' : 'text-[#52655F]'
+                        }`}
+                      >
+                        {t('auth.customer')}
+                      </span>
+                    </span>
+                  </span>
                   {isCustomer && (
-                    <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#02D8B4] text-[#06281F] flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-[#02D8B4] text-[#06281F] flex items-center justify-center shrink-0 self-start">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </span>
                   )}
-                  <span
-                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 transition ${
-                      isCustomer
-                        ? 'bg-[#02D8B4] text-[#06281F]'
-                        : 'bg-[#E6F7F2] text-[#006A62]'
-                    }`}
-                  >
-                    <BedDouble className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </span>
-                  <span className="min-w-0 pr-3 sm:pr-4">
-                    <span
-                      className={`block font-heading text-[13px] sm:text-sm font-bold leading-snug ${
-                        isCustomer ? 'text-white' : 'text-[#06281F]'
-                      }`}
-                    >
-                      I&apos;m looking for a stay
-                    </span>
-                    <span
-                      className={`block text-[11px] sm:text-xs font-medium mt-0.5 leading-tight ${
-                        isCustomer ? 'text-[#ABCEC0]' : 'text-[#52655F]'
-                      }`}
-                    >
-                      Customer
-                    </span>
-                  </span>
                 </button>
 
                 {/* Option 2: Property Owner */}
@@ -1067,42 +1074,44 @@ export default function StitchCustomerAuthFlow({
                     setSelectedRole('OWNER');
                     setAuthError('');
                   }}
-                  className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer min-w-0 ${
+                  className={`relative rounded-2xl p-3 sm:p-3.5 text-left transition flex items-center justify-between gap-2 cursor-pointer min-w-0 ${
                     !isCustomer
                       ? 'bg-[#06281F] border-2 border-[#02D8B4] shadow-[0_6px_20px_rgba(2,216,180,0.16)]'
                       : 'bg-white border border-[#DEE5E1] hover:border-[#9ADAC9] hover:bg-[#F7FDFB]'
                   }`}
                 >
+                  <span className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                    <span
+                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 transition ${
+                        !isCustomer
+                          ? 'bg-[#02D8B4] text-[#06281F]'
+                          : 'bg-[#E6F7F2] text-[#006A62]'
+                      }`}
+                    >
+                      <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block font-heading text-[13px] sm:text-sm font-bold leading-snug ${
+                          !isCustomer ? 'text-white' : 'text-[#06281F]'
+                        }`}
+                      >
+                        {t('auth.ownProperty')}
+                      </span>
+                      <span
+                        className={`block text-[11px] sm:text-xs font-medium mt-0.5 leading-tight ${
+                          !isCustomer ? 'text-[#ABCEC0]' : 'text-[#52655F]'
+                        }`}
+                      >
+                        {t('auth.ownerRoleSub')}
+                      </span>
+                    </span>
+                  </span>
                   {!isCustomer && (
-                    <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#02D8B4] text-[#06281F] flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-[#02D8B4] text-[#06281F] flex items-center justify-center shrink-0 self-start">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </span>
                   )}
-                  <span
-                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 transition ${
-                      !isCustomer
-                        ? 'bg-[#02D8B4] text-[#06281F]'
-                        : 'bg-[#E6F7F2] text-[#006A62]'
-                    }`}
-                  >
-                    <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </span>
-                  <span className="min-w-0 pr-3 sm:pr-4">
-                    <span
-                      className={`block font-heading text-[13px] sm:text-sm font-bold leading-snug ${
-                        !isCustomer ? 'text-white' : 'text-[#06281F]'
-                      }`}
-                    >
-                      I own a property
-                    </span>
-                    <span
-                      className={`block text-[11px] sm:text-xs font-medium mt-0.5 leading-tight ${
-                        !isCustomer ? 'text-[#ABCEC0]' : 'text-[#52655F]'
-                      }`}
-                    >
-                      Owner · Hostel / PG
-                    </span>
-                  </span>
                 </button>
               </div>
 
@@ -1111,10 +1120,10 @@ export default function StitchCustomerAuthFlow({
                   {/* Customer Auth Section */}
                   <div>
                     <h1 className="font-heading text-2xl sm:text-[26px] font-bold text-[#06281F] tracking-tight">
-                      Find your next stay
+                      {t('auth.findNextStay')}
                     </h1>
                     <p className="text-[13px] text-[#52655F] mt-1">
-                      Hostels, PGs and co-living near you. Free to use.
+                      {t('auth.freeToUse')}
                     </p>
                   </div>
 
@@ -1139,7 +1148,7 @@ export default function StitchCustomerAuthFlow({
                   <form onSubmit={handleSendOtp} noValidate className="mt-5 space-y-3.5">
                     <div>
                       <label htmlFor="hz-email-input" className="block text-sm font-semibold text-[#06281F] mb-2">
-                        Email address
+                        {t('auth.emailAddress')}
                       </label>
                       <div className="flex items-center rounded-2xl border border-[#D4DFDB] bg-white focus-within:border-[#008073] focus-within:ring-2 focus-within:ring-[#008073]/10 overflow-hidden transition">
                         <Mail className="w-4 h-4 text-[#008073] ml-4 shrink-0 pointer-events-none" />
@@ -1148,15 +1157,19 @@ export default function StitchCustomerAuthFlow({
                           type="email"
                           autoComplete="email"
                           required
+                          aria-invalid={Boolean(authError)}
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (authError) setAuthError('');
+                          }}
                           placeholder="you@example.com"
                           className="flex-1 px-3 py-3.5 text-[15px] text-[#06281F] placeholder:text-[#7A8E87] bg-transparent focus:outline-none"
                         />
                       </div>
                       <p className="mt-2.5 text-xs text-[#52655F] flex items-center gap-1.5">
                         <Info className="w-3.5 h-3.5 text-[#52655F] shrink-0" />
-                        <span>We&apos;ll email you a 6-digit code. No password needed.</span>
+                        <span>{t('auth.emailOtpHint')}</span>
                       </p>
                     </div>
 
@@ -1184,7 +1197,7 @@ export default function StitchCustomerAuthFlow({
 
                     <button
                       type="submit"
-                      disabled={!emailReady || isSendingOtp}
+                      disabled={isSendingOtp || (!email.trim() && !emailReady)}
                       className="w-full py-3.5 rounded-2xl bg-[#008073] hover:bg-[#006A62] disabled:opacity-60 disabled:cursor-not-allowed text-white font-heading font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition cursor-pointer"
                     >
                       {isSendingOtp ? (
@@ -1194,7 +1207,7 @@ export default function StitchCustomerAuthFlow({
                         </>
                       ) : (
                         <>
-                          <span>Get OTP</span>
+                          <span>{t('auth.getOtp')}</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
@@ -1232,7 +1245,7 @@ export default function StitchCustomerAuthFlow({
                       onClick={handleGuestExplore}
                       className="text-[#008073] hover:text-[#005049] font-heading font-bold text-[15px] inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <span>Explore as guest</span>
+                      <span>{t('auth.exploreAsGuest')}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     <p className="text-xs text-[#52655F] max-w-xs mx-auto leading-relaxed">
@@ -1464,7 +1477,7 @@ export default function StitchCustomerAuthFlow({
                       </>
                     )}
 
-                    {import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== 'false' && (
+                    {appEnv.standaloneDemo && (
                       <div className="p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] flex items-center justify-between gap-2 text-[11px] text-[#06281F]">
                         <span className="inline-flex items-center gap-1.5 min-w-0">
                           <Sparkles className="w-3.5 h-3.5 text-[#006A62] shrink-0" />

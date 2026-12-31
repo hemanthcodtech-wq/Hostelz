@@ -379,7 +379,7 @@ export default function OwnerDashboardPage() {
           <span className="font-heading text-2xl font-semibold text-[#06281F] tabular-nums">
             {vacantBeds}
           </span>
-          <span className="text-xs text-[#52655F] tabular-nums truncate">
+          <span className="text-[11px] leading-snug text-[#52655F] tabular-nums">
             Est. {formatINR(vacancyLossPaise)}/mo unbilled
           </span>
           {showVacantInfo && (

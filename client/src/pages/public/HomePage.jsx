@@ -10,6 +10,7 @@ import {
   ChevronDown,
   IndianRupee,
   LayoutGrid,
+  LogIn,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -21,7 +22,9 @@ import { useTranslation } from 'react-i18next';
 import { propertyService } from '../../services/property.service';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { getInitials } from '../../utils/format';
 import PropertyCard from '../../components/cards/PropertyCard';
+import LanguageSwitcher from '../../components/common/LanguageSwitcher';
 import { ErrorState, PropertyCardSkeleton } from '../../components/common/StateFeedback';
 
 const QUICK_FILTER_CHIPS = [
@@ -113,7 +116,7 @@ export default function HomePage() {
     list.map((p) => ({ ...p, isSaved: savedSet.has(p._id?.toString()) }));
 
   const firstName = user?.fullName?.split(' ')[0] || '';
-  const userInitial = firstName ? firstName[0].toUpperCase() : 'U';
+  const userInitial = user ? getInitials(user.fullName, 'HZ') : '';
   const AREA_IMAGES = [
     '/images/room-lakeview.jpg',
     '/images/building-hero.jpg',
@@ -135,39 +138,43 @@ export default function HomePage() {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ABCEC0] cursor-pointer min-w-0 max-w-full"
           >
             <MapPin className="w-3.5 h-3.5 text-[#02D8B4] shrink-0" />
-            <span className="shrink-0">Exploring in</span>
-            <span className="font-semibold text-white truncate max-w-[180px]">
+            <span className="font-semibold text-white truncate max-w-[140px]">
               {currentLocation?.shortLabel || city}
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-[#02D8B4] shrink-0" />
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <LanguageSwitcher theme="dark" compact />
             <Link
               to="/notifications"
-              aria-label="Notifications"
+              aria-label={t('nav.notifications')}
               className="relative w-9 h-9 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center hover:border-[#02D8B4] transition"
             >
               <Bell className="w-4 h-4 text-white stroke-[1.8]" />
             </Link>
             <Link
               to={user ? '/profile' : '/login'}
-              aria-label="Profile"
+              aria-label={user ? 'Profile' : 'Login'}
               className="w-9 h-9 rounded-full bg-[#006A62] border border-[#02D8B4]/50 flex items-center justify-center overflow-hidden text-xs font-heading font-semibold text-white"
             >
               {user?.avatarUrl ? (
                 <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
-              ) : (
+              ) : user ? (
                 <span>{userInitial}</span>
+              ) : (
+                <LogIn className="w-4 h-4 text-white" />
               )}
             </Link>
           </div>
         </div>
 
         <div>
-          <p className="text-xs text-[#ABCEC0]">{firstName ? `Good to see you, ${firstName}!` : 'Welcome!'}</p>
+          <p className="text-xs text-[#ABCEC0]">
+            {firstName ? t('home.goodToSeeYou', { name: firstName }) : t('home.welcomeGuest')}
+          </p>
           <h1 className="font-heading text-2xl font-semibold text-white leading-tight mt-0.5">
-            Find your <span className="text-[#02D8B4]">next home.</span>
+            {t('home.findYour')} <span className="text-[#02D8B4]">{t('home.nextHome')}</span>
           </h1>
         </div>
 
@@ -195,10 +202,10 @@ export default function HomePage() {
       <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 space-y-5 pb-8">
         <section className="grid grid-cols-4 gap-2 sm:gap-4">
           {[
-            { key: 'ALL', label: 'All stays', icon: LayoutGrid },
-            { key: 'HOSTEL', label: 'Hostels', icon: BedDouble },
-            { key: 'PG', label: 'PGs', icon: Building2 },
-            { key: 'CO_LIVING', label: 'Co-livings', icon: Users },
+            { key: 'ALL', label: t('home.allStays'), icon: LayoutGrid },
+            { key: 'HOSTEL', label: t('home.hostels'), icon: BedDouble },
+            { key: 'PG', label: t('home.pgs'), icon: Building2 },
+            { key: 'CO_LIVING', label: t('home.coLivings'), icon: Users },
           ].map((cat) => {
             const Icon = cat.icon;
             const selected = activeCategory === cat.key;
@@ -252,17 +259,17 @@ export default function HomePage() {
                 : 'Verified stays • Instant 3-hr hold'}
             </span>
             <h2 className="font-heading text-xl sm:text-2xl lg:text-3xl font-semibold leading-tight">
-              Find a space that fits your life.
+              {t('home.heroTitle')}
             </h2>
             <p className="text-xs sm:text-sm text-[#ABCEC0] max-w-md">
-              Discover verified hostels, PGs &amp; co-livings for every lifestyle.
+              {t('home.heroSubtitle')}
             </p>
             <div className="pt-1">
               <Link
                 to={`/explore?city=${encodeURIComponent(city)}${activeCategory !== 'ALL' ? `&propertyType=${activeCategory}` : ''}`}
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#02D8B4] hover:underline"
               >
-                <span>Explore stays</span>
+                <span>{t('home.exploreStays')}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
@@ -282,19 +289,29 @@ export default function HomePage() {
               }`}
             >
               <IndianRupee className={`w-3.5 h-3.5 ${budgetOpen ? 'text-[#02D8B4]' : 'text-[#006A62]'}`} />
-              <span>Budget</span>
+              <span>{t('home.chipBudget')}</span>
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${budgetOpen ? 'rotate-180 text-[#02D8B4]' : 'text-[#52655F]'}`} />
             </button>
 
-            {QUICK_FILTER_CHIPS.slice(1).map((chip) => (
+            {QUICK_FILTER_CHIPS.slice(1).map((chip) => {
+              const chipLabelMap = {
+                "Men's": t('home.chipMens'),
+                "Women's": t('home.chipWomens'),
+                'Co-ed': t('home.chipCoed'),
+                Sharing: t('home.chipSharing'),
+                'Food included': t('home.chipFood'),
+                AC: t('home.chipAc'),
+              };
+              return (
               <Link
                 key={chip.label}
                 to={`/explore?city=${encodeURIComponent(city)}&${chip.query}`}
                 className="px-3.5 py-2 rounded-full bg-white border border-[#D2E7DF] text-xs font-medium text-[#06281F] hover:bg-[#E6F7F2] hover:border-[#006A62] whitespace-nowrap transition shrink-0"
               >
-                {chip.label}
+                {chipLabelMap[chip.label] || chip.label}
               </Link>
-            ))}
+              );
+            })}
           </div>
 
           {budgetOpen && (
@@ -327,8 +344,8 @@ export default function HomePage() {
             <div className="min-w-0">
               <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
                 {currentLocation
-                  ? `Explore stays near ${currentLocation.shortLabel}`
-                  : `Explore stays in ${city}`}
+                  ? t('home.sectionExploreCity', { city: currentLocation.shortLabel })
+                  : t('home.sectionExploreCity', { city })}
               </h2>
               {currentLocation?.fullAddress && (
                 <p className="text-xs text-[#52655F] flex items-center gap-1.5 mt-0.5">
@@ -380,7 +397,7 @@ export default function HomePage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
-                Explore popular areas
+                {t('home.sectionPopularAreas')}
               </h2>
               <p className="text-xs text-[#52655F]">Find your stay in the right neighbourhood.</p>
             </div>
@@ -424,7 +441,7 @@ export default function HomePage() {
         {/* Find Your Kind of Room (2x2 Grid) */}
         <section className="space-y-3">
           <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
-            Find your kind of room
+            {t('home.sectionRoomType')}
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {ROOM_TYPES.map((rt) => {
@@ -452,7 +469,7 @@ export default function HomePage() {
         <section className="space-y-3">
           <div>
             <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
-              Stay within your budget
+              {t('home.sectionBudget')}
             </h2>
             <p className="text-xs text-[#52655F]">Find a stay that works for you.</p>
           </div>
@@ -522,9 +539,9 @@ export default function HomePage() {
 
         {recentlyViewed.length > 0 && (
           <section className="space-y-3">
-            <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
-              Recently viewed
-            </h2>
+              <h2 className="font-heading text-lg sm:text-xl font-semibold text-[#06281F]">
+                {t('home.sectionRecent')}
+              </h2>
             <div className="flex md:grid md:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible no-scrollbar snap-x pb-1">
               {attachSaved(recentlyViewed).map((prop) => (
                 <PropertyCard key={prop._id} property={prop} onToggleSave={handleSave} compact />

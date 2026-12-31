@@ -220,7 +220,7 @@ export function AdminVerificationsPage() {
               />
             ) : (
               <div className="w-16 h-16 rounded-lg bg-[#E6F7F2] text-[#006A62] flex items-center justify-center font-heading font-semibold text-sm shrink-0">
-                {(v.property?.name || 'PR').slice(0, 2).toUpperCase()}
+                {getInitials(v.property?.name, 'PR')}
               </div>
             )}
             <div className="min-w-0 flex-1 space-y-1">
@@ -1540,7 +1540,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
   const describeRow = (r) => {
     if (resource === 'customers') {
       return {
-        avatar: (r.fullName || 'US').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.fullName, 'US'),
         primary: r.fullName || 'Customer',
         primarySub: `Referral: ${r.referralCode || 'HZUSER'}`,
         secondary: r.email || '—',
@@ -1552,7 +1552,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     }
     if (resource === 'owners') {
       return {
-        avatar: (r.name || 'CL').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.name, 'CL'),
         primary: r.name || 'Client Org',
         primarySub: r.legalName || r.city || 'Owner Organization',
         secondary: r.ownerUser?.fullName || 'Owner Contact',
@@ -1565,7 +1565,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     if (resource === 'residents') {
       const name = r.resident?.fullName || r.fullName || 'Resident';
       return {
-        avatar: name.slice(0, 2).toUpperCase(),
+        avatar: getInitials(name, 'RS'),
         primary: name,
         primarySub: r.stayNumber || r.residentCode || 'RESIDENT',
         secondary: r.property?.name || 'Property',
@@ -1577,7 +1577,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     }
     if (resource === 'properties') {
       return {
-        avatar: (r.name || 'PR').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.name, 'PR'),
         primary: r.name,
         primarySub: `${r.locality || ''}, ${r.city || ''} • ${r.propertyType || 'HOSTEL'}`,
         secondary: r.organization?.name || 'Owner Org',
@@ -1590,7 +1590,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     if (resource === 'bookings') {
       const guest = r.residentDetails?.fullName || r.customer?.fullName || 'Guest';
       return {
-        avatar: guest.slice(0, 2).toUpperCase(),
+        avatar: getInitials(guest, 'BK'),
         primary: r.bookingNumber || r._id,
         primarySub: `${guest} • ${r.residentDetails?.phone || ''}`,
         secondary: r.property?.name || 'Property',
@@ -1632,7 +1632,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
       r.pricing?.monthlyRentPaise;
     const statusVal = r.status || r.verificationStatus || r.moderationStatus || (r.isActive ? 'ACTIVE' : 'RECORDED');
     return {
-      avatar: String(titleText || 'HZ').slice(0, 2).toUpperCase(),
+      avatar: getInitials(titleText, 'HZ'),
       primary: titleText,
       primarySub: r.code || r.category || r.billingCycle || r.actorEmail || '',
       secondary: subText || '—',

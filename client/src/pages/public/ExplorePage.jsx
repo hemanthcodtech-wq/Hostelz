@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { mapsService } from '../../services/maps.service';
 import { propertyService } from '../../services/property.service';
 import { formatINR } from '../../utils/format';
@@ -44,17 +45,18 @@ const EXPLORE_TILES = [
 const BUDGET_HISTOGRAM = [28, 45, 72, 95, 82, 56, 38, 24];
 
 function FilterControls({ filters, updateFilter, clearAllFilters }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-5 text-sm">
       {/* Monthly Budget + Histogram (Stitch HZ-RES-011) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-heading font-semibold text-sm text-[#06281F]">Monthly budget</h3>
+            <h3 className="font-heading font-semibold text-sm text-[#06281F]">{t('explore.priceRange')}</h3>
             <p className="text-[11px] text-[#52655F]">Choose your preferred monthly rent.</p>
           </div>
           <button type="button" onClick={clearAllFilters} className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer">
-            Reset all
+            {t('explore.clearFilters')}
           </button>
         </div>
         <div className="flex items-end gap-1.5 h-11 px-1">
@@ -221,6 +223,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 }
 
 export default function ExplorePage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -450,7 +453,7 @@ export default function ExplorePage() {
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
-              <h1 className="font-heading text-lg font-semibold text-white truncate">Explore Stays</h1>
+              <h1 className="font-heading text-lg font-semibold text-white truncate">{t('explore.title')}</h1>
             </div>
 
             <Link
@@ -490,7 +493,7 @@ export default function ExplorePage() {
               type="search"
               value={searchDraft}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search city, area or landmark"
+              placeholder={t('searchPlaceholder')}
               className="w-full bg-transparent border-0 p-0 text-[#06281F] placeholder:text-[#52655F] text-sm focus:outline-none"
             />
             {searchDraft && (
@@ -516,21 +519,21 @@ export default function ExplorePage() {
             className="min-h-11 rounded-lg bg-white border border-[#DEE5E1] px-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[#06281F] cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4 text-[#006A62] shrink-0" />
-            <span>Filters</span>
+            <span>{t('common.filters')}</span>
           </button>
 
           <label className="relative min-h-11 rounded-lg bg-white border border-[#DEE5E1] px-2 flex items-center justify-center gap-1 text-xs font-medium text-[#06281F] cursor-pointer">
             <ArrowUpDown className="w-4 h-4 text-[#006A62] shrink-0" />
             <select
-              aria-label="Sort results"
+              aria-label={t('common.sortBy')}
               value={filters.sort}
               onChange={(e) => updateFilter('sort', e.target.value)}
               className="w-full min-w-0 bg-transparent border-0 p-0 text-xs font-medium text-[#06281F] focus:outline-none cursor-pointer"
             >
-              <option value="featured">Recommended</option>
-              <option value="rent_asc">Low to high</option>
-              <option value="rent_desc">High to low</option>
-              <option value="rating">Top rated</option>
+              <option value="featured">{t('explore.sortRelevance')}</option>
+              <option value="rent_asc">{t('explore.sortRentAsc')}</option>
+              <option value="rent_desc">{t('explore.sortRentDesc')}</option>
+              <option value="rating">{t('explore.sortRating')}</option>
               <option value="newest">Newest</option>
             </select>
           </label>
@@ -549,7 +552,7 @@ export default function ExplorePage() {
             ) : (
               <List className="w-4 h-4 text-[#02D8B4] shrink-0" />
             )}
-            <span className="whitespace-nowrap">{viewMode === 'LIST' ? 'Map view' : 'List view'}</span>
+            <span className="whitespace-nowrap">{viewMode === 'LIST' ? t('explore.mapView') : t('explore.listView')}</span>
           </button>
         </div>
       </div>
@@ -564,7 +567,7 @@ export default function ExplorePage() {
               type="search"
               value={searchDraft}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search city, area or landmark"
+              placeholder={t('searchPlaceholder')}
               className="w-full pl-11 pr-10 py-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
             />
             {searchDraft && (
@@ -580,15 +583,15 @@ export default function ExplorePage() {
           </div>
 
           <select
-            aria-label="Sort results"
+            aria-label={t('common.sortBy')}
             value={filters.sort}
             onChange={(e) => updateFilter('sort', e.target.value)}
             className="px-4 py-3 rounded-xl bg-white border border-[#DEE5E1] text-xs font-medium text-[#06281F]"
           >
-            <option value="featured">Recommended</option>
-            <option value="rent_asc">Price: Low to high</option>
-            <option value="rent_desc">Price: High to low</option>
-            <option value="rating">Top rated</option>
+            <option value="featured">{t('explore.sortRelevance')}</option>
+            <option value="rent_asc">{t('explore.sortRentAsc')}</option>
+            <option value="rent_desc">{t('explore.sortRentDesc')}</option>
+            <option value="rating">{t('explore.sortRating')}</option>
             <option value="newest">Recently listed</option>
           </select>
 
@@ -602,7 +605,7 @@ export default function ExplorePage() {
             }`}
           >
             {viewMode === 'LIST' ? <MapIcon className="w-4 h-4 text-[#006A62]" /> : <List className="w-4 h-4 text-[#02D8B4]" />}
-            {viewMode === 'LIST' ? 'Map view' : 'List view'}
+            {viewMode === 'LIST' ? t('explore.mapView') : t('explore.listView')}
           </button>
         </div>
 

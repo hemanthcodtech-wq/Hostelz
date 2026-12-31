@@ -6,6 +6,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
+import { getInitials } from '../../utils/format';
 
 /**
  * Customer-Profile-style Desktop Collapsible Left Sidebar Panel for Owner Portal & Super Admin.
@@ -94,7 +95,7 @@ export default function PortalSidebarPanel({
                   <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
                 ) : (
                   <span className="font-heading text-base font-bold text-[#02D8B4]">
-                    {user?.fullName?.slice(0, 2).toUpperCase() || 'HZ'}
+                    {getInitials(user?.fullName, 'HZ')}
                   </span>
                 )}
               </div>

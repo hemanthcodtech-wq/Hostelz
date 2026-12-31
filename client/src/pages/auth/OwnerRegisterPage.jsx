@@ -133,10 +133,11 @@ export default function OwnerRegisterPage() {
             <input
               id="or-fullname"
               placeholder="Your full name"
+              aria-invalid={Boolean(errors.fullName)}
               {...register('fullName')}
               className="w-full px-4 py-3 rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus:bg-white focus:border-[#006A62] text-sm text-[#06281F] focus:outline-none"
             />
-            {errors.fullName && <p className="text-xs text-[#B42318] mt-1">{errors.fullName.message}</p>}
+            {errors.fullName && <p role="alert" className="text-xs text-[#B42318] mt-1">{errors.fullName.message}</p>}
           </div>
 
           <div>
@@ -147,10 +148,11 @@ export default function OwnerRegisterPage() {
               id="or-email"
               placeholder="you@example.com"
               type="email"
+              aria-invalid={Boolean(errors.email)}
               {...register('email')}
               className="w-full px-4 py-3 rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus:bg-white focus:border-[#006A62] text-sm text-[#06281F] focus:outline-none"
             />
-            {errors.email && <p className="text-xs text-[#B42318] mt-1">{errors.email.message}</p>}
+            {errors.email && <p role="alert" className="text-xs text-[#B42318] mt-1">{errors.email.message}</p>}
           </div>
 
           <div>
@@ -168,6 +170,7 @@ export default function OwnerRegisterPage() {
                   inputMode="numeric"
                   maxLength={10}
                   placeholder="9876543210"
+                  aria-invalid={Boolean(errors.phone)}
                   {...register('phone')}
                   className="flex-1 px-3 py-3 text-sm text-[#06281F] bg-transparent focus:outline-none"
                 />
@@ -181,7 +184,7 @@ export default function OwnerRegisterPage() {
                 {isSendingOtp ? 'Sending...' : otpSent ? 'Resend' : 'Send OTP'}
               </button>
             </div>
-            {errors.phone && <p className="text-xs text-[#B42318] mt-1">{errors.phone.message}</p>}
+            {errors.phone && <p role="alert" className="text-xs text-[#B42318] mt-1">{errors.phone.message}</p>}
           </div>
 
           {otpSent && (
@@ -216,10 +219,11 @@ export default function OwnerRegisterPage() {
             <input
               id="or-city"
               placeholder="e.g. Visakhapatnam"
+              aria-invalid={Boolean(errors.city)}
               {...register('city')}
               className="w-full px-4 py-3 rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus:bg-white focus:border-[#006A62] text-sm text-[#06281F] focus:outline-none"
             />
-            {errors.city && <p className="text-xs text-[#B42318] mt-1">{errors.city.message}</p>}
+            {errors.city && <p role="alert" className="text-xs text-[#B42318] mt-1">{errors.city.message}</p>}
           </div>
 
           <div>
@@ -234,6 +238,7 @@ export default function OwnerRegisterPage() {
                 id="or-password"
                 placeholder="Create a password (optional)"
                 type={showPassword ? 'text' : 'password'}
+                aria-invalid={Boolean(errors.password)}
                 {...register('password')}
                 className="w-full pl-4 pr-11 py-3 rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus:bg-white focus:border-[#006A62] text-sm text-[#06281F] focus:outline-none"
               />
@@ -246,7 +251,7 @@ export default function OwnerRegisterPage() {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            {errors.password && <p className="text-xs text-[#B42318] mt-1">{errors.password.message}</p>}
+            {errors.password && <p role="alert" className="text-xs text-[#B42318] mt-1">{errors.password.message}</p>}
           </div>
 
           {submitError && (

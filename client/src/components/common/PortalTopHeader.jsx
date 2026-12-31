@@ -1,4 +1,5 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Bell, Heart, LogIn, Menu } from 'lucide-react';
 import HostelzzzLogo from './HostelzzzLogo';
 import { getInitials, resolveMediaUrl } from '../../utils/format';
@@ -23,6 +24,7 @@ export default function PortalTopHeader({
   notificationsTo = '/notifications',
   unreadCount = 0,
 }) {
+  const { t } = useTranslation();
   const location = useLocation();
   const isNavItemActive = (item, routerActive) => {
     if (Array.isArray(item.excludePaths) && item.excludePaths.some((p) => location.pathname.startsWith(p))) {
@@ -146,7 +148,7 @@ export default function PortalTopHeader({
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-[#063B49] text-xs font-bold hover:bg-[#EAF9F6] transition"
             >
               <LogIn className="w-3.5 h-3.5" />
-              Login
+              {t('nav.login')}
             </Link>
           )}
         </div>

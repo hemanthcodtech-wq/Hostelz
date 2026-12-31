@@ -20,6 +20,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { residentService } from '../../services/resident.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { getErrorMessage } from '../../utils/format';
@@ -52,6 +53,7 @@ const MEAL_META = {
 };
 
 export default function FoodRsvpPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -160,14 +162,14 @@ export default function FoodRsvpPage() {
           <div className="flex items-center justify-between gap-4 pt-1">
             <div className="space-y-1.5 min-w-0 flex-1">
               <span className="text-[11px] font-medium uppercase tracking-wider text-[#02D8B4] block">
-                MADE FRESH. MADE FOR YOU.
+                {t('stay.foodEyebrow')}
               </span>
               <h2 className="font-headline text-2xl sm:text-3xl font-semibold text-white leading-tight">
-                Good food.
-                <span className="block sm:inline sm:ml-2 text-[#02D8B4]">Better days.</span>
+                {t('stay.goodFood')}{' '}
+                <span className="block sm:inline text-[#02D8B4]">{t('stay.betterDays')}</span>
               </h2>
               <p className="text-xs sm:text-sm text-[#ABCEC0] max-w-md">
-                Plan your meals and help the kitchen reduce food waste before cutoff.
+                {t('stay.foodSubtitle')}
               </p>
             </div>
 

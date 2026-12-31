@@ -44,6 +44,7 @@ import { ownerService } from '../services/owner.service';
 import PortalTopHeader from '../components/common/PortalTopHeader';
 import PortalWaveFooter from '../components/common/PortalWaveFooter';
 import PortalSidebarPanel from '../components/navigation/PortalSidebarPanel';
+import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import OwnerStitchDrawer from '../components/navigation/OwnerStitchDrawer';
 import { OwnerConfirmDialog, OwnerSheet } from '../components/owner/OwnerStitchUI';
 
@@ -445,19 +446,22 @@ export default function OwnerLayout() {
             </h1>
           </div>
 
-          <Link
-            to="/owner/notifications"
-            aria-label={unreadAlerts > 0 ? 'Notifications, unread alerts available' : 'Notifications'}
-            className="relative w-11 h-11 rounded-full bg-[#153D32] border border-[#31574B] inline-flex items-center justify-center text-white hover:opacity-90 transition-opacity shrink-0"
-          >
-            <Bell className="w-5 h-5" strokeWidth={2} />
-            {unreadAlerts > 0 && (
-              <span
-                className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#02D8B4]"
-                aria-hidden="true"
-              />
-            )}
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <LanguageSwitcher theme="dark" compact />
+            <Link
+              to="/owner/notifications"
+              aria-label={unreadAlerts > 0 ? 'Notifications, unread alerts available' : 'Notifications'}
+              className="relative w-11 h-11 rounded-full bg-[#153D32] border border-[#31574B] inline-flex items-center justify-center text-white hover:opacity-90 transition-opacity shrink-0"
+            >
+              <Bell className="w-5 h-5" strokeWidth={2} />
+              {unreadAlerts > 0 && (
+                <span
+                  className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#02D8B4]"
+                  aria-hidden="true"
+                />
+              )}
+            </Link>
+          </div>
         </div>
 
         {/* Row 2: Greeting + Date pill (Dashboard only per OW-DASH-01) */}
@@ -742,7 +746,7 @@ export default function OwnerLayout() {
         className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pointer-events-none"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-2 py-1.5 shadow-lg flex items-center justify-between gap-1">
+        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-1.5 py-1.5 shadow-lg flex items-center justify-between gap-0.5">
           {OWNER_BOTTOM_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = tab.match(location.pathname);
@@ -753,7 +757,7 @@ export default function OwnerLayout() {
                   key={tab.to}
                   to={tab.to}
                   aria-current="page"
-                  className="inline-flex items-center justify-center gap-1.5 min-w-[92px] px-3.5 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-xs transition-all shrink-0"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-[11px] transition-all shrink-0 whitespace-nowrap"
                 >
                   <Icon className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                   <span className="leading-none">{tab.label}</span>
@@ -765,10 +769,10 @@ export default function OwnerLayout() {
               <NavLink
                 key={tab.to}
                 to={tab.to}
-                className="flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
+                className="flex-1 flex flex-col items-center justify-center py-1 px-0.5 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
               >
                 <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-                <span className="text-[10px] font-medium leading-tight mt-0.5 truncate max-w-full">
+                <span className="text-[9.5px] font-medium leading-tight tracking-tight mt-0.5 whitespace-nowrap">
                   {tab.label}
                 </span>
               </NavLink>

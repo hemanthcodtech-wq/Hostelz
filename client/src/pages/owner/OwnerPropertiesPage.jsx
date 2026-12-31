@@ -447,28 +447,28 @@ export function OwnerPropertiesPage() {
                 key={p._id}
                 className="bg-white rounded-xl border border-[#DEE5E1] p-4 flex flex-col gap-3"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <img
-                      src={resolveMediaUrl(
-                        p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url
-                      )}
-                      alt={p.name}
-                      className="w-16 h-16 rounded-lg object-cover bg-[#E6F7F2] border border-[#DEE5E1] shrink-0"
-                    />
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-[11px] font-medium text-[#006A62]">
+                <div className="flex items-start gap-3">
+                  <img
+                    src={resolveMediaUrl(
+                      p.images?.find((i) => i.isPrimary)?.url || p.images?.[0]?.url
+                    )}
+                    alt={p.name}
+                    className="w-16 h-16 rounded-lg object-cover bg-[#E6F7F2] border border-[#DEE5E1] shrink-0"
+                  />
+                  <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-[#006A62] truncate">
                         {formatPropertyType(p.propertyType)} · {p.city}
                       </span>
-                      <h2 className="font-heading text-base font-semibold text-[#06281F] leading-snug truncate">
-                        {p.name}
-                      </h2>
-                      <span className="text-xs text-[#52655F] truncate">{p.locality}</span>
+                      <OwnerStatusBadge tone={stMeta.tone} dot={stMeta.dot}>
+                        {stMeta.label}
+                      </OwnerStatusBadge>
                     </div>
+                    <h2 className="font-heading text-base font-semibold text-[#06281F] leading-snug">
+                      {p.name}
+                    </h2>
+                    <span className="text-xs text-[#52655F] truncate">{p.locality}</span>
                   </div>
-                  <OwnerStatusBadge tone={stMeta.tone} dot={stMeta.dot}>
-                    {stMeta.label}
-                  </OwnerStatusBadge>
                 </div>
 
                 {/* Metadata chip row */}
@@ -536,7 +536,7 @@ export function OwnerPropertiesPage() {
                 )}
 
                 {/* Unified 5-status bed strip */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#52655F] tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#52655F] tabular-nums">
                   <span><strong className="text-[#06281F]">{occupiedBeds}</strong> occupied</span>
                   <span><strong className="text-[#06281F]">{bookedBeds}</strong> booked</span>
                   <span><strong className="text-[#06281F]">{onHoldBeds}</strong> on hold</span>

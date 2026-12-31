@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { connectService } from '../../services/connect.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getOrCreateLocalKeyPair, isWebCryptoAvailable } from '../../utils/connectE2ee';
-import { getErrorMessage } from '../../utils/format';
+import { getErrorMessage, getInitials } from '../../utils/format';
 
 const SUGGESTED_INTERESTS = [
   'Tech & Coding',
@@ -646,7 +646,7 @@ export default function ConnectNearbyPanel({ onOpenChat }) {
                       />
                     ) : (
                       <div className="w-11 h-11 rounded-full bg-[#E6F7F2] text-[#006A62] font-heading font-semibold text-sm flex items-center justify-center shrink-0">
-                        {(person.fullName || 'M').slice(0, 2).toUpperCase()}
+                        {getInitials(person.fullName, 'HZ')}
                       </div>
                     )}
                     <div className="min-w-0">

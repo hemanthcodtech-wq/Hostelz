@@ -270,17 +270,26 @@ export default function AdminDashboardPage() {
           { label: 'Owners', value: m.totalOwners ?? 0, to: '/admin/owners' },
           { label: 'Total hostels', value: m.totalProperties ?? 0, to: '/admin/properties' },
           { label: 'Live hostels', value: m.liveProperties ?? m.verifiedProperties ?? 0, to: '/admin/properties' },
-          { label: 'Total beds', value: m.totalBeds ?? 0, to: '/admin/inventory' },
+          {
+            label: 'Total beds (all)',
+            sub: 'Includes live & pending',
+            value: m.totalBeds ?? 0,
+            to: '/admin/inventory',
+            spanFullMobile: true,
+          },
         ].map((item) => (
           <Link
             key={item.label}
             to={item.to}
-            className="bg-white border border-[#DEE5E1] hover:border-[#006A62] rounded-2xl p-3.5 transition"
+            className={`bg-white border border-[#DEE5E1] hover:border-[#006A62] rounded-2xl p-3.5 transition ${
+              item.spanFullMobile ? 'col-span-2 sm:col-span-1' : ''
+            }`}
           >
             <div className="text-[11px] text-[#52655F]">{item.label}</div>
             <div className="font-heading text-2xl font-bold text-[#06281F] tabular-nums mt-0.5">
               {Number(item.value || 0).toLocaleString('en-IN')}
             </div>
+            {item.sub && <div className="text-[10px] text-[#52655F] mt-0.5">{item.sub}</div>}
           </Link>
         ))}
       </section>
@@ -402,11 +411,11 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
               <div className="rounded-xl bg-[#E6F7F2] p-2.5">
-                <div className="text-[11px] text-[#52655F]">Paying owners</div>
+                <div className="text-[11px] text-[#52655F]">Paid invoices</div>
                 <div className="font-heading text-lg font-bold text-[#006A62]">{payingOwnersCount}</div>
               </div>
               <div className="rounded-xl bg-[#FFF4DB] p-2.5">
-                <div className="text-[11px] text-[#79510E]">On free period</div>
+                <div className="text-[11px] text-[#79510E]">In free period</div>
                 <div className="font-heading text-lg font-bold text-[#79510E]">{freePeriodOwnersCount}</div>
               </div>
               <div className="rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] p-2.5">
@@ -453,7 +462,7 @@ export default function AdminDashboardPage() {
                 <strong className="text-[#06281F]">
                   {autopayActiveCount} of {paidOwnersCount}
                 </strong>{' '}
-                paid-plan owners
+                paid-plan owners (incl. free period)
               </span>
               {autopayMissing.length > 0 ? (
                 <button

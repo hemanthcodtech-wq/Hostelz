@@ -102,6 +102,7 @@ function PortalPasswordLogin({ portal = 'ADMIN' }) {
     try {
       const data = await authService.login({ ...values, portal });
       if (data.mfaRequired) {
+        setShowPassword(false);
         setMfaPrompt(true);
         setMfaMeta({
           mfaChannel: data.mfaChannel || 'TOTP',
@@ -184,9 +185,9 @@ function PortalPasswordLogin({ portal = 'ADMIN' }) {
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#02D8B4]">
             {portal === 'CUSTOMER' ? "LET'S GET STARTED" : portal === 'OWNER' ? 'OWNER PORTAL' : 'ADMIN PORTAL'}
           </p>
-          <h1 className="font-heading text-2xl font-semibold text-white mt-1">
+          <p className="font-heading text-2xl font-semibold text-white mt-1">
             {portal === 'CUSTOMER' ? 'Your next stay starts here.' : portalTitle}
-          </h1>
+          </p>
         </div>
       </div>
 
@@ -227,7 +228,7 @@ function PortalPasswordLogin({ portal = 'ADMIN' }) {
             ) : portal === 'OWNER' ? (
               'Manage properties, beds, residents, rent & meals with Hostelzzz.'
             ) : (
-              'Platform governance, verification, commissions & settlements.'
+              'Platform governance, verification, plans & operations.'
             )}
           </p>
         </div>
@@ -253,20 +254,22 @@ function PortalPasswordLogin({ portal = 'ADMIN' }) {
             <div className="relative">
               <Lock className="w-5 h-5 text-[#006A62] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                type={showPassword ? 'text' : 'password'}
+                type={!mfaPrompt && showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 placeholder="Password"
                 {...register('password')}
                 className="w-full pl-12 pr-12 py-3.5 rounded-xl border border-[#D2E7DF] bg-[#F3FFF9] focus:bg-white focus:border-[#006A62] text-sm text-[#06281F] transition"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#101820] p-1 cursor-pointer"
-              >
-                {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-              </button>
+              {!mfaPrompt && (
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#101820] p-1 cursor-pointer"
+                >
+                  {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                </button>
+              )}
             </div>
             {errors.password && (
               <p className="text-xs text-[#DC2626] mt-1 pl-1">{errors.password.message}</p>

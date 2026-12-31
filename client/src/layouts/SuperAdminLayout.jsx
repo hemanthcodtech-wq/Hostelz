@@ -40,6 +40,7 @@ import { adminService } from '../services/admin.service';
 import PortalTopHeader from '../components/common/PortalTopHeader';
 import PortalWaveFooter from '../components/common/PortalWaveFooter';
 import PortalSidebarPanel from '../components/navigation/PortalSidebarPanel';
+import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import SuperAdminStitchDrawer from '../components/navigation/SuperAdminStitchDrawer';
 import {
   AdminConfirmDialog,
@@ -366,6 +367,7 @@ export default function SuperAdminLayout() {
         ]}
         rightSlot={
           <>
+            <LanguageSwitcher theme="dark" compact />
             <Link
               to="/"
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#153D32] border border-[#31574B] hover:bg-[#003732] text-xs font-semibold text-white transition"
@@ -552,7 +554,7 @@ export default function SuperAdminLayout() {
         className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pointer-events-none"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-2 py-1.5 shadow-lg flex items-center justify-between gap-1">
+        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-1.5 py-1.5 shadow-lg flex items-center justify-between gap-0.5">
           {ADMIN_BOTTOM_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = tab.match(location.pathname);
@@ -563,7 +565,7 @@ export default function SuperAdminLayout() {
                   key={tab.to}
                   to={tab.to}
                   aria-current="page"
-                  className="inline-flex items-center justify-center gap-1.5 min-w-[92px] px-3.5 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-xs transition-all shrink-0"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-[11px] transition-all shrink-0 whitespace-nowrap"
                 >
                   <Icon className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                   <span className="leading-none">{tab.label}</span>
@@ -580,7 +582,7 @@ export default function SuperAdminLayout() {
               <NavLink
                 key={tab.to}
                 to={tab.to}
-                className="relative flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
+                className="relative flex-1 flex flex-col items-center justify-center py-1 px-0.5 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
               >
                 <span className="relative inline-flex items-center justify-center">
                   <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
@@ -590,7 +592,7 @@ export default function SuperAdminLayout() {
                     </span>
                   )}
                 </span>
-                <span className="text-[10px] font-medium leading-tight mt-0.5 truncate max-w-full">
+                <span className="text-[9.5px] font-medium leading-tight tracking-tight mt-0.5 whitespace-nowrap">
                   {tab.label}
                 </span>
               </NavLink>

@@ -18,9 +18,9 @@ export default function AuthLayout() {
               className="w-full h-72 object-cover"
             />
           </div>
-          <h1 className="font-heading text-3xl font-semibold leading-tight">
+          <p className="font-heading text-3xl font-semibold leading-tight">
             Find your stay. Feel at home.
-          </h1>
+          </p>
           <p className="mt-3 text-sm text-[#ABCEC0] leading-relaxed">
             Real-time bed selection, verified properties, digital rent &amp; receipts, daily meal RSVPs, and transparent stay management.
           </p>
