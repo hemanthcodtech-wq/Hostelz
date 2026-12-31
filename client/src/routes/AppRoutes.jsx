@@ -427,6 +427,7 @@ export default function AppRoutes() {
           <Route path="/my-stay/maintenance" element={<ProtectedRoute><ServiceRequestPage defaultType="MAINTENANCE" pageTitle="Maintenance Requests" /></ProtectedRoute>} />
           <Route path="/my-stay/announcements" element={<ProtectedRoute><AnnouncementsAndHistoryPage mode="announcements" /></ProtectedRoute>} />
           <Route path="/my-stay/history" element={<ProtectedRoute><AnnouncementsAndHistoryPage mode="history" /></ProtectedRoute>} />
+          <Route path="/connect" element={<ProtectedRoute><CommunityPage /></ProtectedRoute>} />
           <Route path="/my-stay/community" element={<ProtectedRoute><CommunityPage /></ProtectedRoute>} />
           <Route path="/my-stay/extend" element={<ProtectedRoute><ExtendStayPage /></ProtectedRoute>} />
           <Route path="/my-stay/checkout" element={<ProtectedRoute><CheckoutNoticePage /></ProtectedRoute>} />

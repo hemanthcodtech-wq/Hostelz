@@ -35,6 +35,7 @@ function resolveMobileHeaderConfig(pathname, t) {
     pathname === '/my-stay' ||
     pathname === '/profile' ||
     pathname === '/profile/edit' ||
+    pathname === '/connect' ||
     pathname === '/my-stay/community' ||
     pathname === '/my-stay/food-menu' ||
     pathname === '/my-stay/complaints' ||
@@ -181,6 +182,7 @@ export default function CustomerLayout() {
     location.pathname === '/search' ||
     location.pathname === '/saved-stays' ||
     location.pathname === '/my-stay' ||
+    location.pathname === '/connect' ||
     location.pathname === '/my-stay/community' ||
     location.pathname === '/bookings' ||
     location.pathname === '/profile';
