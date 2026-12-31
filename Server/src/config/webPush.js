@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import env from './env.js';
 import PushSubscription from '../models/PushSubscription.js';
 import logger from '../utils/logger.js';
@@ -12,7 +12,7 @@ export function isWebPushConfigured() {
 function ensureConfigured() {
   if (!isWebPushConfigured()) return false;
   if (!configured) {
-    webpush.setVapidDetails(
+    setVapidDetails(
       env.VAPID_SUBJECT || 'mailto:no-reply@hostelzzz.in',
       env.VAPID_PUBLIC_KEY,
       env.VAPID_PRIVATE_KEY
@@ -59,7 +59,7 @@ export async function sendWebPushToUser(userId, payload = {}) {
     await Promise.all(
       subs.map(async (sub) => {
         try {
-          await webpush.sendNotification(
+          await sendNotification(
             {
               endpoint: sub.endpoint,
               keys: {

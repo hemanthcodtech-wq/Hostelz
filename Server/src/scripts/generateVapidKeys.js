@@ -1,6 +1,6 @@
-import webpush from 'web-push';
+import { generateVAPIDKeys } from 'web-push';
 
-const keys = webpush.generateVAPIDKeys();
+const keys = generateVAPIDKeys();
 console.log('Add these 3 lines to your Server/.env (local and EC2):');
 console.log('------------------------------------------------------------');
 console.log(`VAPID_PUBLIC_KEY=${keys.publicKey}`);
