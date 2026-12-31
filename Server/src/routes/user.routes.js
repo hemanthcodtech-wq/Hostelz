@@ -4,6 +4,7 @@ import {
   createPartnerLeadCtrl,
   createSupportTicketCtrl,
   deleteAddressCtrl,
+  deleteMyAccountCtrl,
   listMySupportTicketsCtrl,
   listNotificationsCtrl,
   markNotificationsReadCtrl,
@@ -13,6 +14,7 @@ import {
 import {
   getSignedDownloadCtrl,
   requestPresignedUploadCtrl,
+  servePrivateMediaCtrl,
   servePublicMediaCtrl,
   uploadFileCtrl,
 } from '../controllers/upload.controller.js';
@@ -24,6 +26,7 @@ const router = Router();
 router.post('/leads/partner', createPartnerLeadCtrl);
 
 router.patch('/users/profile', requireAuth, updateProfileCtrl);
+router.delete('/users/me', requireAuth, deleteMyAccountCtrl);
 router.post('/users/addresses', requireAuth, addAddressCtrl);
 router.delete('/users/addresses/:addressId', requireAuth, deleteAddressCtrl);
 
@@ -37,6 +40,7 @@ router.post('/support/tickets/:id/reply', requireAuth, replySupportTicketCtrl);
 router.post('/uploads/presign', requireAuth, requestPresignedUploadCtrl);
 router.post('/uploads/file', requireAuth, uploadSingleFile, validateUploadedFileSignature, uploadFileCtrl);
 router.get('/uploads/public/:folder/:fileName', servePublicMediaCtrl);
+router.get('/uploads/private/:assetId', servePrivateMediaCtrl);
 router.get('/uploads/:assetId/url', requireAuth, getSignedDownloadCtrl);
 
 export default router;

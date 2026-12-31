@@ -26,13 +26,37 @@ import { authService } from '../../services/auth.service';
 import { propertyService } from '../../services/property.service';
 import { formatINR, getErrorMessage } from '../../utils/format';
 
-export function StaticInfoPage({ title, subtitle, sections }) {
+export function StaticInfoPage({ slug, title, subtitle, sections }) {
   const navigate = useNavigate();
   const [showTop, setShowTop] = useState(false);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
 
-  const isAbout = /about/i.test(title || '');
-  const isPrivacy = /privacy/i.test(title || '');
+  const cmsQuery = useQuery({
+    queryKey: ['public', 'content', slug],
+    queryFn: () => propertyService.getContentPage(slug),
+    enabled: Boolean(slug),
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
+  const livePage = cmsQuery.data?.page || null;
+  const effectiveTitle = livePage?.title || title;
+  const effectiveSubtitle = livePage?.subtitle || subtitle;
+  const effectiveSections =
+    Array.isArray(livePage?.sections) && livePage.sections.length > 0
+      ? livePage.sections
+      : sections || [];
+  const isDraft = Boolean(livePage?.isDraftForLegalReview || livePage?.status === 'DRAFT');
+  const updatedLabel = livePage?.updatedAt
+    ? new Date(livePage.updatedAt).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : '30 Dec 2026';
+
+  const isAbout = /about/i.test(effectiveTitle || '');
+  const isPrivacy = /privacy/i.test(effectiveTitle || '');
 
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 500);
@@ -108,10 +132,19 @@ export function StaticInfoPage({ title, subtitle, sections }) {
 
             {/* Our Mission */}
             <section className="bg-white border border-[#DEE5E1] rounded-3xl p-5 shadow-sm flex flex-col gap-2">
-              <h2 className="font-headline text-lg font-semibold text-[#06281F]">Our Mission</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-headline text-lg font-semibold text-[#06281F]">
+                  {effectiveSections[0]?.heading || 'Our Mission'}
+                </h2>
+                {isDraft && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#FFF4DB] text-[#79510E] text-[11px] font-semibold">
+                    Draft — pending legal review
+                  </span>
+                )}
+              </div>
               <p className="text-sm leading-relaxed text-[#52655F]">
-                Hostelzzz brings hostel, PG and co-living discovery, transparent digital payments,
-                resident stay management and property operations into one connected platform.
+                {effectiveSections[0]?.body ||
+                  'Hostelzzz makes discovering and running hostels, PGs, and co-living spaces simple, transparent, and trustworthy — with free 3-hour bed holds, direct owner settlements, and nearby adult Connect.'}
               </p>
             </section>
 
@@ -125,17 +158,17 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                   {
                     Icon: ShieldCheck,
                     title: 'Verified Properties',
-                    desc: "Properties marked Verified have completed Hostelzzz's document and on-site checks.",
+                    desc: 'Verified hostels pass owner KYC, real photo checks, mobile OTP verification, and admin checklists.',
                   },
                   {
                     Icon: Home,
-                    title: 'One App for Your Stay',
-                    desc: 'Rent invoices, maintenance complaints and announcements in My Stay.',
+                    title: 'Free 3-Hour Holds & Direct Rent',
+                    desc: 'Hold a bed free for 3 hours (8 AM–9 PM IST). Customers and owners settle rent, advance, and deposit directly.',
                   },
                   {
                     Icon: Users,
-                    title: 'Resident Community',
-                    desc: 'Connect with residents of your own hostel, with privacy controls you manage.',
+                    title: 'Hostelzzz Connect (Adults 18+)',
+                    desc: 'Connect is for all nearby adult users who opt into discovery — not restricted to a single hostel.',
                   },
                 ].map((item) => (
                   <div key={item.title} className="px-5 py-4 flex items-start gap-3.5">
@@ -241,10 +274,10 @@ export function StaticInfoPage({ title, subtitle, sections }) {
 
               <div className="flex flex-col min-w-0">
                 <h1 className="font-headline text-xl font-semibold text-white truncate">
-                  {title}
+                  {effectiveTitle}
                 </h1>
                 <p className="text-xs text-[#ABCEC0] tabular-nums truncate">
-                  Last updated 15 Dec 2026
+                  Last updated {updatedLabel}{isDraft ? ' · Draft for legal review' : ''}
                 </p>
               </div>
             </div>
@@ -271,11 +304,18 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                   <p className="text-sm text-[#06281F]">
-                    {isPrivacy
-                      ? "Your privacy matters. Here's a short summary — the full policy is below."
-                      : subtitle}
+                    {livePage?.summary || effectiveSubtitle}
                   </p>
-                  <span className="text-xs text-[#52655F] tabular-nums">Version 1.0</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-[#52655F] tabular-nums">
+                      Version {livePage?.version || '1.0'}
+                    </span>
+                    {isDraft && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#79510E] text-[10px] font-semibold">
+                        Draft — for lawyer review
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -306,7 +346,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                 </h2>
               </div>
               <ol className="divide-y divide-[#DEE5E1]">
-                {sections.map((s, idx) => (
+                {effectiveSections.map((s, idx) => (
                   <li key={s.heading}>
                     <a
                       href={`#section-${idx + 1}`}
@@ -326,7 +366,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
           {/* RIGHT: Sections + Privacy Actions / Help Card */}
           <div className="lg:col-span-8 space-y-4">
             <article className="bg-white border border-[#DEE5E1] rounded-3xl p-5 sm:p-6 shadow-sm divide-y divide-[#DEE5E1]">
-              {sections.map((s, idx) => (
+              {effectiveSections.map((s, idx) => (
                 <section
                   key={s.heading}
                   id={`section-${idx + 1}`}
@@ -489,7 +529,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
                 Cancel
               </button>
               <Link
-                to="/support"
+                to="/profile?action=delete"
                 className="flex-1 min-h-12 rounded-2xl bg-[#B42318] text-white font-semibold text-sm flex items-center justify-center hover:opacity-90"
               >
                 Continue
@@ -516,6 +556,7 @@ export function StaticInfoPage({ title, subtitle, sections }) {
 
 export function PartnerWithUsPage() {
   const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm();
+  const [billingCycle, setBillingCycle] = useState('MONTHLY');
   const plansQuery = useQuery({ queryKey: ['public-plans'], queryFn: propertyService.listPlans });
 
   const onSubmit = async (values) => {
@@ -533,6 +574,7 @@ export function PartnerWithUsPage() {
   };
 
   const plans = plansQuery.data?.plans || [];
+  const isYearly = billingCycle === 'ANNUAL';
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-10">
@@ -549,7 +591,7 @@ export function PartnerWithUsPage() {
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link to="/owner/register" className="px-5 py-3 rounded-xl hz-primary-gradient text-white font-bold text-sm shadow-md">
-              Start 14-Day Free Trial
+              Start free for 3 months
             </Link>
             <Link to="/owner/login" className="px-5 py-3 rounded-xl bg-white/15 text-white font-bold text-sm">
               Owner Portal Login
@@ -580,55 +622,118 @@ export function PartnerWithUsPage() {
       </div>
 
       {/* Partner Subscription Plans */}
-      <div className="space-y-4">
-        <h2 className="font-heading text-2xl font-extrabold text-center text-[#06281F]">
-          Transparent Subscription Plans for Property Owners
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {plans.map((plan) => (
-            <div
-              key={plan._id}
-              className={`hz-card p-6 flex flex-col justify-between ${
-                plan.isFeatured ? 'ring-2 ring-[#006A62]' : ''
+      <div className="space-y-5">
+        <div className="text-center space-y-2">
+          <h2 className="font-heading text-2xl font-extrabold text-[#06281F]">
+            Simple Per-Hostel Plans · Start Free for 3 Months
+          </h2>
+          <p className="text-xs sm:text-sm text-[#52655F]">
+            {isYearly ? '3 months free + 12 months = 15 months' : '3 months free + 1 month'} · Prices exclude GST
+          </p>
+          <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#DEE5E1] mt-2">
+            <button
+              type="button"
+              onClick={() => setBillingCycle('MONTHLY')}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${
+                !isYearly ? 'bg-[#06281F] text-white' : 'text-[#52655F] hover:text-[#06281F]'
               }`}
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="font-heading font-bold text-lg text-[#06281F]">{plan.name}</h3>
-                  {plan.isFeatured && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#15803D] text-[11px] font-bold">
-                      Most Popular
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-[#52655F] mt-1">{plan.description}</p>
-                <div className="mt-4 font-heading text-3xl font-extrabold text-[#06281F]">
-                  {formatINR(plan.billingCycles?.monthlyPaise)}
-                  <span className="text-xs font-medium text-[#52655F]">/month</span>
-                </div>
-                <ul className="mt-4 space-y-2 text-xs text-[#06281F]">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#006A62]" /> Up to {plan.limits?.maxProperties} Properties
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#006A62]" /> Up to {plan.limits?.maxBeds} Beds
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#006A62]" /> Up to {plan.limits?.maxStaff} Staff Accounts
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-[#008B80]" /> Automated Rent, Food RSVP & Reports
-                  </li>
-                </ul>
-              </div>
-              <Link
-                to="/owner/register"
-                className="mt-6 block text-center py-2.5 rounded-xl bg-[#06281F] text-white font-bold text-sm hover:bg-[#008B80] transition"
+              Monthly
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingCycle('ANNUAL')}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${
+                isYearly ? 'bg-[#06281F] text-white' : 'text-[#52655F] hover:text-[#06281F]'
+              }`}
+            >
+              Yearly (Save more)
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {plans.map((plan) => {
+            const monthlyPaise = plan.billingCycles?.monthlyPaise || 0;
+            const annualPaise = plan.billingCycles?.annualPaise || 0;
+            const displayMonthlyPaise = isYearly ? Math.round(annualPaise / 12) : monthlyPaise;
+            const isFree = displayMonthlyPaise === 0;
+            return (
+              <div
+                key={plan._id}
+                className={`hz-card p-5 flex flex-col justify-between ${
+                  plan.isFeatured ? 'ring-2 ring-[#006A62]' : ''
+                }`}
               >
-                Choose {plan.name}
-              </Link>
-            </div>
-          ))}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-heading font-bold text-lg text-[#06281F]">{plan.name}</h3>
+                    {plan.isFeatured && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-[10px] font-bold">
+                        Popular
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#52655F] mt-1">{plan.tagline || plan.description}</p>
+
+                  <div className="mt-4 space-y-0.5">
+                    {plan.showListPrice && plan.listMonthlyPaise > 0 && (
+                      <div className="text-xs line-through text-[#52655F] tabular-nums">
+                        {formatINR(plan.listMonthlyPaise)}/mo
+                      </div>
+                    )}
+                    <div className="font-heading text-3xl font-extrabold text-[#06281F] tabular-nums">
+                      {formatINR(displayMonthlyPaise)}
+                      <span className="text-xs font-medium text-[#52655F]">/month</span>
+                    </div>
+                    <div className="text-[11px] text-[#006A62] font-medium">
+                      {isFree
+                        ? 'Free forever per hostel'
+                        : isYearly
+                          ? `Billed ${formatINR(annualPaise)}/yr · 3 months free + 12 months = 15 months`
+                          : '3 months free + 1 month · excl. GST'}
+                    </div>
+                  </div>
+
+                  <ul className="mt-4 space-y-1.5 text-xs text-[#06281F]">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
+                      <span>1 hostel per plan (add unlimited hostels)</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#006A62] shrink-0" />
+                      <span>
+                        {plan.extraBedPaisePerDay > 0
+                          ? `Up to 100 beds included (+${plan.extraBedPaisePerDay}p/extra bed/day)`
+                          : 'Listing, phone, directions & hostel offers'}
+                      </span>
+                    </li>
+                    {plan.entitlements?.leads && (
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#006A62] shrink-0" /> Leads, alerts &amp; bed vacancy
+                      </li>
+                    )}
+                    {plan.entitlements?.requestHold && (
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#006A62] shrink-0" /> 3-hr Hold, residents, rent &amp; reports
+                      </li>
+                    )}
+                    {plan.entitlements?.myStay && (
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#006A62] shrink-0" /> My Stay, food RSVP, Wi-Fi &amp; community
+                      </li>
+                    )}
+                  </ul>
+                </div>
+                <Link
+                  to="/owner/register"
+                  className="mt-5 block text-center py-2.5 rounded-xl bg-[#06281F] text-white font-bold text-xs hover:bg-[#006A62] transition"
+                >
+                  {isFree ? 'Start free' : `Start 3 months free (${plan.name})`}
+                </Link>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

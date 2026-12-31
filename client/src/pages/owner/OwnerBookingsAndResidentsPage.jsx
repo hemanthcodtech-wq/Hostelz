@@ -2,385 +2,262 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowRight,
   Building2,
   Calendar,
   Check,
   Clock,
   IndianRupee,
+  Lock,
   MoreVertical,
   Phone,
   Search,
   Timer,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../services/owner.service';
-import { paymentService } from '../../services/payment.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { PageSkeleton } from '../../components/common/StateFeedback';
-import { formatDateIN, formatINR, getErrorMessage, getInitials } from '../../utils/format';
+import {
+  formatDateIN,
+  formatHoldCountdown,
+  formatINR,
+  formatISTDateTime,
+  getErrorMessage,
+  getInitials,
+} from '../../utils/format';
 import {
   OwnerFilterTabs,
   OwnerSheet,
   OwnerStatusBadge,
 } from '../../components/owner/OwnerStitchUI';
 
-function formatHoldRemaining(holdExpiresAt) {
-  if (!holdExpiresAt) return null;
-  const diffMs = new Date(holdExpiresAt).getTime() - Date.now();
-  if (diffMs <= 0) return { label: 'Hold expired', pct: 0 };
-  const mins = Math.round(diffMs / 60000);
-  const hrs = Math.floor(mins / 60);
-  const rem = mins % 60;
-  const timeStr = new Date(holdExpiresAt).toLocaleTimeString('en-IN', {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-  const leftText = hrs > 0 ? `${hrs}h ${rem}m left` : `${mins}m left`;
-  return {
-    label: `Hold ends ${timeStr} · ${leftText}`,
-    pct: Math.max(8, Math.min(100, Math.round((diffMs / (24 * 60 * 60 * 1000)) * 100))),
-  };
-}
-
 export function OwnerBookingsPage() {
   const queryClient = useQueryClient();
   const { activeOrganizationId, activePropertyId } = useAuthStore();
-  const [mainTab, setMainTab] = useState('action');
-  const [actionFilter, setActionFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('ACTIVE');
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const [payTarget, setPayTarget] = useState(null);
-  const [payAmountRupees, setPayAmountRupees] = useState('');
-  const [payMode, setPayMode] = useState('UPI');
-  const [payRef, setPayRef] = useState('');
-  const [payConfirmed, setPayConfirmed] = useState(true);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReasonCode, setCancelReasonCode] = useState('NO_ANSWER_2_CALLS');
+  const [cancelReasonText, setCancelReasonText] = useState('');
+  const [extendTarget, setExtendTarget] = useState(null);
+  const [extendHours, setExtendHours] = useState(2);
 
-  const q = useQuery({
-    queryKey: ['owner', 'bookings', activeOrganizationId],
-    queryFn: () => ownerService.listBookings(),
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const holdsQuery = useQuery({
+    queryKey: ['owner', 'holds', activeOrganizationId, activePropertyId, activeTab],
+    queryFn: () => ownerService.listHolds({ tab: activeTab }),
     enabled: Boolean(activeOrganizationId),
+    retry: (count, err) => err?.response?.status !== 403 && count < 2,
   });
 
-  const invalidateBookings = () => {
-    queryClient.invalidateQueries({ queryKey: ['owner', 'bookings'] });
+  const invalidateHolds = () => {
+    queryClient.invalidateQueries({ queryKey: ['owner', 'holds'] });
     queryClient.invalidateQueries({ queryKey: ['owner', 'residents'] });
     queryClient.invalidateQueries({ queryKey: ['owner', 'inventory'] });
     queryClient.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
   };
 
-  const decideMut = useMutation({
-    mutationFn: ({ id, decision, reason }) => ownerService.decideBooking(id, { decision, reason }),
+  const cancelMut = useMutation({
+    mutationFn: ({ holdId, reasonCode, reasonText }) =>
+      ownerService.cancelHold(holdId, { reasonCode, reasonText }),
     onSuccess: () => {
-      toast.success('Booking decision saved');
-      invalidateBookings();
+      toast.success('Hold cancelled and bed released.');
+      setCancelTarget(null);
+      setCancelReasonText('');
+      invalidateHolds();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const checkInMut = useMutation({
-    mutationFn: (id) => ownerService.checkInBooking(id),
+  const extendMut = useMutation({
+    mutationFn: ({ holdId, hours }) => ownerService.extendHold(holdId, { extendHours: hours }),
     onSuccess: () => {
-      toast.success('Resident checked in! My Stay activated & commission logged.');
-      invalidateBookings();
+      toast.success('Hold extended & customer notified.');
+      setExtendTarget(null);
+      invalidateHolds();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const offlinePayMut = useMutation({
-    mutationFn: (payload) => paymentService.recordOffline(payload),
+  const joinMut = useMutation({
+    mutationFn: (holdId) => ownerService.markHoldJoined(holdId),
     onSuccess: () => {
-      toast.success('Payment recorded & booking confirmed!');
-      setPayTarget(null);
-      setPayRef('');
-      invalidateBookings();
+      toast.success('Resident checked in and bed marked Occupied!');
+      invalidateHolds();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const openPaymentSheet = (booking) => {
-    const remaining = Math.max(
-      0,
-      (booking.pricing?.payableNowPaise || booking.pricing?.monthlyRentPaise || 0) -
-        (booking.pricing?.paidPaise || 0)
+  if (holdsQuery.isLoading) return <PageSkeleton rows={4} />;
+
+  if (holdsQuery.error?.response?.status === 403) {
+    return (
+      <div className="max-w-xl mx-auto bg-white border border-[#DEE5E1] rounded-3xl p-6 text-center space-y-4">
+        <span className="w-12 h-12 rounded-full bg-[#E6F7F2] text-[#006A62] inline-flex items-center justify-center">
+          <Lock className="w-6 h-6" />
+        </span>
+        <div className="space-y-1">
+          <h1 className="font-heading text-xl font-semibold text-[#06281F]">
+            Upgrade to Pro to unlock Holds
+          </h1>
+          <p className="text-xs text-[#52655F]">
+            Let customers lock a bed free for 3 hours (8 AM–9 PM IST), extend holds up to 24h, and check them in with one tap.
+          </p>
+        </div>
+        <Link
+          to="/owner/subscription"
+          className="min-h-11 px-5 rounded-xl bg-[#006A62] text-white text-sm font-semibold inline-flex items-center gap-1.5"
+        >
+          Upgrade plan
+        </Link>
+      </div>
     );
-    setPayTarget(booking);
-    setPayAmountRupees(String(Math.round(remaining / 100) || Math.round((booking.pricing?.monthlyRentPaise || 0) / 100)));
-    setPayMode('UPI');
-    setPayRef('');
-    setPayConfirmed(true);
-  };
+  }
 
-  if (q.isLoading) return <PageSkeleton rows={4} />;
+  const holds = holdsQuery.data?.holds || [];
+  const counts = holdsQuery.data?.counts || {};
 
-  const allBookings = (q.data?.bookings || []).filter((b) => {
-    if (!activePropertyId) return true;
-    return (b.property?._id || b.property) === activePropertyId;
-  });
-
-  const actionBookings = allBookings.filter((b) =>
-    ['HOLD', 'PENDING_APPROVAL', 'APPROVED'].includes(b.status)
-  );
-  const confirmedBookings = allBookings.filter((b) =>
-    ['CONFIRMED', 'CHECKED_IN'].includes(b.status)
-  );
-  const closedBookings = allBookings.filter(
-    (b) => !['HOLD', 'PENDING_APPROVAL', 'APPROVED', 'CONFIRMED', 'CHECKED_IN'].includes(b.status)
-  );
-
-  const visibleAction =
-    actionFilter === 'all'
-      ? actionBookings
-      : actionBookings.filter((b) => {
-          if (actionFilter === 'on_hold') return b.status === 'HOLD';
-          if (actionFilter === 'requested') return b.status === 'PENDING_APPROVAL';
-          if (actionFilter === 'accepted') return b.status === 'APPROVED';
-          return true;
-        });
-
-  const listToRender =
-    mainTab === 'action' ? visibleAction : mainTab === 'confirmed' ? confirmedBookings : closedBookings;
-
-  const statusBadge = (b) => {
-    if (b.status === 'HOLD') {
-      return (
-        <OwnerStatusBadge tone="warning">
-          <Timer className="w-3 h-3" /> On hold
-        </OwnerStatusBadge>
-      );
-    }
-    if (b.status === 'PENDING_APPROVAL') return <OwnerStatusBadge tone="mint">Requested</OwnerStatusBadge>;
-    if (b.status === 'APPROVED') return <OwnerStatusBadge tone="warning">Accepted · pay pending</OwnerStatusBadge>;
-    if (b.status === 'CONFIRMED') {
-      return (
-        <OwnerStatusBadge tone="mint">
-          <Check className="w-3 h-3" /> Confirmed
-        </OwnerStatusBadge>
-      );
-    }
-    if (b.status === 'CHECKED_IN') return <OwnerStatusBadge tone="mint">Checked in</OwnerStatusBadge>;
-    return <OwnerStatusBadge tone="neutral">{b.status.replace('_', ' ')}</OwnerStatusBadge>;
+  const statusBadge = (status) => {
+    if (status === 'ACTIVE') return <OwnerStatusBadge tone="warning"><Timer className="w-3 h-3" /> Active</OwnerStatusBadge>;
+    if (status === 'CONVERTED') return <OwnerStatusBadge tone="mint"><Check className="w-3 h-3" /> Joined</OwnerStatusBadge>;
+    if (status === 'EXPIRED') return <OwnerStatusBadge tone="neutral">Expired</OwnerStatusBadge>;
+    return <OwnerStatusBadge tone="error">Cancelled</OwnerStatusBadge>;
   };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="hidden md:flex items-center justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Booking requests</h1>
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Holds</h1>
           <p className="text-xs text-[#52655F] mt-0.5">
-            Review bed holds, approve new requests, confirm offline payments &amp; send guests to check-in
+            Manage instant 3-hour bed holds (8 AM–9 PM IST clock), extend up to 24h, or mark joined
           </p>
         </div>
       </div>
 
-      {/* A) Segmented Main Tabs */}
-      <div
-        role="tablist"
-        aria-label="Booking request status tabs"
-        className="bg-white rounded-xl border border-[#DEE5E1] p-1 grid grid-cols-3 gap-1"
-      >
-        {[
-          { key: 'action', label: `Action needed (${actionBookings.length})` },
-          { key: 'confirmed', label: `Confirmed (${confirmedBookings.length})` },
-          { key: 'closed', label: `Closed (${closedBookings.length})` },
-        ].map((t) => {
-          const active = mainTab === t.key;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setMainTab(t.key)}
-              className={`min-h-[44px] rounded-lg px-2 text-xs font-medium inline-flex items-center justify-center tabular-nums transition-colors cursor-pointer ${
-                active ? 'bg-[#006A62] text-white' : 'text-[#06281F] hover:bg-[#F8FAF9]'
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      <OwnerFilterTabs
+        ariaLabel="Filter holds by status"
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { key: 'ACTIVE', label: 'Active', count: counts.ACTIVE || 0 },
+          { key: 'EXPIRED', label: 'Expired', count: counts.EXPIRED || 0 },
+          { key: 'CANCELLED', label: 'Cancelled', count: counts.CANCELLED || 0 },
+          { key: 'JOINED', label: 'Joined', count: counts.JOINED || 0 },
+        ]}
+      />
 
-      {/* B) Sub-filter Chips */}
-      {mainTab === 'action' && (
-        <OwnerFilterTabs
-          ariaLabel="Filter action needed requests"
-          activeKey={actionFilter}
-          onChange={setActionFilter}
-          items={[
-            { key: 'all', label: 'All', count: actionBookings.length },
-            {
-              key: 'on_hold',
-              label: 'On hold',
-              count: actionBookings.filter((b) => b.status === 'HOLD').length,
-            },
-            {
-              key: 'requested',
-              label: 'Requested',
-              count: actionBookings.filter((b) => b.status === 'PENDING_APPROVAL').length,
-            },
-            {
-              key: 'accepted',
-              label: 'Accepted',
-              count: actionBookings.filter((b) => b.status === 'APPROVED').length,
-            },
-          ]}
-        />
-      )}
-
-      {/* C) Booking Cards Grid */}
-      {listToRender.length > 0 ? (
+      {holds.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {listToRender.map((b) => {
-            const name = b.residentDetails?.fullName || b.customer?.fullName || 'Guest';
-            const phone = b.residentDetails?.phone || b.customer?.phone || '';
-            const holdInfo = b.status === 'HOLD' ? formatHoldRemaining(b.holdExpiresAt) : null;
-            const canCheckInDirectly =
-              b.status === 'CONFIRMED' ||
-              (b.status === 'APPROVED' &&
-                (b.paymentStatus === 'PAID' || b.paymentPolicy === 'PAY_AT_PROPERTY'));
-
+          {holds.map((h) => {
+            const name = h.customerName || h.user?.fullName || 'Customer';
+            const phone = h.customerPhone || h.user?.phone || '';
+            const startedMs = new Date(h.startedAt || h.createdAt).getTime();
+            const capMs = startedMs + 24 * 60 * 60 * 1000;
+            const remainingCapHours = Math.floor((capMs - new Date(h.expiresAt).getTime()) / (60 * 60 * 1000));
             return (
               <article
-                key={b._id}
+                key={h._id}
                 className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#006A62] font-heading text-sm font-semibold inline-flex items-center justify-center shrink-0">
-                      {getInitials(name, 'BK')}
+                      {getInitials(name, 'HL')}
                     </span>
                     <div className="flex flex-col min-w-0">
                       <h2 className="font-heading text-sm font-semibold text-[#06281F] truncate">
                         {name}
                       </h2>
                       <span className="text-xs text-[#52655F] tabular-nums truncate">
-                        {b.bookingNumber}
+                        {h.holdNumber || 'HOLD'} · {phone || 'No phone'}
                       </span>
                     </div>
                   </div>
-                  {statusBadge(b)}
+                  {statusBadge(h.status)}
                 </div>
 
-                {holdInfo && (
-                  <div className="bg-[#FFF4DB] rounded-xl px-3 py-2 flex flex-col gap-1.5">
-                    <span className="text-xs font-medium text-[#79510E] tabular-nums">
-                      {holdInfo.label}
-                    </span>
-                    <div className="w-full h-1.5 rounded-full bg-white/80 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#79510E]"
-                        style={{ width: `${holdInfo.pct}%` }}
-                      />
-                    </div>
+                {h.status === 'ACTIVE' && (
+                  <div className="bg-[#FFF4DB] rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs text-[#79510E]">
+                    <span>Ends {formatISTDateTime(h.expiresAt)}</span>
+                    <strong className="tabular-nums">{formatHoldCountdown(h.expiresAt, nowMs)}</strong>
                   </div>
                 )}
 
-                {/* Soft Mint 3-col detail strip */}
-                <div className="bg-[#E6F7F2] rounded-xl p-3 grid grid-cols-3 gap-2">
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-[11px] text-[#52655F]">Bed</span>
-                    <span className="text-xs font-medium text-[#06281F] truncate tabular-nums">
-                      {b.property?.name || 'Property'}
-                      {b.bed?.bedNumber ? ` · ${b.bed.bedNumber}` : ''}
+                <div className="bg-[#E6F7F2] rounded-xl p-3 grid grid-cols-3 gap-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="text-[11px] text-[#52655F] block">Hostel</span>
+                    <span className="font-medium text-[#06281F] truncate block">{h.property?.name || '—'}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[11px] text-[#52655F] block">Room / Bed</span>
+                    <span className="font-medium text-[#06281F] tabular-nums block">
+                      {h.room?.roomNumber || '—'} · {h.bed?.bedNumber || '—'}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-[11px] text-[#52655F]">Move-in</span>
-                    <span className="text-xs font-medium text-[#06281F] tabular-nums">
-                      {formatDateIN(b.moveInDate)}
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-[11px] text-[#52655F]">Rent</span>
-                    <span className="text-xs font-medium text-[#06281F] tabular-nums">
-                      {formatINR(b.pricing?.monthlyRentPaise)}/mo
+                  <div className="min-w-0">
+                    <span className="text-[11px] text-[#52655F] block">Rent</span>
+                    <span className="font-medium text-[#06281F] tabular-nums block">
+                      {formatINR(h.bed?.monthlyRentPaise)}/mo
                     </span>
                   </div>
                 </div>
 
-                <p className="text-xs text-[#52655F] tabular-nums">
-                  Room {b.room?.roomNumber || '—'} · Payment {b.paymentStatus || 'PENDING'} ·{' '}
-                  {formatDateIN(b.createdAt)}
-                </p>
+                {h.cancelReasonCode && h.status === 'CANCELLED' && (
+                  <p className="text-xs text-[#52655F]">
+                    Reason: {String(h.cancelReasonCode).replace(/_/g, ' ')} {h.cancelReasonText ? `· ${h.cancelReasonText}` : ''}
+                  </p>
+                )}
 
-                {/* Action bar */}
-                <div className="flex items-center gap-2 pt-0.5 flex-wrap">
-                  {['PENDING_APPROVAL', 'HOLD'].includes(b.status) && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={decideMut.isPending}
-                        onClick={() => decideMut.mutate({ id: b._id, decision: 'ACCEPT' })}
-                        className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center cursor-pointer disabled:opacity-60"
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        disabled={decideMut.isPending}
-                        onClick={() =>
-                          decideMut.mutate({
-                            id: b._id,
-                            decision: 'REJECT',
-                            reason: 'No matching bed availability',
-                          })
-                        }
-                        className="min-h-[46px] px-4 rounded-xl border border-[#B42318] bg-white text-[#B42318] text-xs font-medium inline-flex items-center justify-center hover:bg-[#FCEDEA] cursor-pointer disabled:opacity-60"
-                      >
-                        Decline
-                      </button>
-                    </>
-                  )}
-
-                  {b.status === 'APPROVED' && (
-                    <button
-                      type="button"
-                      onClick={() => openPaymentSheet(b)}
-                      className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center cursor-pointer"
-                    >
-                      Confirm payment
-                    </button>
-                  )}
-
-                  {canCheckInDirectly && b.status === 'CONFIRMED' && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={checkInMut.isPending}
-                        onClick={() => checkInMut.mutate(b._id)}
-                        className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium inline-flex items-center justify-center cursor-pointer disabled:opacity-60"
-                      >
-                        Check in now
-                      </button>
-                      <Link
-                        to="/owner/check-ins"
-                        className="min-h-[46px] px-3 text-xs font-medium text-[#006A62] inline-flex items-center gap-1 hover:underline"
-                      >
-                        Go to check-in <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </>
-                  )}
-
-                  {b.status === 'CHECKED_IN' && (
-                    <Link
-                      to="/owner/residents"
-                      className="min-h-[42px] px-3.5 rounded-xl border border-[#DEE5E1] text-xs font-medium text-[#06281F] inline-flex items-center hover:bg-[#F8FAF9]"
-                    >
-                      View resident
-                    </Link>
-                  )}
-
-                  {phone && ['PENDING_APPROVAL', 'HOLD', 'APPROVED'].includes(b.status) && (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {phone && (
                     <a
                       href={`tel:${phone}`}
                       aria-label={`Call ${name}`}
-                      className="w-11 h-11 rounded-xl border border-[#DEE5E1] bg-white text-[#006A62] inline-flex items-center justify-center hover:bg-[#E6F7F2] shrink-0"
+                      className="min-h-11 px-3 rounded-xl border border-[#DEE5E1] bg-white text-[#006A62] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#E6F7F2]"
                     >
-                      <Phone className="w-4 h-4" />
+                      <Phone className="w-3.5 h-3.5" /> Call
                     </a>
+                  )}
+                  {h.status === 'ACTIVE' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={joinMut.isPending}
+                        onClick={() => joinMut.mutate(h._id)}
+                        className="flex-1 min-h-11 px-3 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        Mark as joined
+                      </button>
+                      <button
+                        type="button"
+                        disabled={remainingCapHours < 1}
+                        onClick={() => {
+                          setExtendTarget(h);
+                          setExtendHours(Math.min(2, Math.max(1, remainingCapHours)));
+                        }}
+                        className="min-h-11 px-3 rounded-xl border border-[#006A62] text-[#006A62] text-xs font-semibold cursor-pointer disabled:opacity-40"
+                      >
+                        Extend
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCancelTarget(h);
+                          setCancelReasonCode('NO_ANSWER_2_CALLS');
+                          setCancelReasonText('');
+                        }}
+                        className="min-h-11 px-3 rounded-xl border border-[#B42318] text-[#B42318] text-xs font-semibold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </>
                   )}
                 </div>
               </article>
@@ -390,122 +267,104 @@ export function OwnerBookingsPage() {
       ) : (
         <div className="bg-white rounded-2xl border border-[#DEE5E1] p-8 flex flex-col items-center text-center gap-2">
           <span className="w-11 h-11 rounded-full bg-[#E6F7F2] text-[#006A62] inline-flex items-center justify-center">
-            <Users className="w-5 h-5" />
+            <Timer className="w-5 h-5" />
           </span>
           <p className="font-heading text-base font-semibold text-[#06281F]">
-            {mainTab === 'closed'
-              ? 'No closed requests right now'
-              : mainTab === 'confirmed'
-              ? 'No confirmed bookings yet'
-              : 'No bookings waiting for action'}
+            No {activeTab.toLowerCase()} holds
           </p>
           <p className="text-xs text-[#52655F] max-w-sm">
-            {mainTab === 'closed'
-              ? 'Declined, expired, or cancelled requests will appear here.'
-              : 'New customer bed holds and booking requests appear here in real time.'}
+            Customer bed holds placed via Request for Hold appear here instantly.
           </p>
         </div>
       )}
 
-      {/* D) Confirm Payment Bottom Sheet (OW-BKG-01) */}
+      {/* Cancel Hold Sheet */}
       <OwnerSheet
-        open={Boolean(payTarget)}
-        onClose={() => setPayTarget(null)}
-        title="Confirm payment"
-        subtitle={
-          payTarget
-            ? `${payTarget.residentDetails?.fullName || payTarget.customer?.fullName || 'Guest'} · ${
-                payTarget.property?.name || ''
-              }${payTarget.bed?.bedNumber ? ` · ${payTarget.bed.bedNumber}` : ''}`
-            : ''
-        }
+        open={Boolean(cancelTarget)}
+        onClose={() => setCancelTarget(null)}
+        title="Cancel hold"
+        subtitle={cancelTarget ? `${cancelTarget.customerName || 'Customer'} · Bed ${cancelTarget.bed?.bedNumber || '—'}` : ''}
         maxWidth="max-w-sm"
       >
-        {payTarget && (
+        {cancelTarget && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!payConfirmed) {
-                toast.error('Please confirm you received the payment');
-                return;
-              }
-              const amt = Number(payAmountRupees);
-              if (!Number.isFinite(amt) || amt <= 0) {
-                toast.error('Enter a valid received amount');
-                return;
-              }
-              offlinePayMut.mutate({
-                purpose: 'BOOKING_ADVANCE',
-                bookingId: payTarget._id,
-                amountPaise: Math.round(amt * 100),
-                method: payMode,
-                offlineReference: payRef.trim() || `BKG-${Date.now().toString().slice(-4)}`,
+              cancelMut.mutate({
+                holdId: cancelTarget._id,
+                reasonCode: cancelReasonCode,
+                reasonText: cancelReasonText.trim(),
               });
             }}
-            className="flex flex-col gap-3.5 text-xs"
+            className="flex flex-col gap-3 text-xs"
           >
             <label className="flex flex-col gap-1">
-              <span className="font-medium text-[#06281F]">Amount received (₹)</span>
-              <input
-                type="number"
-                min={1}
-                required
-                value={payAmountRupees}
-                onChange={(e) => setPayAmountRupees(e.target.value)}
-                className="w-full h-12 rounded-xl border border-[#DEE5E1] bg-white px-3.5 text-base font-semibold text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
-              />
-              <span className="text-[#52655F]">
-                Payable now: {formatINR(payTarget.pricing?.payableNowPaise || 0)}
-              </span>
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-medium text-[#06281F]">Payment mode</span>
+              <span className="font-medium text-[#06281F]">Reason (required)</span>
               <select
-                value={payMode}
-                onChange={(e) => setPayMode(e.target.value)}
-                className="w-full h-12 rounded-xl border border-[#DEE5E1] bg-white px-3 text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+                value={cancelReasonCode}
+                onChange={(e) => setCancelReasonCode(e.target.value)}
+                className="w-full h-11 rounded-xl border border-[#DEE5E1] bg-white px-3 text-sm text-[#06281F]"
               >
-                <option value="UPI">UPI / QR</option>
-                <option value="CASH">Cash</option>
-                <option value="BANK_TRANSFER">Bank transfer</option>
+                <option value="NO_ANSWER_2_CALLS">No answer to 2 calls</option>
+                <option value="OFFLINE_CUSTOMER">Offline customer took the bed</option>
+                <option value="OTHER">Other</option>
               </select>
             </label>
-
             <label className="flex flex-col gap-1">
-              <span className="font-medium text-[#06281F]">Reference / UTR (optional)</span>
-              <input
-                type="text"
-                placeholder="e.g. 435912884012"
-                value={payRef}
-                onChange={(e) => setPayRef(e.target.value)}
-                className="w-full h-12 rounded-xl border border-[#DEE5E1] bg-white px-3.5 text-sm text-[#06281F] tabular-nums focus:outline-none focus:border-[#006A62]"
+              <span className="font-medium text-[#06281F]">Notes (optional)</span>
+              <textarea
+                rows={2}
+                value={cancelReasonText}
+                onChange={(e) => setCancelReasonText(e.target.value)}
+                placeholder="Additional details for the customer..."
+                className="w-full rounded-xl border border-[#DEE5E1] p-2.5 text-sm text-[#06281F]"
               />
             </label>
-
-            <label className="flex items-start gap-2.5 cursor-pointer pt-0.5">
-              <input
-                type="checkbox"
-                checked={payConfirmed}
-                onChange={(e) => setPayConfirmed(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-[#006A62]"
-              />
-              <span className="text-[#06281F]">
-                Customer has paid at the property or to my UPI
-              </span>
-            </label>
-
-            <p className="text-[#52655F] bg-[#F8FAF9] rounded-xl border border-[#DEE5E1] p-3">
-              Hostelzzz does not collect this offline payment; this records it for your books and
-              confirms the bed.
-            </p>
-
             <button
               type="submit"
-              disabled={offlinePayMut.isPending}
-              className="w-full min-h-[48px] rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+              disabled={cancelMut.isPending}
+              className="w-full min-h-11 rounded-xl bg-[#B42318] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
-              {offlinePayMut.isPending ? 'Confirming...' : 'Confirm booking'}
+              {cancelMut.isPending ? 'Cancelling...' : 'Confirm cancel & release bed'}
+            </button>
+          </form>
+        )}
+      </OwnerSheet>
+
+      {/* Extend Hold Sheet */}
+      <OwnerSheet
+        open={Boolean(extendTarget)}
+        onClose={() => setExtendTarget(null)}
+        title="Extend hold"
+        subtitle="Maximum 24 hours total from when the hold started"
+        maxWidth="max-w-sm"
+      >
+        {extendTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              extendMut.mutate({ holdId: extendTarget._id, hours: Number(extendHours) });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-[#06281F]">Add hours</span>
+              <select
+                value={extendHours}
+                onChange={(e) => setExtendHours(Number(e.target.value))}
+                className="w-full h-11 rounded-xl border border-[#DEE5E1] bg-white px-3 text-sm text-[#06281F]"
+              >
+                {[1, 2, 4, 6, 8, 12].map((hr) => (
+                  <option key={hr} value={hr}>+{hr} hour{hr === 1 ? '' : 's'}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              disabled={extendMut.isPending}
+              className="w-full min-h-11 rounded-xl bg-[#006A62] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {extendMut.isPending ? 'Extending...' : 'Confirm extension'}
             </button>
           </form>
         )}

@@ -82,11 +82,6 @@ export default function OwnerReportsView() {
     queryFn: ownerService.listDeposits,
     enabled: Boolean(activeOrganizationId),
   });
-  const commQ = useQuery({
-    queryKey: ['owner', 'subscription', activeOrganizationId, 'report'],
-    queryFn: ownerService.getSubscriptionAndCommissions,
-    enabled: Boolean(activeOrganizationId),
-  });
 
   const propMatch = (item) =>
     !activePropertyId || (item.property?._id || item.property) === activePropertyId;
@@ -100,7 +95,6 @@ export default function OwnerReportsView() {
   );
   const expenses = (expensesQ.data?.expenses || []).filter(propMatch);
   const deposits = (depositsQ.data?.deposits || []).filter(propMatch);
-  const comms = (commQ.data?.commissions || []).filter(propMatch);
 
   const activeStaysCount = stays.filter((s) => s.status === 'ACTIVE').length;
   const checkedOutCount = stays.filter((s) => s.status === 'COMPLETED').length;
@@ -188,19 +182,10 @@ export default function OwnerReportsView() {
     {
       key: 'bookings',
       exportKey: 'bookings',
-      title: 'Bookings ledger',
-      subtitle: 'Marketplace requests, holds & check-ins',
-      metric: `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`,
+      title: 'Holds & bookings',
+      subtitle: 'Marketplace holds, requests & check-ins',
+      metric: `${bookings.length} record${bookings.length === 1 ? '' : 's'}`,
       icon: CalendarCheck2,
-      personalData: false,
-    },
-    {
-      key: 'commissions',
-      exportKey: 'commissions',
-      title: 'Commissions',
-      subtitle: 'First-month rent marketplace commissions',
-      metric: `${comms.length} record${comms.length === 1 ? '' : 's'}`,
-      icon: FileSpreadsheet,
       personalData: false,
     },
   ];
@@ -299,7 +284,7 @@ export default function OwnerReportsView() {
         status: p.status,
         date: formatDateIN(p.paidAt || p.createdAt),
       }));
-  } else if (activeTab === 'bookings') {
+  } else {
     previewRows = bookings
       .filter((b) => matches([b.bookingNumber, b.residentDetails?.fullName, b.property?.name, b.status]))
       .map((b) => ({
@@ -309,17 +294,6 @@ export default function OwnerReportsView() {
         metric: formatINR(b.pricing?.monthlyRentPaise),
         status: b.status,
         date: formatDateIN(b.moveInDate),
-      }));
-  } else {
-    previewRows = comms
-      .filter((c) => matches([c.commissionNumber, c.property?.name, c.status]))
-      .map((c) => ({
-        id: c._id,
-        title: c.commissionNumber,
-        sub: `${c.property?.name || 'Property'} · ${c.commissionRatePercent}%`,
-        metric: formatINR(c.netCommissionPaise),
-        status: c.status,
-        date: formatDateIN(c.createdAt),
       }));
   }
 

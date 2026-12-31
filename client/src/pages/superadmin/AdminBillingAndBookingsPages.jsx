@@ -572,7 +572,24 @@ export function AdminPlansPage() {
     { key: 'plan_prices_shown', label: 'Prices shown', value: String(getSetting('plan_prices_shown', 'Excluding tax')) },
   ];
 
+const PLAN_FEATURE_SWITCHES = [
+  ['leads', 'Leads & alerts'],
+  ['floorBedVacancy', 'Floor & bed vacancy'],
+  ['requestHold', 'Request for Hold'],
+  ['residents', 'Residents management'],
+  ['rent', 'Rent tracking & dues'],
+  ['expenses', 'Expenses tracking'],
+  ['reports', 'Reports & exports'],
+  ['myStay', 'Resident My Stay app'],
+  ['food', 'Food menu & RSVP'],
+  ['wifi', 'Wi-Fi details & info'],
+  ['announcements', 'Announcements'],
+  ['complaints', 'Complaints & maintenance'],
+  ['communityChannel', 'Community channel'],
+];
+
   const openEditPlan = (plan) => {
+    const ent = plan.entitlements || {};
     setEditPlan(plan);
     setDraft({
       name: plan.name || '',
@@ -580,21 +597,27 @@ export function AdminPlansPage() {
       listMonthlyRupees: Math.round((plan.listMonthlyPaise || 0) / 100),
       showListPrice: Boolean(plan.showListPrice),
       monthlyRupees: Math.round((plan.billingCycles?.monthlyPaise || 0) / 100),
-      quarterlyRupees: Math.round((plan.billingCycles?.quarterlyPaise || 0) / 100),
       annualRupees: Math.round((plan.billingCycles?.annualPaise || 0) / 100),
-      maxProperties: plan.limits?.maxProperties ?? 5,
+      maxProperties: plan.limits?.maxProperties ?? 1,
       maxBeds: plan.limits?.maxBeds ?? 100,
       maxStaff: plan.limits?.maxStaff ?? 10,
       extraBedPaisePerDay: plan.extraBedPaisePerDay ?? 0,
       isActive: plan.isActive !== false,
       isFeatured: Boolean(plan.isFeatured),
       entitlements: {
-        foodManagement: plan.entitlements?.foodManagement !== false,
-        staffManagement: plan.entitlements?.staffManagement !== false,
-        reportsExport: plan.entitlements?.reportsExport !== false,
-        communityChat: plan.entitlements?.communityChat !== false,
-        customOffers: plan.entitlements?.customOffers !== false,
-        automatedRent: plan.entitlements?.automatedRent !== false,
+        leads: Boolean(ent.leads),
+        floorBedVacancy: Boolean(ent.floorBedVacancy),
+        requestHold: Boolean(ent.requestHold),
+        residents: Boolean(ent.residents),
+        rent: Boolean(ent.rent ?? ent.automatedRent),
+        expenses: Boolean(ent.expenses),
+        reports: Boolean(ent.reports ?? ent.reportsExport),
+        myStay: Boolean(ent.myStay),
+        food: Boolean(ent.food ?? ent.foodManagement),
+        wifi: Boolean(ent.wifi),
+        announcements: Boolean(ent.announcements),
+        complaints: Boolean(ent.complaints),
+        communityChannel: Boolean(ent.communityChannel ?? ent.communityChat),
       },
     });
   };
@@ -730,7 +753,7 @@ export function AdminPlansPage() {
                   isFeatured: draft.isFeatured,
                   billingCycles: {
                     monthlyPaise: Number(draft.monthlyRupees || 0) * 100,
-                    quarterlyPaise: Number(draft.quarterlyRupees || 0) * 100,
+                    quarterlyPaise: 0,
                     annualPaise: Number(draft.annualRupees || 0) * 100,
                   },
                   limits: {
@@ -738,7 +761,14 @@ export function AdminPlansPage() {
                     maxBeds: Number(draft.maxBeds || 1),
                     maxStaff: Number(draft.maxStaff || 1),
                   },
-                  entitlements: draft.entitlements,
+                  entitlements: {
+                    ...draft.entitlements,
+                    customOffers: true,
+                    foodManagement: Boolean(draft.entitlements.food),
+                    reportsExport: Boolean(draft.entitlements.reports),
+                    communityChat: Boolean(draft.entitlements.communityChannel),
+                    automatedRent: Boolean(draft.entitlements.rent),
+                  },
                 },
               });
             }}
@@ -762,11 +792,7 @@ export function AdminPlansPage() {
                 <input type="number" value={draft.monthlyRupees} onChange={(e) => setDraft({ ...draft, monthlyRupees: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
               </label>
               <label className="block">
-                <span className="font-medium text-[#06281F]">Quarterly (₹)</span>
-                <input type="number" value={draft.quarterlyRupees} onChange={(e) => setDraft({ ...draft, quarterlyRupees: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-              </label>
-              <label className="block">
-                <span className="font-medium text-[#06281F]">Annual (₹)</span>
+                <span className="font-medium text-[#06281F]">Annual total (₹)</span>
                 <input type="number" value={draft.annualRupees} onChange={(e) => setDraft({ ...draft, annualRupees: e.target.value })} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
               </label>
               <label className="block">
@@ -788,19 +814,19 @@ export function AdminPlansPage() {
             </div>
 
             <div className="space-y-1.5">
-              <div className="font-medium text-[#06281F]">Entitlements</div>
-              <div className="grid grid-cols-2 gap-2">
-                {Object.keys(draft.entitlements || {}).map((k) => (
-                  <label key={k} className="flex items-center gap-2 p-2 rounded-lg bg-[#F8FAF9] border border-[#DEE5E1] cursor-pointer">
+              <div className="font-medium text-[#06281F]">Plan Features (13 flags · Offers always allowed)</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {PLAN_FEATURE_SWITCHES.map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 p-2 rounded-lg bg-[#F8FAF9] border border-[#DEE5E1] cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={Boolean(draft.entitlements[k])}
+                      checked={Boolean(draft.entitlements?.[key])}
                       onChange={(e) =>
-                        setDraft({ ...draft, entitlements: { ...draft.entitlements, [k]: e.target.checked } })
+                        setDraft({ ...draft, entitlements: { ...draft.entitlements, [key]: e.target.checked } })
                       }
                       className="accent-[#006A62]"
                     />
-                    <span>{k.replace(/([A-Z])/g, ' $1').trim()}</span>
+                    <span>{label}</span>
                   </label>
                 ))}
               </div>
@@ -1335,43 +1361,47 @@ export function AdminTransactionsPage() {
       </AdminSheet>
 
       <AdminSheet open={Boolean(creditPay)} onClose={() => setCreditPay(null)} title="Issue credit note" maxWidth="max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            txMut.mutate({ id: creditPay._id, payload: { creditNotePaise: Number(creditRupees || 0) * 100, notes: creditReason } });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Credit amount (₹)</span>
-            <input required type="number" min={1} value={creditRupees} onChange={(e) => setCreditRupees(e.target.value)} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Reason (required &amp; audited)</span>
-            <textarea required rows={3} value={creditReason} onChange={(e) => setCreditReason(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Confirm &amp; issue credit note
-          </button>
-        </form>
+        {creditPay && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              txMut.mutate({ id: creditPay._id, payload: { creditNotePaise: Number(creditRupees || 0) * 100, notes: creditReason } });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Credit amount (₹)</span>
+              <input required type="number" min={1} value={creditRupees} onChange={(e) => setCreditRupees(e.target.value)} className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+            </label>
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Reason (required &amp; audited)</span>
+              <textarea required rows={3} value={creditReason} onChange={(e) => setCreditReason(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DEE5E1]" />
+            </label>
+            <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Confirm &amp; issue credit note
+            </button>
+          </form>
+        )}
       </AdminSheet>
 
       <AdminSheet open={Boolean(reconPay)} onClose={() => setReconPay(null)} title="Mark manually reconciled" maxWidth="max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            txMut.mutate({ id: reconPay._id, payload: { reconciled: true, reconciledReference: reconRef, status: 'PAID' } });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <label className="block">
-            <span className="font-medium text-[#06281F]">Settlement reference / reason (audited)</span>
-            <input required value={reconRef} onChange={(e) => setReconRef(e.target.value)} placeholder="UTR / Bank ref" className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
-          </label>
-          <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Save &amp; audit
-          </button>
-        </form>
+        {reconPay && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              txMut.mutate({ id: reconPay._id, payload: { reconciled: true, reconciledReference: reconRef, status: 'PAID' } });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Settlement reference / reason (audited)</span>
+              <input required value={reconRef} onChange={(e) => setReconRef(e.target.value)} placeholder="UTR / Bank ref" className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
+            </label>
+            <button type="submit" disabled={txMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Save &amp; audit
+            </button>
+          </form>
+        )}
       </AdminSheet>
     </div>
   );
@@ -1568,163 +1598,26 @@ export function AdminRefundsPage() {
       </AdminSheet>
 
       <AdminSheet open={Boolean(disputeRef)} onClose={() => setDisputeRef(null)} title="Open refund dispute" maxWidth="max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            auditMut.mutate({
-              action: 'REFUND_DISPUTE_OPENED',
-              resourceType: 'Refund',
-              resourceId: disputeRef._id,
-              description: disputeNotes,
-            });
-          }}
-          className="flex flex-col gap-3 text-xs"
-        >
-          <textarea required rows={3} value={disputeNotes} onChange={(e) => setDisputeNotes(e.target.value)} placeholder="Dispute notes (audited)" className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
-          <button type="submit" className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
-            Open dispute
-          </button>
-        </form>
+        {disputeRef && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              auditMut.mutate({
+                action: 'REFUND_DISPUTE_OPENED',
+                resourceType: 'Refund',
+                resourceId: disputeRef._id,
+                description: disputeNotes,
+              });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <textarea required rows={3} value={disputeNotes} onChange={(e) => setDisputeNotes(e.target.value)} placeholder="Dispute notes (audited)" className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
+            <button type="submit" className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
+              Open dispute
+            </button>
+          </form>
+        )}
       </AdminSheet>
-    </div>
-  );
-}
-
-/* ============================================================
-   ADOPTED — COMMISSIONS LEDGER (/admin/commissions)
-   ============================================================ */
-export function AdminCommissionsPage() {
-  const queryClient = useQueryClient();
-  const [chip, setChip] = useState('all');
-  const [search, setSearch] = useState('');
-
-  const q = useQuery({
-    queryKey: ['admin', 'resource', 'commissions'],
-    queryFn: () => adminService.listResource('commissions'),
-  });
-
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['admin', 'resource', 'commissions'] });
-    queryClient.invalidateQueries({ queryKey: ['admin', 'finance'] });
-  };
-
-  const invoiceMut = useMutation({
-    mutationFn: (commissionId) => adminService.generateCommissionInvoice({ commissionId }),
-    onSuccess: () => { toast.success('Commission invoice issued'); refresh(); },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
-  const settleMut = useMutation({
-    mutationFn: (id) => adminService.updateCommission(id, { status: 'SETTLED' }),
-    onSuccess: () => { toast.success('Commission marked settled'); refresh(); },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
-  if (q.isLoading) return <PageSkeleton rows={4} />;
-  const items = q.data?.items || [];
-
-  const totalAccrued = items.reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
-  const pendingSum = items.filter((c) => ['PENDING', 'INVOICED'].includes(c.status)).reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
-  const settledSum = items.filter((c) => c.status === 'SETTLED').reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
-
-  const filtered = items.filter((c) => {
-    if (chip !== 'all' && c.status !== chip) return false;
-    if (!search.trim()) return true;
-    const needle = search.toLowerCase();
-    return [c.commissionNumber, c.organization?.name, c.property?.name, c.booking?.bookingNumber].some((v) =>
-      String(v || '').toLowerCase().includes(needle)
-    );
-  });
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Commissions ledger</h1>
-          <p className="text-xs text-[#52655F] mt-0.5">Eligible first-month marketplace commissions accrued per booking.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/admin/commission-settings" className="min-h-[38px] px-3.5 rounded-full bg-white border border-[#DEE5E1] text-xs font-medium text-[#06281F] inline-flex items-center">
-            Commission rules
-          </Link>
-          <button type="button" onClick={() => adminService.downloadExport('commissions', 'csv')} className="min-h-[38px] px-3.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer">
-            <Download className="w-3.5 h-3.5" /> CSV
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-3.5">
-          <div className="text-xs text-[#52655F]">Total accrued</div>
-          <div className="font-heading text-lg font-bold text-[#06281F] tabular-nums">{formatINR(totalAccrued)}</div>
-        </div>
-        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-3.5">
-          <div className="text-xs text-[#52655F]">Pending / invoiced</div>
-          <div className="font-heading text-lg font-bold text-[#B45309] tabular-nums">{formatINR(pendingSum)}</div>
-        </div>
-        <div className="bg-white border border-[#DEE5E1] rounded-2xl p-3.5">
-          <div className="text-xs text-[#52655F]">Settled</div>
-          <div className="font-heading text-lg font-bold text-[#006A62] tabular-nums">{formatINR(settledSum)}</div>
-        </div>
-      </div>
-
-      <label className="relative flex items-center">
-        <Search className="w-4 h-4 text-[#52655F] absolute left-3.5 pointer-events-none" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search commission #, org, property or booking"
-          className="w-full min-h-[44px] bg-white border border-[#DEE5E1] rounded-xl pl-10 pr-3.5 text-sm focus:outline-none focus:border-[#006A62]"
-        />
-      </label>
-
-      <AdminFilterChips
-        ariaLabel="Filter commissions"
-        activeKey={chip}
-        onChange={setChip}
-        items={[
-          { key: 'all', label: 'All', count: items.length },
-          { key: 'PENDING', label: 'Pending' },
-          { key: 'INVOICED', label: 'Invoiced' },
-          { key: 'SETTLED', label: 'Settled' },
-          { key: 'REVERSED', label: 'Reversed' },
-        ]}
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        {filtered.map((c) => (
-          <article key={c._id} className="bg-white border border-[#DEE5E1] rounded-2xl p-4 flex flex-col gap-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-mono text-[#52655F]">{c.commissionNumber}</div>
-                <div className="font-heading text-base font-semibold text-[#06281F]">{c.organization?.name || 'Organization'}</div>
-              </div>
-              <AdminStatusBadge tone={c.status === 'SETTLED' ? 'mint' : c.status === 'REVERSED' ? 'error' : 'warning'}>
-                {c.status}
-              </AdminStatusBadge>
-            </div>
-            <div className="text-xs text-[#52655F] tabular-nums">
-              {c.property?.name || 'Property'} · Booking {c.booking?.bookingNumber || '—'} · Rate {c.commissionRatePercent}%
-            </div>
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <strong className="font-heading text-lg text-[#006A62] tabular-nums">{formatINR(c.netCommissionPaise)}</strong>
-              <div className="flex gap-2">
-                {c.status === 'PENDING' && (
-                  <button type="button" onClick={() => invoiceMut.mutate(c._id)} className="min-h-[36px] px-3 rounded-lg bg-[#06281F] text-white text-xs font-semibold cursor-pointer">
-                    Issue invoice
-                  </button>
-                )}
-                {c.status !== 'SETTLED' && c.status !== 'REVERSED' && (
-                  <button type="button" onClick={() => settleMut.mutate(c._id)} className="min-h-[36px] px-3 rounded-lg bg-[#006A62] text-white text-xs font-semibold cursor-pointer">
-                    Mark settled
-                  </button>
-                )}
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
     </div>
   );
 }

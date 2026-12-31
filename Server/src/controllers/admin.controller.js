@@ -9,11 +9,14 @@ import SupportTicket from '../models/SupportTicket.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import OwnerLead from '../models/OwnerLead.js';
 import {
+  auditLivePropertiesCompliance,
   createAdminLead,
   createCatalogItem,
   createInternalTeamMember,
+  createPlatformExpense,
   createSettlementRecord,
   decideAdminModerationReport,
+  deletePlatformExpense,
   generateCommissionInvoiceForOrganization,
   getAdminCustomerDetails,
   getAdminFinanceOverview,
@@ -26,6 +29,7 @@ import {
   listAdminNotificationsHub,
   listAdminResource,
   listAdminRoles,
+  listPlatformExpensesAndProfit,
   listPlatformTeam,
   logAdminAuditAction,
   resetUserSessions,
@@ -36,12 +40,14 @@ import {
   updateAdminBrand,
   updateAdminCommission,
   updateAdminContentPage,
+  updateAdminPropertyStatus,
   updateAdminResidentAccess,
   updateAdminSettlement,
   updateAdminSubscription,
   updateAdminTeamMember,
   updateAdminTransaction,
   updateCatalogItem,
+  updatePlatformExpense,
   upsertAdminRole,
   upsertPlatformSetting,
 } from '../services/admin.service.js';
@@ -137,6 +143,9 @@ export const adminVerifyPropertyCtrl = asyncHandler(async (req, res) => {
     reason: req.body.reason,
     message: req.body.message,
     checklist: req.body.checklist,
+    visitInspectorName: req.body.visitInspectorName,
+    visitDate: req.body.visitDate,
+    visitPhotos: req.body.visitPhotos,
     actorId: req.user._id,
     req,
   });
@@ -166,19 +175,18 @@ export const adminUpdateOrganizationStatusCtrl = asyncHandler(async (req, res) =
 });
 
 export const adminUpdatePropertyStatusCtrl = asyncHandler(async (req, res) => {
-  const prop = await Property.findByIdAndUpdate(
-    req.params.propertyId,
-    {
-      $set: {
-        ...(req.body.status ? { status: req.body.status } : {}),
-        ...(typeof req.body.isFeatured === 'boolean' ? { isFeatured: req.body.isFeatured } : {}),
-        ...(typeof req.body.isPublished === 'boolean' ? { isPublished: req.body.isPublished } : {}),
-        ...(typeof req.body.isVerified === 'boolean' ? { isVerified: req.body.isVerified } : {}),
-      },
-    },
-    { new: true }
-  );
+  const prop = await updateAdminPropertyStatus({
+    propertyId: req.params.propertyId,
+    updates: req.body,
+    actorId: req.user._id,
+    req,
+  });
   return sendResponse(res, { message: 'Property governance updated', data: { property: prop } });
+});
+
+export const adminLiveComplianceAuditCtrl = asyncHandler(async (req, res) => {
+  const data = await auditLivePropertiesCompliance();
+  return sendResponse(res, { data });
 });
 
 export const adminSuspendUserCtrl = asyncHandler(async (req, res) => {
@@ -380,21 +388,65 @@ export const adminUpsertSettingCtrl = asyncHandler(async (req, res) => {
   return sendResponse(res, { message: 'Platform setting saved', data: { setting } });
 });
 
+export const adminPlatformExpensesListCtrl = asyncHandler(async (req, res) => {
+  const data = await listPlatformExpensesAndProfit(req.query);
+  return sendResponse(res, { data });
+});
+
+export const adminCreatePlatformExpenseCtrl = asyncHandler(async (req, res) => {
+  const expense = await createPlatformExpense(req.body, req.user._id, req);
+  return sendResponse(res, { statusCode: 201, message: 'Platform expense recorded', data: { expense } });
+});
+
+export const adminUpdatePlatformExpenseCtrl = asyncHandler(async (req, res) => {
+  const expense = await updatePlatformExpense(req.params.expenseId, req.body, req.user._id, req);
+  return sendResponse(res, { message: 'Platform expense updated', data: { expense } });
+});
+
+export const adminDeletePlatformExpenseCtrl = asyncHandler(async (req, res) => {
+  const data = await deletePlatformExpense(req.params.expenseId, req.user._id, req);
+  return sendResponse(res, { message: 'Platform expense deleted', data });
+});
+
+function maskEmailValue(email) {
+  const str = String(email || '');
+  const idx = str.indexOf('@');
+  if (idx <= 0) return str;
+  const local = str.slice(0, idx);
+  return `${local.slice(0, Math.min(2, local.length))}***${str.slice(idx)}`;
+}
+
 export const adminExportReportCtrl = asyncHandler(async (req, res) => {
   const rawResource = String(req.params.resource || 'report');
   const safeResource = rawResource.replace(/[^a-zA-Z0-9_-]/g, '') || 'report';
+  if (['commissions', 'refunds', 'settlements'].includes(safeResource.toLowerCase())) {
+    throw badRequest('This report has been retired.', 'REPORT_DEPRECATED');
+  }
   const items = await listAdminResource(req.params.resource, req.query);
   const list = Array.isArray(items)
     ? items
     : rawResource === 'offers' && Array.isArray(items?.offers)
       ? items.offers
       : [];
-  const rows = list.map((row) => ({
-    ID: row._id?.toString() || '',
-    Summary: row.name || row.title || row.bookingNumber || row.settlementNumber || row.commissionNumber || row.email || '',
-    Status: row.status || row.verificationStatus || (typeof row.isActive === 'boolean' ? (row.isActive ? 'ACTIVE' : 'INACTIVE') : ''),
-    CreatedAt: row.createdAt ? new Date(row.createdAt).toISOString().slice(0, 10) : '',
-  }));
+  const rows = list.map((row) => {
+    const rawSummary = row.name || row.title || row.bookingNumber || row.email || '';
+    const maskedSummary = rawSummary.includes('@') ? maskEmailValue(rawSummary) : rawSummary;
+    return {
+      ID: row._id?.toString() || '',
+      Summary: maskedSummary,
+      Status: row.status || row.verificationStatus || (typeof row.isActive === 'boolean' ? (row.isActive ? 'ACTIVE' : 'INACTIVE') : ''),
+      CreatedAt: row.createdAt ? new Date(row.createdAt).toISOString().slice(0, 10) : '',
+    };
+  });
+  await recordAudit({
+    req,
+    actorId: req.user._id,
+    actorRoles: req.user.roles,
+    action: 'ADMIN_EXPORT_REPORT',
+    resourceType: 'Report',
+    resourceId: safeResource,
+    changes: { format: req.query.format || 'csv', rowCount: rows.length },
+  });
   const format = (req.query.format || 'csv').toLowerCase();
   if (format === 'xlsx') {
     const buffer = await exportRowsToExcelBuffer(rows, safeResource);

@@ -12,11 +12,11 @@ export default function MobileBottomNav({
   // Stitch 4258804817839629617 Floating Dark-Forest Pill Bottom Nav:
   // Explore | Saved | My Stay | Connect | Profile
   const navItems = items || [
-    { to: '/', label: t('navExplore') || 'Explore', icon: Compass, exact: true, matchPaths: ['/', '/explore', '/search'] },
-    { to: '/saved-stays', label: 'Saved', icon: Heart },
-    { to: '/my-stay', label: t('navMyStay') || 'My Stay', icon: Home, exact: true, matchPaths: ['/my-stay', '/my-stay/details', '/my-stay/rent', '/my-stay/payments', '/my-stay/food-menu', '/my-stay/meal-rsvp', '/my-stay/complaints', '/my-stay/laundry', '/my-stay/housekeeping', '/my-stay/maintenance', '/my-stay/documents', '/my-stay/resident-id', '/my-stay/leave-visitors', '/my-stay/extend', '/my-stay/checkout', '/my-stay/announcements', '/my-stay/history', '/my-stay/join'] },
-    { to: '/my-stay/community', label: 'Connect', icon: MessageSquare, matchPaths: ['/my-stay/community'] },
-    { to: '/profile', label: t('navProfile') || 'Profile', icon: User, matchPaths: ['/profile', '/bookings', '/notifications', '/support'] },
+    { to: '/', label: t('nav.explore'), icon: Compass, exact: true, matchPaths: ['/', '/explore', '/search'] },
+    { to: '/saved-stays', label: t('nav.saved'), icon: Heart },
+    { to: '/my-stay', label: t('nav.myStay'), icon: Home, exact: true, matchPaths: ['/my-stay', '/my-stay/details', '/my-stay/rent', '/my-stay/payments', '/my-stay/food-menu', '/my-stay/meal-rsvp', '/my-stay/complaints', '/my-stay/laundry', '/my-stay/housekeeping', '/my-stay/maintenance', '/my-stay/documents', '/my-stay/resident-id', '/my-stay/leave-visitors', '/my-stay/extend', '/my-stay/checkout', '/my-stay/announcements', '/my-stay/history', '/my-stay/join'] },
+    { to: '/my-stay/community', label: t('nav.connect'), icon: MessageSquare, matchPaths: ['/my-stay/community', '/connect'] },
+    { to: '/profile', label: t('nav.profile'), icon: User, matchPaths: ['/profile', '/bookings', '/notifications', '/support'] },
   ];
 
   return (

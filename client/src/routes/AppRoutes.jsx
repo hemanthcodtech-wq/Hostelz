@@ -51,9 +51,6 @@ const SupportPage = lazy(() =>
 const OffersDealsPage = lazy(() =>
   import('../pages/customer/ProfileFeaturePages').then((m) => ({ default: m.OffersDealsPage }))
 );
-const ReferAndEarnPage = lazy(() =>
-  import('../pages/customer/ProfileFeaturePages').then((m) => ({ default: m.ReferAndEarnPage }))
-);
 
 const MyStayPage = lazy(() => import('../pages/resident/MyStayPage'));
 const ResidentPaymentsPage = lazy(() => import('../pages/resident/ResidentPaymentsPage'));
@@ -90,6 +87,8 @@ const JoinPropertyPage = lazy(() =>
   import('../pages/resident/ResidentLifecyclePages').then((m) => ({ default: m.JoinPropertyPage }))
 );
 
+const OwnerLeadsPage = lazy(() => import('../pages/owner/OwnerLeadsPage'));
+const OwnerNotificationsPage = lazy(() => import('../pages/owner/OwnerNotificationsPage'));
 const OwnerDashboardPage = lazy(() => import('../pages/owner/OwnerDashboardPage'));
 const OwnerBrandsPage = lazy(() =>
   import('../pages/owner/OwnerPropertiesPage').then((m) => ({ default: m.OwnerBrandsPage }))
@@ -184,15 +183,6 @@ const AdminSubscriptionsPage = lazy(() =>
 const AdminTransactionsPage = lazy(() =>
   import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminTransactionsPage }))
 );
-const AdminRefundsPage = lazy(() =>
-  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminRefundsPage }))
-);
-const AdminCommissionsPage = lazy(() =>
-  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminCommissionsPage }))
-);
-const AdminSettlementsPage = lazy(() =>
-  import('../pages/superadmin/AdminBillingAndBookingsPages').then((m) => ({ default: m.AdminSettlementsPage }))
-);
 const AdminOffersPage = lazy(() =>
   import('../pages/superadmin/AdminGrowAndCatalogPages').then((m) => ({ default: m.AdminOffersPage }))
 );
@@ -227,8 +217,8 @@ const AdminReportsPage = lazy(() => import('../pages/superadmin/AdminReportsPage
 const AdminInventoryMonitorPage = lazy(() =>
   import('../pages/superadmin/AdminInventoryAndFinancePages').then((m) => ({ default: m.AdminInventoryMonitorPage }))
 );
-const AdminCommissionSettingsPage = lazy(() =>
-  import('../pages/superadmin/AdminInventoryAndFinancePages').then((m) => ({ default: m.AdminCommissionSettingsPage }))
+const AdminExpensesAndProfitPage = lazy(() =>
+  import('../pages/superadmin/AdminExpensesAndProfitPage')
 );
 const AdminFinanceDashboardPage = lazy(() =>
   import('../pages/superadmin/AdminInventoryAndFinancePages').then((m) => ({ default: m.AdminFinanceDashboardPage }))
@@ -314,7 +304,7 @@ export default function AppRoutes() {
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/search" element={<ExplorePage />} />
           <Route path="/offers" element={<OffersDealsPage />} />
-          <Route path="/refer-earn" element={<ReferAndEarnPage />} />
+          <Route path="/refer-earn" element={<Navigate to="/profile" replace />} />
           <Route path="/properties/:slug" element={<PropertyDetailsPage />} />
           <Route path="/partner-with-us" element={<PartnerWithUsPage />} />
           <Route path="/owner/plans" element={<PartnerWithUsPage />} />
@@ -322,12 +312,13 @@ export default function AppRoutes() {
             path="/about"
             element={
               <StaticInfoPage
+                slug="about"
                 title="About Hostelzzz"
-                subtitle="Book • Stay • Manage — Building India's trusted digital infrastructure for shared living."
+                subtitle="Draft — pending legal review. Book • Stay • Manage — simple, verified shared living."
                 sections={[
-                  { heading: 'Our Mission', body: 'Hostelzzz unites marketplace bed discovery, transparent digital payments, resident stay management, and property owner operations in one connected platform.' },
-                  { heading: 'Verified Properties', body: 'Every verified Hostel, PG, and Co-Living space undergoes document review, safety verification, and maintains real-time bed-level inventory.' },
-                  { heading: 'All-in-One Resident Experience', body: 'From digital rent invoices and meal RSVPs to instant maintenance tracking and resident communities, My Stay simplifies every day of shared living.' },
+                  { heading: 'Our Mission', body: 'Hostelzzz makes discovering and running hostels, PGs, and co-living spaces simple and transparent — starting with Visakhapatnam and growing across India.' },
+                  { heading: 'Free 3-Hour Holds & Direct Settlements', body: 'Place instant, free 3-hour bed holds (8 AM–9 PM IST). Customers and hostel owners settle rent, advance, and security deposits directly.' },
+                  { heading: 'Verified Hostels & Connect (18+)', body: 'Listings marked Verified pass owner KYC, real photo checks, mobile OTP verification, and admin checklists. Connect brings nearby adult users (18+) together safely.' },
                 ]}
               />
             }
@@ -337,10 +328,10 @@ export default function AppRoutes() {
             element={
               <StaticInfoPage
                 title="Contact Hostelzzz"
-                subtitle="24/7 Resident & Owner Support in Hyderabad, Bengaluru, Pune & Chennai."
+                subtitle="Resident & Owner Support — starting in Visakhapatnam, Hyderabad, Bengaluru, Pune & Chennai."
                 sections={[
-                  { heading: 'Support Desk', body: 'Email: support@hostelzzz.in • Helpline: +91 40 4800 9900 (Mon–Sun, 8 AM – 10 PM IST).' },
-                  { heading: 'Corporate Office', body: 'Deccan Tech Park, Plot 24, HITEC City, Hyderabad, Telangana 500081.' },
+                  { heading: 'Support Desk', body: 'Email: support@hostelzzz.in (Mon–Sun, 8 AM – 10 PM IST).' },
+                  { heading: 'Support Tickets', body: 'Reach our support team directly from the Help & Support page inside Hostelzzz.' },
                 ]}
               />
             }
@@ -349,12 +340,14 @@ export default function AppRoutes() {
             path="/help"
             element={
               <StaticInfoPage
+                slug="help"
                 title="Help & FAQ"
-                subtitle="Answers on bed holds, security deposits, meal RSVPs & checkout notices."
+                subtitle="Draft — pending legal review. Answers on free 3-hour bed holds, direct owner payments, leads & Connect."
                 sections={[
-                  { heading: 'How does bed locking work?', body: 'When you select a bed and submit a booking request, the bed is held atomically so no other user can double-book it while awaiting confirmation.' },
-                  { heading: 'When does My Stay activate?', body: 'My Stay unlocks automatically once the property owner checks you into your allocated bed.' },
-                  { heading: 'How do Meal RSVPs and Rent Receipts work?', body: 'Respond Yes/No/Maybe before kitchen cutoff under Food Menu, and download verified digital receipts under My Payments.' },
+                  { heading: 'How does the 3-hour bed hold work?', body: 'Pick a bed on a Pro or Elite hostel and tap Request for Hold. The bed is locked free for 3 hours counted between 8 AM and 9 PM IST.' },
+                  { heading: 'Do I pay rent, advance, or deposit in the app?', body: 'No. Customers and hostel owners settle advance, security deposit, and monthly rent directly.' },
+                  { heading: 'Why log in to view phone numbers or directions?', body: 'When a logged-in customer views a hostel phone number or directions, their name and mobile number are shared with that hostel owner as a lead.' },
+                  { heading: 'Who can use Connect?', body: 'Connect is for all nearby adult users (18+) who turn discovery on — not restricted to one hostel.' },
                 ]}
               />
             }
@@ -367,12 +360,14 @@ export default function AppRoutes() {
             path="/terms"
             element={
               <StaticInfoPage
+                slug="terms"
                 title="Terms & Conditions"
-                subtitle="Platform terms governing bookings, residencies, and partner subscriptions."
+                subtitle="Draft — pending legal review. Terms covering free bed holds, direct owner payments, leads, and Connect."
                 sections={[
-                  { heading: 'Bookings & Verification', body: 'All bookings are subject to owner acceptance and configured property payment rules.' },
-                  { heading: 'House Rules & Conduct', body: 'Residents agree to abide by the property biometric access hours, visitor policies, and shared community decorum.' },
-                  { heading: 'Payments & Checkout Notice', body: 'Monthly rent invoices are due on configured billing dates; deposit refunds settle against verified checkout notice terms.' },
+                  { heading: 'Free 3-Hour Bed Holds', body: 'Holds are instant, last 3 hours counted between 8 AM and 9 PM IST, and are free.' },
+                  { heading: 'Direct Rent & Deposit Settlement', body: 'Customers and owners settle rent, advance, and security deposits directly. Hostelzzz does not collect customer money.' },
+                  { heading: 'Contact Reveal & Owner Leads', body: 'When a logged-in customer checks a hostel phone number or directions, their name and mobile go to that hostel owner as a lead.' },
+                  { heading: 'Hostelzzz Connect (Adults 18+)', body: 'Connect is for all nearby adult users who opt into discovery, not limited to one hostel.' },
                 ]}
               />
             }
@@ -381,27 +376,24 @@ export default function AppRoutes() {
             path="/privacy"
             element={
               <StaticInfoPage
+                slug="privacy"
                 title="Privacy Policy"
-                subtitle="How Hostelzzz protects resident identity documents and personal data."
+                subtitle="Draft — pending legal review. How Hostelzzz protects your phone, rough Connect area, and private documents."
                 sections={[
-                  { heading: 'Private Access Controls', body: 'Resident KYC files and property Wi-Fi credentials are strictly restricted to authorized active residents and property staff.' },
-                  { heading: 'Payment Security', body: 'Hostelzzz never stores raw credit/debit card numbers or CVV values; online payments use tokenized checkout verification.' },
-                  { heading: 'Data Deletion & Retention', body: 'Upon approved checkout, private property channels revoke automatically while tax/rent receipts remain safely accessible.' },
+                  { heading: 'Data Shared When Contacting a Hostel', body: 'Your name and mobile number are shared with a hostel owner only when you log in and tap Call or Directions.' },
+                  { heading: 'Nearby Connect Privacy', body: 'Discovery is OFF until you switch it on and confirm you are 18+. Only rough areas and approximate distances are shown.' },
+                  { heading: 'Account Deletion', body: 'Delete your account anytime from Profile → Manage or delete account.' },
                 ]}
               />
             }
           />
           <Route
             path="/cancellation-policy"
-            element={
-              <StaticInfoPage
-                title="Cancellation & Refund Policy"
-                subtitle="Clear, configurable advance refund timelines."
-                sections={[
-                  { heading: 'Standard Refund Window', body: 'Unless overridden by the property policy, advance cancellations made 72+ hours prior to move-in are eligible for full refund review.' },
-                ]}
-              />
-            }
+            element={<Navigate to="/terms" replace />}
+          />
+          <Route
+            path="/refund-policy"
+            element={<Navigate to="/terms" replace />}
           />
 
           {/* Protected Customer Routes */}
@@ -413,11 +405,11 @@ export default function AppRoutes() {
           <Route path="/bookings/:bookingId/move-in" element={<ProtectedRoute><MoveInPrepPage /></ProtectedRoute>} />
           <Route path="/saved-stays" element={<ProtectedRoute><SavedStaysPage /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
-          <Route path="/support" element={<ProtectedRoute><SupportPage /></ProtectedRoute>} />
+          <Route path="/support" element={<SupportPage />} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage initialSection="overview" /></ProtectedRoute>} />
           <Route path="/profile/edit" element={<ProtectedRoute><ProfilePage initialSection="edit" /></ProtectedRoute>} />
-          <Route path="/profile/addresses" element={<ProtectedRoute><ProfilePage initialSection="addresses" /></ProtectedRoute>} />
-          <Route path="/profile/payment-methods" element={<ProtectedRoute><ProfilePage initialSection="payment-methods" /></ProtectedRoute>} />
+          <Route path="/profile/addresses" element={<Navigate to="/profile" replace />} />
+          <Route path="/profile/payment-methods" element={<Navigate to="/profile" replace />} />
           <Route path="/profile/settings" element={<ProtectedRoute><ProfilePage initialSection="settings" /></ProtectedRoute>} />
           <Route path="/profile/privacy" element={<ProtectedRoute><ProfilePage initialSection="privacy" /></ProtectedRoute>} />
 
@@ -435,6 +427,7 @@ export default function AppRoutes() {
           <Route path="/my-stay/maintenance" element={<ProtectedRoute><ServiceRequestPage defaultType="MAINTENANCE" pageTitle="Maintenance Requests" /></ProtectedRoute>} />
           <Route path="/my-stay/announcements" element={<ProtectedRoute><AnnouncementsAndHistoryPage mode="announcements" /></ProtectedRoute>} />
           <Route path="/my-stay/history" element={<ProtectedRoute><AnnouncementsAndHistoryPage mode="history" /></ProtectedRoute>} />
+          <Route path="/connect" element={<ProtectedRoute><CommunityPage /></ProtectedRoute>} />
           <Route path="/my-stay/community" element={<ProtectedRoute><CommunityPage /></ProtectedRoute>} />
           <Route path="/my-stay/extend" element={<ProtectedRoute><ExtendStayPage /></ProtectedRoute>} />
           <Route path="/my-stay/checkout" element={<ProtectedRoute><CheckoutNoticePage /></ProtectedRoute>} />
@@ -457,6 +450,8 @@ export default function AppRoutes() {
         >
           <Route index element={<Navigate to="/owner/dashboard" replace />} />
           <Route path="dashboard" element={<OwnerDashboardPage />} />
+          <Route path="leads" element={<OwnerLeadsPage />} />
+          <Route path="notifications" element={<OwnerNotificationsPage />} />
           <Route path="brands" element={<OwnerBrandsPage />} />
           <Route path="properties" element={<OwnerPropertiesPage />} />
           <Route path="properties/:id" element={<OwnerPropertiesPage />} />
@@ -490,7 +485,7 @@ export default function AppRoutes() {
           <Route path="community" element={<OwnerCommunityPage />} />
           <Route path="reports" element={<OwnerReportsAndExtrasPage mode="reports" />} />
           <Route path="subscription" element={<OwnerSubscriptionPage />} />
-          <Route path="commissions" element={<OwnerSubscriptionPage />} />
+          <Route path="commissions" element={<Navigate to="/owner/subscription" replace />} />
           <Route path="settings" element={<OwnerSettingsPage />} />
         </Route>
 
@@ -517,12 +512,13 @@ export default function AppRoutes() {
           <Route path="bookings" element={<AdminBookingsPage />} />
           <Route path="plans" element={<AdminPlansPage />} />
           <Route path="subscriptions" element={<AdminSubscriptionsPage />} />
-          <Route path="commission-settings" element={<AdminCommissionSettingsPage />} />
-          <Route path="commissions" element={<AdminCommissionsPage />} />
-          <Route path="settlements" element={<AdminSettlementsPage />} />
+          <Route path="expenses" element={<AdminExpensesAndProfitPage />} />
+          <Route path="commission-settings" element={<Navigate to="/admin/finance" replace />} />
+          <Route path="commissions" element={<Navigate to="/admin/finance" replace />} />
+          <Route path="settlements" element={<Navigate to="/admin/finance" replace />} />
           <Route path="finance" element={<AdminFinanceDashboardPage />} />
           <Route path="transactions" element={<AdminTransactionsPage />} />
-          <Route path="refunds" element={<AdminRefundsPage />} />
+          <Route path="refunds" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="locations" element={<AdminLocationsPage />} />
           <Route path="categories" element={<AdminCatalogPage defaultTab="categories" />} />
           <Route path="amenities" element={<AdminCatalogPage defaultTab="amenities" />} />

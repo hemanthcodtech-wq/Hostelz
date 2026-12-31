@@ -24,8 +24,10 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { mapsService } from '../../services/maps.service';
 import { propertyService } from '../../services/property.service';
+import { formatINR } from '../../utils/format';
 import { formatAccuracy, formatPlaceLocation } from '../../utils/geolocation';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -43,17 +45,18 @@ const EXPLORE_TILES = [
 const BUDGET_HISTOGRAM = [28, 45, 72, 95, 82, 56, 38, 24];
 
 function FilterControls({ filters, updateFilter, clearAllFilters }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-5 text-sm">
       {/* Monthly Budget + Histogram (Stitch HZ-RES-011) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-heading font-semibold text-sm text-[#06281F]">Monthly budget</h3>
-            <p className="text-[11px] text-[#52655F]">Choose your preferred monthly rent.</p>
+            <h3 className="font-heading font-semibold text-sm text-[#06281F]">{t('explore.priceRange')}</h3>
+            <p className="text-[11px] text-[#52655F]">{t('explore.chooseRentSub')}</p>
           </div>
           <button type="button" onClick={clearAllFilters} className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer">
-            Reset all
+            {t('explore.clearFilters')}
           </button>
         </div>
         <div className="flex items-end gap-1.5 h-11 px-1">
@@ -67,7 +70,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[11px] font-medium text-[#52655F] mb-1">Minimum rent</label>
+            <label className="block text-[11px] font-medium text-[#52655F] mb-1">{t('explore.minRent')}</label>
             <input
               type="number"
               placeholder="₹ 2,000"
@@ -77,7 +80,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-[#52655F] mb-1">Maximum rent</label>
+            <label className="block text-[11px] font-medium text-[#52655F] mb-1">{t('explore.maxRent')}</label>
             <input
               type="number"
               placeholder="₹ 12,000"
@@ -91,12 +94,12 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Accommodation Type */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Accommodation type</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.accommodationType')}</span>
         <div className="grid grid-cols-3 gap-2">
           {[
-            { key: 'HOSTEL', label: 'Hostels', icon: BedDouble },
-            { key: 'PG', label: 'PGs', icon: Building2 },
-            { key: 'CO_LIVING', label: 'Co-livings', icon: Users },
+            { key: 'HOSTEL', label: t('home.hostels'), icon: BedDouble },
+            { key: 'PG', label: t('home.pgs'), icon: Building2 },
+            { key: 'CO_LIVING', label: t('home.coLivings'), icon: Users },
           ].map((item) => {
             const Icon = item.icon;
             const active = filters.propertyType === item.key;
@@ -119,12 +122,12 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Who is the stay for? */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Who is the stay for?</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.whoIsStayFor')}</span>
         <div className="grid grid-cols-3 gap-2">
           {[
-            { key: 'BOYS', label: "Men's" },
-            { key: 'GIRLS', label: "Women's" },
-            { key: 'UNISEX', label: 'Co-ed' },
+            { key: 'BOYS', label: t('explore.mens') },
+            { key: 'GIRLS', label: t('explore.womens') },
+            { key: 'UNISEX', label: t('explore.coed') },
           ].map((g) => {
             const active = filters.genderEligibility === g.key;
             return (
@@ -145,13 +148,13 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Room Sharing (2x2 Grid) */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Room sharing</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.roomSharing')}</span>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { key: 'SINGLE', label: 'Private room', sub: '1 bed' },
-            { key: 'DOUBLE', label: '2 sharing', sub: 'Twin beds' },
-            { key: 'TRIPLE', label: '3 sharing', sub: 'Triple beds' },
-            { key: 'QUAD', label: '4+ sharing', sub: 'Shared stay' },
+            { key: 'SINGLE', label: t('home.privateRoom'), sub: t('home.oneBed') },
+            { key: 'DOUBLE', label: t('home.twoSharing'), sub: t('home.twinBeds') },
+            { key: 'TRIPLE', label: t('home.threeSharing'), sub: t('home.tripleBeds') },
+            { key: 'QUAD', label: t('home.fourSharing'), sub: t('home.dormitory') },
           ].map((s) => {
             const active = filters.sharingType === s.key;
             return (
@@ -173,15 +176,15 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Food, AC, Bath & Amenities */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Preferences &amp; amenities</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.preferencesAmenities')}</span>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { key: 'hasFood', label: 'Food included', icon: Utensils },
-            { key: 'hasAc', label: 'AC rooms', icon: BedDouble },
-            { key: 'hasWifi', label: 'Wi-Fi', icon: Wifi },
-            { key: 'hasLaundry', label: 'Laundry', icon: WashingMachine },
+            { key: 'hasFood', label: t('explore.foodIncluded'), icon: Utensils },
+            { key: 'hasAc', label: t('explore.ac'), icon: BedDouble },
+            { key: 'hasWifi', label: t('explore.wifi'), icon: Wifi },
+            { key: 'hasLaundry', label: t('explore.laundry'), icon: WashingMachine },
             { key: 'hasCctv', label: 'CCTV', icon: Cctv },
-            { key: 'hasAttachedBath', label: 'Attached bath', icon: Building2 },
+            { key: 'hasAttachedBath', label: t('explore.attachedBath'), icon: Building2 },
           ].map((a) => {
             const Icon = a.icon;
             const active = filters[a.key] === 'true';
@@ -205,8 +208,8 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
       {/* Verified properties only toggle */}
       <label className="flex items-center justify-between p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] cursor-pointer">
         <div>
-          <div className="text-xs font-semibold text-[#06281F]">Verified properties only</div>
-          <div className="text-[11px] text-[#52655F]">Show properties verified by Hostelzzz</div>
+          <div className="text-xs font-semibold text-[#06281F]">{t('explore.verifiedOnly')}</div>
+          <div className="text-[11px] text-[#52655F]">{t('explore.verifiedOnlySub')}</div>
         </div>
         <input
           type="checkbox"
@@ -220,6 +223,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 }
 
 export default function ExplorePage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -234,7 +238,21 @@ export default function ExplorePage() {
   const [userCoords, setUserCoords] = useState(null);
   const [approxDismissed, setApproxDismissed] = useState(false);
   const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || '');
+  const [compareItems, setCompareItems] = useState([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const debounceRef = useRef(null);
+
+  const toggleCompare = (property) => {
+    setCompareItems((prev) => {
+      const exists = prev.some((item) => item._id === property._id);
+      if (exists) return prev.filter((item) => item._id !== property._id);
+      if (prev.length >= 3) {
+        toast.info('You can compare up to 3 hostels at a time.');
+        return prev;
+      }
+      return [...prev, property];
+    });
+  };
 
   useEffect(() => () => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -435,7 +453,7 @@ export default function ExplorePage() {
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
-              <h1 className="font-heading text-lg font-semibold text-white truncate">Explore Stays</h1>
+              <h1 className="font-heading text-lg font-semibold text-white truncate">{t('explore.title')}</h1>
             </div>
 
             <Link
@@ -475,7 +493,7 @@ export default function ExplorePage() {
               type="search"
               value={searchDraft}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search city, area or landmark"
+              placeholder={t('searchPlaceholder')}
               className="w-full bg-transparent border-0 p-0 text-[#06281F] placeholder:text-[#52655F] text-sm focus:outline-none"
             />
             {searchDraft && (
@@ -501,22 +519,22 @@ export default function ExplorePage() {
             className="min-h-11 rounded-lg bg-white border border-[#DEE5E1] px-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[#06281F] cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4 text-[#006A62] shrink-0" />
-            <span>Filters</span>
+            <span>{t('common.filters')}</span>
           </button>
 
           <label className="relative min-h-11 rounded-lg bg-white border border-[#DEE5E1] px-2 flex items-center justify-center gap-1 text-xs font-medium text-[#06281F] cursor-pointer">
             <ArrowUpDown className="w-4 h-4 text-[#006A62] shrink-0" />
             <select
-              aria-label="Sort results"
+              aria-label={t('common.sortBy')}
               value={filters.sort}
               onChange={(e) => updateFilter('sort', e.target.value)}
               className="w-full min-w-0 bg-transparent border-0 p-0 text-xs font-medium text-[#06281F] focus:outline-none cursor-pointer"
             >
-              <option value="featured">Recommended</option>
-              <option value="rent_asc">Low to high</option>
-              <option value="rent_desc">High to low</option>
-              <option value="rating">Top rated</option>
-              <option value="newest">Newest</option>
+              <option value="featured">{t('explore.sortRelevance')}</option>
+              <option value="rent_asc">{t('explore.sortRentAsc')}</option>
+              <option value="rent_desc">{t('explore.sortRentDesc')}</option>
+              <option value="rating">{t('explore.sortRating')}</option>
+              <option value="newest">{t('explore.sortNewest')}</option>
             </select>
           </label>
 
@@ -534,7 +552,7 @@ export default function ExplorePage() {
             ) : (
               <List className="w-4 h-4 text-[#02D8B4] shrink-0" />
             )}
-            <span className="whitespace-nowrap">{viewMode === 'LIST' ? 'Map view' : 'List view'}</span>
+            <span className="whitespace-nowrap">{viewMode === 'LIST' ? t('explore.mapView') : t('explore.listView')}</span>
           </button>
         </div>
       </div>
@@ -549,7 +567,7 @@ export default function ExplorePage() {
               type="search"
               value={searchDraft}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search city, area or landmark"
+              placeholder={t('searchPlaceholder')}
               className="w-full pl-11 pr-10 py-3 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm text-[#06281F] placeholder:text-[#81958E] focus:outline-none focus:border-[#006A62]"
             />
             {searchDraft && (
@@ -565,16 +583,16 @@ export default function ExplorePage() {
           </div>
 
           <select
-            aria-label="Sort results"
+            aria-label={t('common.sortBy')}
             value={filters.sort}
             onChange={(e) => updateFilter('sort', e.target.value)}
             className="px-4 py-3 rounded-xl bg-white border border-[#DEE5E1] text-xs font-medium text-[#06281F]"
           >
-            <option value="featured">Recommended</option>
-            <option value="rent_asc">Price: Low to high</option>
-            <option value="rent_desc">Price: High to low</option>
-            <option value="rating">Top rated</option>
-            <option value="newest">Recently listed</option>
+            <option value="featured">{t('explore.sortRelevance')}</option>
+            <option value="rent_asc">{t('explore.sortRentAsc')}</option>
+            <option value="rent_desc">{t('explore.sortRentDesc')}</option>
+            <option value="rating">{t('explore.sortRating')}</option>
+            <option value="newest">{t('explore.sortNewest')}</option>
           </select>
 
           <button
@@ -587,7 +605,7 @@ export default function ExplorePage() {
             }`}
           >
             {viewMode === 'LIST' ? <MapIcon className="w-4 h-4 text-[#006A62]" /> : <List className="w-4 h-4 text-[#02D8B4]" />}
-            {viewMode === 'LIST' ? 'Map view' : 'List view'}
+            {viewMode === 'LIST' ? t('explore.mapView') : t('explore.listView')}
           </button>
         </div>
 
@@ -608,7 +626,17 @@ export default function ExplorePage() {
                 }`}
               >
                 <Icon className={`w-4 h-4 ${active ? 'text-[#02D8B4]' : 'text-[#006A62]'}`} />
-                <span className="whitespace-nowrap">{tile.label}</span>
+                <span className="whitespace-nowrap">
+                  {tile.key === 'ALL'
+                    ? t('home.allStays')
+                    : tile.key === 'HOSTEL'
+                    ? t('home.hostels')
+                    : tile.key === 'PG'
+                    ? t('home.pgs')
+                    : tile.key === 'CO_LIVING'
+                    ? t('home.coLivings')
+                    : tile.label}
+                </span>
               </button>
             );
           })}
@@ -625,14 +653,16 @@ export default function ExplorePage() {
             <div className="flex items-end justify-between gap-2">
               <div>
                 <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
-                  DISCOVER YOUR NEXT HOME
+                  {t('explore.discoverEyebrow')}
                 </span>
                 <h2 className="font-heading text-xl font-semibold text-[#06281F]">
                   {hasRadius
-                    ? `Stays near ${locLabel || storedLocation?.shortLabel || defaultCity || 'your location'}`
+                    ? t('explore.staysNearLoc', {
+                        location: locLabel || storedLocation?.shortLabel || defaultCity || 'India',
+                      })
                     : hasGeoBounds
-                      ? 'Stays in this map area'
-                      : `Stays in ${filters.q || filters.city || 'India'}`}
+                      ? t('explore.staysInMapArea')
+                      : t('explore.staysInCity', { city: filters.q || filters.city || 'India' })}
                 </h2>
                 {hasRadius && (locFull || storedLocation?.fullAddress) && (
                   <p className="text-xs text-[#52655F] flex items-center gap-1.5 mt-0.5">
@@ -641,7 +671,9 @@ export default function ExplorePage() {
                   </p>
                 )}
                 <p className="text-xs text-[#52655F] tabular-nums">
-                  {meta.total === 1 ? '1 stay found' : `${meta.total} stays found`}
+                  {meta.total === 1
+                    ? t('explore.stayFound')
+                    : t('explore.staysFound', { count: meta.total })}
                 </p>
               </div>
               <button
@@ -649,7 +681,7 @@ export default function ExplorePage() {
                 onClick={clearAllFilters}
                 className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer py-1 px-2"
               >
-                Reset all
+                {t('common.clearAll')}
               </button>
             </div>
 
@@ -735,6 +767,8 @@ export default function ExplorePage() {
                     key={p._id}
                     property={p}
                     showBedsBadge
+                    isCompared={compareItems.some((item) => item._id === p._id)}
+                    onToggleCompare={toggleCompare}
                     onToggleSave={(id) => {
                       if (!user) {
                         toast.info('Login to save favorite properties');
@@ -828,6 +862,164 @@ export default function ExplorePage() {
             >
               Show {meta.total} stays →
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sticky Compare Bar (up to 3 hostels) */}
+      {compareItems.length > 0 && (
+        <div className="fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-2xl bg-[#06281F] text-white border border-[#2D4D42] rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-white truncate">
+              Compare ({compareItems.length}/3):{' '}
+              <span className="text-[#ABCEC0] font-normal">
+                {compareItems.map((i) => i.name).join(' · ')}
+              </span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCompareItems([])}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#ABCEC0] hover:text-white cursor-pointer"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              disabled={compareItems.length < 2}
+              onClick={() => setCompareOpen(true)}
+              className="px-4 py-1.5 rounded-xl bg-[#02D8B4] text-[#06281F] text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Compare
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Side-by-side Compare Modal */}
+      {compareOpen && compareItems.length >= 2 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Compare selected hostels"
+          className="fixed inset-0 z-50 bg-[#06281F]/65 flex items-center justify-center p-4"
+          onClick={() => setCompareOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[88dvh] overflow-y-auto bg-white rounded-3xl border border-[#DEE5E1] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 bg-[#06281F] text-white px-5 py-4 flex items-center justify-between gap-3 rounded-t-3xl">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#02D8B4]">
+                  Side-by-side comparison
+                </p>
+                <h2 className="font-heading text-lg font-semibold">
+                  Comparing {compareItems.length} stays
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareOpen(false)}
+                aria-label="Close comparison"
+                className="w-9 h-9 rounded-full bg-[#16362C] text-white flex items-center justify-center hover:bg-[#003732] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#DEE5E1] bg-[#F3FFF9]">
+                    <th className="p-3.5 font-semibold text-[#52655F] w-36">Feature</th>
+                    {compareItems.map((p) => (
+                      <th key={p._id} className="p-3.5 font-heading text-sm font-semibold text-[#06281F] min-w-[180px]">
+                        <div className="flex items-start justify-between gap-2">
+                          <span>{p.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleCompare(p)}
+                            aria-label={`Remove ${p.name} from compare`}
+                            className="text-[#52655F] hover:text-[#B42318] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="text-[11px] font-normal text-[#52655F] mt-0.5">
+                          {p.locality}, {p.city}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DEE5E1]">
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Starting rent</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 font-semibold text-[#06281F] tabular-nums">
+                        {formatINR(p.startingRentPaise)}/mo
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Deposit</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F] tabular-nums">
+                        {p.securityDepositPaise ? formatINR(p.securityDepositPaise) : 'Not listed'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Category</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F]">
+                        {p.propertyType === 'CO_LIVING' ? 'Co-living' : p.propertyType === 'HOSTEL' ? 'Hostel' : 'PG'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Food</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F]">
+                        {p.hasFood ? 'Included' : 'Not included'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">AC / Wi-Fi / CCTV</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F]">
+                        {[p.hasAc ? 'AC' : null, p.hasWifi ? 'Wi-Fi' : null, p.hasCctv ? 'CCTV' : null]
+                          .filter(Boolean)
+                          .join(', ') || 'Not listed'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Free beds</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5 text-[#06281F] tabular-nums">
+                        {typeof p.availableBedsCount === 'number' ? p.availableBedsCount : '—'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3.5 font-semibold text-[#52655F]">Action</td>
+                    {compareItems.map((p) => (
+                      <td key={p._id} className="p-3.5">
+                        <Link
+                          to={`/properties/${p.slug || p._id}`}
+                          className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#06281F] text-white font-medium hover:bg-[#006A62] transition"
+                        >
+                          View stay
+                        </Link>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

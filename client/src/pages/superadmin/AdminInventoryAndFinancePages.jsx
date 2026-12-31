@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
-  Calculator,
   ChevronRight,
   Download,
   Landmark,
   MapPin,
-  Percent,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -71,12 +69,12 @@ export function AdminInventoryMonitorPage() {
   if (q.isLoading) return <PageSkeleton rows={4} />;
   const { properties = [], rooms = [], beds = [], cities = [], summary = {}, dataHealth = {} } = q.data || {};
 
-  const totalLive = summary.totalLiveBeds ?? beds.length;
-  const occupiedCount = (summary.occupied ?? 0) + (summary.noticePeriod ?? 0);
-  const vacantCount = summary.vacant ?? 0;
-  const bookedCount = summary.booked ?? 0;
-  const holdCount = summary.onHold ?? 0;
-  const blockedCount = summary.blocked ?? 0;
+  const totalLive = summary.bedCounts?.total ?? summary.totalLiveBeds ?? beds.length;
+  const occupiedCount = summary.bedCounts?.occupied ?? summary.occupied ?? 0;
+  const vacantCount = summary.bedCounts?.vacant ?? summary.vacant ?? 0;
+  const bookedCount = summary.bedCounts?.booked ?? summary.booked ?? 0;
+  const holdCount = summary.bedCounts?.onHold ?? summary.onHold ?? 0;
+  const blockedCount = summary.bedCounts?.blocked ?? summary.blocked ?? 0;
   const barDenom = Math.max(1, totalLive);
 
   const visibleIssues = (dataHealth.issues || []).filter((i) => !resolvedIds[i.id]);
@@ -256,9 +254,13 @@ export function AdminInventoryMonitorPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {filteredProperties.map((p) => {
           const pBeds = beds.filter((b) => String(b.property) === String(p._id));
-          const occ = pBeds.filter((b) => b.status === 'OCCUPIED').length;
-          const vac = pBeds.filter((b) => b.status === 'AVAILABLE').length;
-          const notice = pBeds.filter((b) => b.status === 'NOTICE_PERIOD').length;
+          const bc = p.bedCounts || {};
+          const total = bc.total ?? pBeds.length;
+          const occ = bc.occupied ?? pBeds.filter((b) => b.status === 'OCCUPIED' || b.status === 'NOTICE_PERIOD').length;
+          const booked = bc.booked ?? pBeds.filter((b) => b.status === 'CONFIRMED').length;
+          const hold = bc.onHold ?? pBeds.filter((b) => ['HELD', 'PENDING_APPROVAL'].includes(b.status)).length;
+          const vac = bc.vacant ?? pBeds.filter((b) => b.status === 'AVAILABLE').length;
+          const blk = bc.blocked ?? pBeds.filter((b) => ['MAINTENANCE', 'BLOCKED'].includes(b.status)).length;
           const isLive = p.isPublished && p.isVerified && p.status === 'ACTIVE';
 
           return (
@@ -274,7 +276,7 @@ export function AdminInventoryMonitorPage() {
                     {p.name}
                   </h3>
                   <p className="text-xs text-[#52655F] tabular-nums">
-                    {isLive ? 'Live' : 'Not live'} · {p.planName || 'Free'} · {pBeds.length} beds
+                    {isLive ? 'Live' : 'Not live'} · {p.planName || 'Free'} · {total} beds
                   </p>
                 </div>
                 {(p.issueCount || 0) > 0 && (
@@ -284,7 +286,7 @@ export function AdminInventoryMonitorPage() {
                 )}
               </div>
               <p className="text-xs text-[#006A62] font-medium tabular-nums">
-                {occ} occupied · {vac} vacant{notice > 0 ? ` · ${notice} on notice` : ''}
+                {occ} occ · {booked} booked · {hold} hold · {vac} vac · {blk} blk
               </p>
               {!isLive && (
                 <p className="text-[11px] text-[#52655F]">Excluded from live inventory totals</p>
@@ -449,205 +451,6 @@ export function AdminInventoryMonitorPage() {
   );
 }
 
-export function AdminCommissionSettingsPage() {
-  const queryClient = useQueryClient();
-  const q = useQuery({
-    queryKey: ['admin', 'settings'],
-    queryFn: () => adminService.listResource('settings'),
-  });
-
-  const [sampleRentRupees, setSampleRentRupees] = useState(10000);
-  const [rateDraft, setRateDraft] = useState(null);
-  const [triggerDraft, setTriggerDraft] = useState(null);
-  const [exemptDraft, setExemptDraft] = useState(null);
-  const [reverseDraft, setReverseDraft] = useState(null);
-
-  const settings = q.data?.items || [];
-  const findVal = (k, fallback) => {
-    const row = settings.find((s) => s.key === k);
-    return row !== undefined ? row.value : fallback;
-  };
-
-  const ratePercent = rateDraft ?? Number(findVal('commission_rate_percent', 10));
-  const triggerRule = triggerDraft ?? String(findVal('commission_trigger', 'RESIDENT_CHECKED_IN'));
-  const exemptRecurring = exemptDraft ?? Boolean(findVal('recurring_rent_commission_exempt', true));
-  const autoReverseRefund = reverseDraft ?? Boolean(findVal('commission_refund_auto_reverse', true));
-
-  const saveMut = useMutation({
-    mutationFn: async () => {
-      await adminService.upsertSetting({
-        key: 'commission_rate_percent',
-        value: Number(ratePercent),
-        category: 'COMMISSION',
-        description: 'First-month eligible rent marketplace commission %',
-      });
-      await adminService.upsertSetting({
-        key: 'commission_trigger',
-        value: triggerRule,
-        category: 'COMMISSION',
-        description: 'Event triggering commission accrual',
-      });
-      await adminService.upsertSetting({
-        key: 'recurring_rent_commission_exempt',
-        value: exemptRecurring,
-        category: 'COMMISSION',
-        description: 'Exempt recurring monthly rent from commission',
-      });
-      await adminService.upsertSetting({
-        key: 'commission_refund_auto_reverse',
-        value: autoReverseRefund,
-        category: 'COMMISSION',
-        description: 'Adjust commission automatically on approved cancellation/refund',
-      });
-    },
-    onSuccess: () => {
-      toast.success('Commission rules & rates updated');
-      queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
-  if (q.isLoading) return <PageSkeleton rows={3} />;
-  const calculatedCommission = Math.round((Number(sampleRentRupees || 0) * Number(ratePercent || 0)) / 100);
-  const ownerNet = Math.max(0, Number(sampleRentRupees || 0) - calculatedCommission);
-
-  return (
-    <div className="space-y-4 sm:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold text-[#06281F] flex items-center gap-2">
-            <Percent className="w-5 h-5 text-[#006A62]" /> Commission settings
-          </h1>
-          <p className="text-xs text-[#52655F] mt-0.5">
-            Configure first-month marketplace commission percentages, trigger events, and test calculations.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/admin/commissions"
-            className="min-h-[38px] px-3.5 rounded-full bg-white border border-[#DEE5E1] text-xs font-medium text-[#06281F] inline-flex items-center hover:bg-[#E6F7F2]"
-          >
-            Commissions ledger
-          </Link>
-          <Link
-            to="/admin/settlements"
-            className="min-h-[38px] px-3.5 rounded-full bg-[#E6F7F2] text-xs font-semibold text-[#006A62] inline-flex items-center"
-          >
-            Settlements
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveMut.mutate();
-          }}
-          className="lg:col-span-7 bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-4 text-xs"
-        >
-          <h2 className="font-heading font-semibold text-base text-[#06281F]">Commission rule configuration</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block">
-              <span className="font-medium text-[#06281F]">First-month commission rate (%)</span>
-              <input
-                type="number"
-                min={0}
-                max={40}
-                value={ratePercent}
-                onChange={(e) => setRateDraft(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] px-3.5 rounded-lg border border-[#DEE5E1] bg-white text-sm font-semibold text-[#06281F] focus:outline-none focus:border-[#006A62]"
-              />
-            </label>
-            <label className="block">
-              <span className="font-medium text-[#06281F]">Accrual trigger event</span>
-              <select
-                value={triggerRule}
-                onChange={(e) => setTriggerDraft(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] px-3.5 rounded-lg border border-[#DEE5E1] bg-white text-sm font-medium text-[#06281F] focus:outline-none focus:border-[#006A62]"
-              >
-                <option value="RESIDENT_CHECKED_IN">Resident checked in (verified stay)</option>
-                <option value="BOOKING_CONFIRMED">Booking payment confirmed</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <label className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] text-[#06281F] font-medium cursor-pointer">
-              <input
-                type="checkbox"
-                checked={exemptRecurring}
-                onChange={(e) => setExemptDraft(e.target.checked)}
-                className="w-4 h-4 accent-[#006A62]"
-              />
-              Recurring monthly rent stays non-commissionable (1st month acquisition only)
-            </label>
-            <label className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-[#06281F] font-medium cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoReverseRefund}
-                onChange={(e) => setReverseDraft(e.target.checked)}
-                className="w-4 h-4 accent-[#006A62]"
-              />
-              Automatically reverse or adjust commission on approved cancellations &amp; refunds
-            </label>
-          </div>
-
-          <button
-            type="submit"
-            disabled={saveMut.isPending}
-            className="min-h-[44px] px-5 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
-          >
-            {saveMut.isPending ? 'Saving...' : 'Save commission rules'}
-          </button>
-        </form>
-
-        <div className="lg:col-span-5 bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading font-semibold text-base text-[#06281F] flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-[#008B80]" /> Commission calculator
-            </h2>
-            <AdminStatusBadge tone="warning">Illustrative</AdminStatusBadge>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            <label className="block">
-              <span className="font-medium text-[#52655F]">First-month eligible rent (₹)</span>
-              <input
-                type="number"
-                value={sampleRentRupees}
-                onChange={(e) => setSampleRentRupees(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] px-3.5 rounded-lg border border-[#DEE5E1] font-semibold text-sm text-[#06281F] tabular-nums"
-              />
-            </label>
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1]">
-              <span className="text-[#52655F]">Commission percentage</span>
-              <span className="font-semibold text-[#06281F] tabular-nums">{ratePercent}%</span>
-            </div>
-            <div className="p-4 rounded-2xl bg-[#06281F] border border-[#153D32] text-white flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] text-[#C4DDD6]">Hostelzzz commission</div>
-                <div className="font-heading text-2xl font-bold text-[#02D8B4] tabular-nums">
-                  ₹{calculatedCommission.toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[11px] text-[#C4DDD6]">Owner balance</div>
-                <div className="font-heading text-base font-semibold tabular-nums">
-                  ₹{ownerNet.toLocaleString('en-IN')}
-                </div>
-              </div>
-            </div>
-            <p className="text-[11px] text-[#52655F] leading-relaxed">
-              Recurring monthly rent is excluded by default. Changes apply to future attributed bookings.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function AdminFinanceDashboardPage() {
   const [period, setPeriod] = useState('MONTHLY');
   const [city, setCity] = useState('');
@@ -689,7 +492,7 @@ export function AdminFinanceDashboardPage() {
             <Landmark className="w-5 h-5 text-[#006A62]" /> Platform finance
           </h1>
           <p className="text-xs text-[#52655F] mt-0.5">
-            Subscription revenue, first-month commissions, AutoPay health, and owner breakdown.
+            Real plan revenue, paying vs free-period owners, AutoPay health, and platform expenses.
           </p>
         </div>
 
@@ -712,14 +515,14 @@ export function AdminFinanceDashboardPage() {
           </label>
           <button
             type="button"
-            onClick={() => adminService.downloadExport('commissions', 'csv')}
+            onClick={() => adminService.downloadExport('subscriptions', 'csv')}
             className="min-h-[38px] px-3.5 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
           <button
             type="button"
-            onClick={() => adminService.downloadExport('commissions', 'xlsx')}
+            onClick={() => adminService.downloadExport('subscriptions', 'xlsx')}
             className="min-h-[38px] px-3.5 rounded-full bg-[#06281F] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Excel
@@ -752,14 +555,11 @@ export function AdminFinanceDashboardPage() {
           <Link to="/admin/plans" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
             Plans &amp; pricing
           </Link>
-          <Link to="/admin/commission-settings" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
-            Commission rules
+          <Link to="/admin/subscriptions" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
+            Owner subscriptions
           </Link>
-          <Link to="/admin/commissions" className="min-h-[34px] px-3 rounded-full bg-white border border-[#DEE5E1] text-[#06281F] font-medium inline-flex items-center hover:bg-[#E6F7F2]">
-            Commissions
-          </Link>
-          <Link to="/admin/settlements" className="min-h-[34px] px-3 rounded-full bg-[#E6F7F2] text-[#006A62] font-semibold inline-flex items-center">
-            Settlements →
+          <Link to="/admin/expenses" className="min-h-[34px] px-3 rounded-full bg-[#E6F7F2] text-[#006A62] font-semibold inline-flex items-center">
+            Expenses &amp; profit →
           </Link>
         </div>
       </div>
@@ -769,7 +569,7 @@ export function AdminFinanceDashboardPage() {
         <div className="flex items-start gap-2.5 text-[#06281F]">
           <ShieldCheck className="w-5 h-5 text-[#006A62] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            Hostelzzz revenue reflects owner subscriptions and eligible first-month commissions only. Owner rent and deposits ({formatINR(summary.ownerCollectedRentNotePaise)} logged) are the owner&apos;s money and are not counted here.
+            Hostelzzz revenue reflects real owner subscription collections only (no commissions, no free-trial estimates). Owner rent and deposits ({formatINR(summary.ownerCollectedRentNotePaise)} logged) are the owner&apos;s money and are not counted here.
           </p>
         </div>
       </div>
@@ -777,21 +577,24 @@ export function AdminFinanceDashboardPage() {
       {/* Hero Billing Summary Card */}
       <section className="bg-[#06281F] text-white rounded-2xl p-5 border border-[#153D32] grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <div className="text-xs text-[#C4DDD6]">Total platform revenue</div>
+          <div className="text-xs text-[#C4DDD6]">Plan money collected</div>
           <div className="font-heading text-3xl font-bold text-white mt-1 tabular-nums">
-            {formatINR(summary.totalPlatformRevenuePaise)}
+            {formatINR(summary.subscriptionRevenuePaise)}
           </div>
           <div className="text-xs text-[#02D8B4] mt-1 tabular-nums">
-            Subscriptions: {formatINR(summary.subscriptionRevenuePaise)} · Commissions: {formatINR(summary.commissionRevenuePaise)}
+            Expenses: {formatINR(summary.platformExpensesTotalPaise || 0)} · Profit:{' '}
+            {(summary.netProfitPaise ?? 0) < 0
+              ? `−${formatINR(Math.abs(summary.netProfitPaise || 0))}`
+              : formatINR(summary.netProfitPaise || 0)}
           </div>
         </div>
         <div className="sm:border-l sm:border-[#31574B] sm:pl-5 flex flex-col justify-center">
-          <div className="text-xs text-[#C4DDD6]">Committed monthly (active plans)</div>
+          <div className="text-xs text-[#C4DDD6]">Committed monthly (paying owners only)</div>
           <div className="font-heading text-2xl font-bold text-[#02D8B4] mt-1 tabular-nums">
             {formatINR(summary.committedMonthlyPaise)} <span className="text-xs font-normal text-[#C4DDD6]">+ tax / mo</span>
           </div>
           <div className="text-xs text-[#C4DDD6] mt-1 tabular-nums">
-            Pending commissions: {formatINR(summary.pendingCommissionsPaise)}
+            Paying: {summary.payingOwnersCount ?? 0} · On free period: {summary.freePeriodOwnersCount ?? 0}
           </div>
         </div>
       </section>
@@ -799,13 +602,13 @@ export function AdminFinanceDashboardPage() {
       {/* 4-Metric Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4">
-          <div className="text-xs text-[#52655F]">Collected</div>
+          <div className="text-xs text-[#52655F]">Plan revenue collected</div>
           <div className="font-heading text-xl font-bold text-[#06281F] mt-1 tabular-nums">
             {formatINR(summary.completedCollectionsPaise)}
           </div>
         </div>
         <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4">
-          <div className="text-xs text-[#52655F]">AutoPay set up</div>
+          <div className="text-xs text-[#52655F]">AutoPay active</div>
           <div className="font-heading text-xl font-bold text-[#006A62] mt-1 tabular-nums">
             {summary.autopayActiveCount ?? 0} of {summary.paidOwnersCount ?? 0}
           </div>
@@ -817,9 +620,9 @@ export function AdminFinanceDashboardPage() {
           </div>
         </div>
         <div className="bg-white border border-[#DEE5E1] rounded-2xl p-4">
-          <div className="text-xs text-[#52655F]">Refunds</div>
+          <div className="text-xs text-[#52655F]">Platform expenses</div>
           <div className="font-heading text-xl font-bold text-[#06281F] mt-1 tabular-nums">
-            {formatINR(summary.refundAdjustmentsPaise)}
+            {formatINR(summary.platformExpensesTotalPaise || 0)}
           </div>
         </div>
       </div>
@@ -855,8 +658,8 @@ export function AdminFinanceDashboardPage() {
                 <YAxis tick={{ fontSize: 11, fill: '#52655F' }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="subscriptionRupees" name="Subscriptions (₹)" fill="#06281F" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="commissionRupees" name="Commissions (₹)" fill="#006A62" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="planRevenueRupees" name="Plan collected (₹)" fill="#006A62" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="expensesRupees" name="Expenses (₹)" fill="#06281F" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -955,9 +758,8 @@ export function AdminFinanceDashboardPage() {
               <tr>
                 <th className="p-3.5 font-medium">Owner organisation</th>
                 <th className="p-3.5 font-medium">City</th>
-                <th className="p-3.5 font-medium">Subscriptions</th>
-                <th className="p-3.5 font-medium">Commissions</th>
-                <th className="p-3.5 font-medium">Total value</th>
+                <th className="p-3.5 font-medium">Plan</th>
+                <th className="p-3.5 font-medium">Plan collected</th>
                 <th className="p-3.5 font-medium text-right">AutoPay</th>
               </tr>
             </thead>
@@ -973,14 +775,18 @@ export function AdminFinanceDashboardPage() {
                     </Link>
                   </td>
                   <td className="p-3.5 text-[#52655F]">{o.city}</td>
-                  <td className="p-3.5 tabular-nums">{formatINR(o.subscriptionPaise)}</td>
-                  <td className="p-3.5 tabular-nums text-[#006A62] font-medium">{formatINR(o.commissionPaise)}</td>
-                  <td className="p-3.5 tabular-nums font-semibold text-[#06281F]">{formatINR(o.totalPlatformRevenuePaise)}</td>
+                  <td className="p-3.5">
+                    {o.planLabel}
+                    {o.inFreePeriod ? ' (Free period)' : ''}
+                  </td>
+                  <td className="p-3.5 tabular-nums font-semibold text-[#006A62]">
+                    {formatINR(o.subscriptionPaise)}
+                  </td>
                   <td className="p-3.5 text-right">
                     <AdminStatusBadge
                       tone={o.autopayStatus === 'SET_UP' ? 'mint' : o.autopayStatus === 'FAILED' ? 'error' : 'warning'}
                     >
-                      {o.autopayStatus === 'SET_UP' ? 'Set up' : o.autopayStatus === 'FAILED' ? 'Failed' : 'Missing'}
+                      {o.autopayStatus === 'SET_UP' ? 'Active' : o.autopayStatus === 'FAILED' ? 'Failed' : 'Pending'}
                     </AdminStatusBadge>
                   </td>
                 </tr>

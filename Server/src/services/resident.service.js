@@ -27,12 +27,13 @@ import { BED_STATUS, BOOKING_STATUS, COMPLAINT_STATUS, ROLES } from '../constant
 import { badRequest, conflict, forbidden, notFound } from '../utils/ApiError.js';
 import { generateReference } from '../utils/security.js';
 import { notifyUser, notifyUsers } from './notification.service.js';
-import { emitToInventory, emitToOrganization, emitToResidentProperty, emitToUser } from '../config/socket.js';
+import { emitToInventory, emitToOrganization, emitToProperty, emitToResidentProperty, emitToUser } from '../config/socket.js';
+import { getEffectivePropertySubscription } from '../middleware/subscription.middleware.js';
 
 export async function getResidentStaysOverview(userId) {
   const [stays, upcomingBookings] = await Promise.all([
     Stay.find({ user: userId })
-      .populate('property', 'name slug city locality addressLine images hasWifi hasFood houseRules noticePeriodDays emergencyContacts contactPhoneMasked')
+      .populate('property', 'name slug city locality addressLine images hasWifi hasFood houseRules noticePeriodDays emergencyContacts contactPhoneMasked communityEnabled')
       .populate('building', 'name code')
       .populate('floor', 'label floorNumber')
       .populate('room', 'roomNumber sharingType isAc hasAttachedBath')
@@ -56,21 +57,28 @@ export async function getResidentStaysOverview(userId) {
   let activeStayDetails = null;
   if (currentStays.length > 0) {
     const primary = currentStays[0];
+    const staySub = await getEffectivePropertySubscription(primary.organization, primary.property._id);
+    const eliteEnabled = Boolean(staySub?.plan?.entitlements?.myStay);
+    const currentPlanCode = staySub?.plan?.code || 'START';
+    const currentPlanName = staySub?.plan?.name || 'Start';
+
     const [privateProp, policy, deposit, openInvoices, checkoutNotice, announcements] = await Promise.all([
       Property.findById(primary.property._id).select('+wifiDetails.password +contactPhonePrivate').lean(),
       PropertyPolicy.findOne({ property: primary.property._id }).lean(),
       Deposit.findOne({ stay: primary._id }).lean(),
       RentInvoice.find({ stay: primary._id }).sort({ dueDate: -1 }).limit(6).lean(),
       CheckoutNotice.findOne({ stay: primary._id, status: { $in: ['SUBMITTED', 'APPROVED'] } }).lean(),
-      Announcement.find({
-        organization: primary.organization,
-        $or: [{ property: primary.property._id }, { property: null }],
-        audience: { $in: ['RESIDENTS', 'ALL'] },
-        status: { $nin: ['DRAFT', 'SCHEDULED'] },
-      })
-        .sort({ isPinned: -1, createdAt: -1 })
-        .limit(10)
-        .lean(),
+      eliteEnabled
+        ? Announcement.find({
+            organization: primary.organization,
+            $or: [{ property: primary.property._id }, { property: null }],
+            audience: { $in: ['RESIDENTS', 'ALL'] },
+            status: { $nin: ['DRAFT', 'SCHEDULED'] },
+          })
+            .sort({ isPinned: -1, createdAt: -1 })
+            .limit(10)
+            .lean()
+        : Promise.resolve([]),
     ]);
 
     const outstandingDuesPaise = openInvoices
@@ -82,6 +90,44 @@ export async function getResidentStaysOverview(userId) {
       Math.ceil((new Date(primary.expectedCheckoutDate).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
     );
 
+    let communityChannel = null;
+    if (eliteEnabled) {
+      const groupConv = await Conversation.findOne({
+        property: primary.property._id,
+        type: 'PROPERTY_GROUP',
+      }).lean();
+      if (groupConv) {
+        const [totalPosts, pinnedCount, recentPosts] = await Promise.all([
+          Message.countDocuments({ conversation: groupConv._id, isHiddenByModeration: false }),
+          Message.countDocuments({ conversation: groupConv._id, isHiddenByModeration: false, isPinned: true }),
+          Message.find({ conversation: groupConv._id, isHiddenByModeration: false })
+            .populate('sender', 'fullName avatarUrl roles')
+            .sort({ isPinned: -1, pinnedAt: -1, createdAt: -1 })
+            .limit(5)
+            .lean(),
+        ]);
+        communityChannel = {
+          conversationId: groupConv._id,
+          communityEnabled: primary.property?.communityEnabled !== false,
+          totalPosts,
+          pinnedCount,
+          recentPosts,
+        };
+      } else {
+        communityChannel = {
+          conversationId: null,
+          communityEnabled: primary.property?.communityEnabled !== false,
+          totalPosts: 0,
+          pinnedCount: 0,
+          recentPosts: [],
+        };
+      }
+    }
+
+    const myStayLockedMessage = eliteEnabled
+      ? ''
+      : `${primary.property?.name || 'Your hostel'} is currently on the ${currentPlanName} plan. My Stay features (food menu, Wi-Fi, announcements, complaints, and hostel community channel) are available on the Elite plan.`;
+
     activeStayDetails = {
       ...primary,
       remainingDays,
@@ -89,10 +135,15 @@ export async function getResidentStaysOverview(userId) {
       deposit,
       policy,
       checkoutNotice,
-      announcements,
+      announcements: eliteEnabled ? announcements : [],
       recentInvoices: openInvoices,
-      wifiCredentials: privateProp?.wifiDetails || null,
+      wifiCredentials: eliteEnabled ? (privateProp?.wifiDetails || null) : null,
       hostContactPhone: privateProp?.contactPhonePrivate || primary.property.contactPhoneMasked || '',
+      eliteEnabled,
+      currentPlanCode,
+      currentPlanName,
+      myStayLockedMessage,
+      communityChannel,
     };
   }
 
@@ -493,37 +544,182 @@ export async function getCommunityDashboard(stay, userId) {
   };
 }
 
-export async function getConversationMessages(stay, userId, conversationId) {
-  const conv = await Conversation.findOne({
-    _id: conversationId,
-    property: stay.property._id,
-    participants: userId,
+export async function ensurePropertyChannel(organizationId, propertyId, propertyName = 'Hostel') {
+  let conv = await Conversation.findOne({
+    property: propertyId,
+    type: 'PROPERTY_GROUP',
   });
-  if (!conv) throw notFound('Conversation not found');
+  if (!conv) {
+    conv = await Conversation.create({
+      organization: organizationId,
+      property: propertyId,
+      type: 'PROPERTY_GROUP',
+      title: `${propertyName} Residents Channel`,
+      participants: [],
+      isActive: true,
+    });
+  }
+  return conv;
+}
 
-  const messages = await Message.find({
+export async function getHostelChannelForResident(stay, userId, requestedPropertyId = null) {
+  const stayPropId = stay.property?._id || stay.property;
+  if (requestedPropertyId && String(requestedPropertyId) !== String(stayPropId)) {
+    throw forbidden('You can only access the community channel of your current hostel', 'OTHER_HOSTEL_FORBIDDEN');
+  }
+
+  const prop = await Property.findById(stayPropId).select('name communityEnabled organization').lean();
+  const conv = await ensurePropertyChannel(stay.organization, stayPropId, prop?.name || stay.property?.name || 'Hostel');
+  if (!conv.participants.some((p) => String(p) === String(userId))) {
+    conv.participants.push(userId);
+    await conv.save();
+  }
+
+  const posts = await Message.find({
     conversation: conv._id,
     isHiddenByModeration: false,
   })
-    .populate('sender', 'fullName avatarUrl')
-    .sort({ createdAt: 1 })
+    .populate('sender', 'fullName avatarUrl roles')
+    .sort({ isPinned: -1, pinnedAt: -1, createdAt: 1 })
     .limit(100)
     .lean();
 
-  return { conversation: conv, messages };
+  return {
+    conversationId: conv._id,
+    propertyId: stayPropId,
+    propertyName: prop?.name || stay.property?.name || 'Hostel',
+    communityEnabled: prop?.communityEnabled !== false,
+    posts,
+  };
+}
+
+export async function postToHostelChannelForResident(stay, userId, body, requestedPropertyId = null) {
+  const stayPropId = stay.property?._id || stay.property;
+  if (requestedPropertyId && String(requestedPropertyId) !== String(stayPropId)) {
+    throw forbidden('You can only post to the community channel of your current hostel', 'OTHER_HOSTEL_FORBIDDEN');
+  }
+  const cleanBody = String(body || '').trim();
+  if (!cleanBody) {
+    throw badRequest('Message text is required');
+  }
+  if (cleanBody.length > 2000) {
+    throw badRequest('Message must be 2000 characters or fewer');
+  }
+
+  const prop = await Property.findById(stayPropId).select('name communityEnabled organization').lean();
+  if (prop && prop.communityEnabled === false) {
+    throw forbidden('Community channel is currently paused by the hostel owner', 'COMMUNITY_DISABLED');
+  }
+
+  const conv = await ensurePropertyChannel(stay.organization, stayPropId, prop?.name || stay.property?.name || 'Hostel');
+  if (!conv.participants.some((p) => String(p) === String(userId))) {
+    conv.participants.push(userId);
+  }
+
+  const msg = await Message.create({
+    conversation: conv._id,
+    property: stayPropId,
+    sender: userId,
+    authorRole: 'RESIDENT',
+    body: cleanBody,
+    readBy: [userId],
+  });
+
+  conv.lastMessageAt = new Date();
+  conv.lastMessagePreview = cleanBody.slice(0, 120);
+  await conv.save();
+
+  const populated = await Message.findById(msg._id).populate('sender', 'fullName avatarUrl roles').lean();
+  const payload = { conversationId: conv._id.toString(), propertyId: stayPropId.toString(), message: populated };
+  emitToResidentProperty(stayPropId.toString(), 'community:message', payload);
+  emitToOrganization(stay.organization.toString(), 'community:message', payload);
+  emitToProperty(stayPropId.toString(), 'community:message', payload);
+
+  return populated;
+}
+
+export async function reportHostelChannelPost(stay, userId, messageId, reason) {
+  const stayPropId = stay.property?._id || stay.property;
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason) {
+    throw badRequest('Please provide a reason for reporting this post');
+  }
+  const msg = await Message.findById(messageId);
+  if (!msg) throw notFound('Post not found');
+  if (String(msg.property) !== String(stayPropId)) {
+    throw forbidden('You cannot report messages from another hostel', 'OTHER_HOSTEL_FORBIDDEN');
+  }
+
+  msg.isFlagged = true;
+  await msg.save();
+
+  const report = await MessageReport.create({
+    message: msg._id,
+    conversation: msg.conversation,
+    property: stayPropId,
+    reportedBy: userId,
+    reason: cleanReason,
+  });
+
+  const staff = await OrganizationMembership.find({
+    organization: stay.organization,
+    status: 'ACTIVE',
+    role: { $in: [ROLES.OWNER, ROLES.PROPERTY_MANAGER, ROLES.WARDEN] },
+  })
+    .select('user')
+    .lean();
+
+  await notifyUsers(
+    staff.map((s) => s.user),
+    {
+      organizationId: stay.organization,
+      propertyId: stayPropId,
+      type: 'COMMUNITY',
+      title: 'Community Post Reported',
+      message: `A post in your hostel channel was reported: ${cleanReason.slice(0, 120)}`,
+      actionUrl: '/owner/community',
+    }
+  );
+
+  return report;
+}
+
+export async function getConversationMessages(stay, userId, conversationId) {
+  const existingConv = await Conversation.findById(conversationId);
+  if (!existingConv) throw notFound('Conversation not found');
+  if (String(existingConv.property) !== String(stay.property._id)) {
+    throw forbidden('You cannot access conversations from another hostel', 'OTHER_HOSTEL_FORBIDDEN');
+  }
+  const isParticipant = existingConv.participants.some((p) => String(p) === String(userId));
+  if (!isParticipant && existingConv.type !== 'PROPERTY_GROUP') {
+    throw forbidden('You are not a participant in this conversation', 'OTHER_HOSTEL_FORBIDDEN');
+  }
+
+  const messages = await Message.find({
+    conversation: existingConv._id,
+    isHiddenByModeration: false,
+  })
+    .populate('sender', 'fullName avatarUrl roles')
+    .sort({ isPinned: -1, pinnedAt: -1, createdAt: 1 })
+    .limit(100)
+    .lean();
+
+  return { conversation: existingConv, messages };
 }
 
 export async function sendCommunityMessage(stay, userId, conversationId, body) {
   if (!stay.communityOptIn) {
     throw forbidden('Community messaging is disabled in your stay preferences');
   }
-  const conv = await Conversation.findOne({
-    _id: conversationId,
-    property: stay.property._id,
-    participants: userId,
-    isActive: true,
-  });
-  if (!conv) throw notFound('Conversation not found');
+  const conv = await Conversation.findById(conversationId);
+  if (!conv || !conv.isActive) throw notFound('Conversation not found');
+  if (String(conv.property) !== String(stay.property._id)) {
+    throw forbidden('You cannot access conversations from another hostel', 'OTHER_HOSTEL_FORBIDDEN');
+  }
+  const isParticipant = conv.participants.some((p) => String(p) === String(userId));
+  if (!isParticipant) {
+    throw forbidden('You are not a participant in this conversation', 'OTHER_HOSTEL_FORBIDDEN');
+  }
 
   const blocked = (conv.blockedPairs || []).some(
     (b) => b.blocker.toString() === userId.toString() || b.blocked.toString() === userId.toString()
@@ -536,6 +732,7 @@ export async function sendCommunityMessage(stay, userId, conversationId, body) {
     conversation: conv._id,
     property: stay.property._id,
     sender: userId,
+    authorRole: 'RESIDENT',
     body,
     readBy: [userId],
   });
@@ -544,7 +741,7 @@ export async function sendCommunityMessage(stay, userId, conversationId, body) {
   conv.lastMessagePreview = body.slice(0, 120);
   await conv.save();
 
-  const populated = await Message.findById(msg._id).populate('sender', 'fullName avatarUrl').lean();
+  const populated = await Message.findById(msg._id).populate('sender', 'fullName avatarUrl roles').lean();
   const payload = { conversationId: conv._id.toString(), message: populated };
   if (conv.type === 'DIRECT') {
     for (const participantId of conv.participants || []) {
@@ -592,8 +789,11 @@ export async function startDirectCommunityChat(stay, userId, peerUserId) {
 }
 
 export async function reportCommunityMessage(stay, userId, messageId, reason) {
-  const msg = await Message.findOne({ _id: messageId, property: stay.property._id });
+  const msg = await Message.findById(messageId);
   if (!msg) throw notFound('Message not found');
+  if (String(msg.property) !== String(stay.property._id)) {
+    throw forbidden('You cannot report messages from another hostel', 'OTHER_HOSTEL_FORBIDDEN');
+  }
   const conv = await Conversation.findOne({
     _id: msg.conversation,
     property: stay.property._id,

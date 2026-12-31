@@ -40,11 +40,6 @@ export function AdminOwnersPage() {
   const [stage, setStage] = useState('all');
   const inspectIdParam = searchParams.get('inspect');
   const [inspectOverride, setInspectOrg] = useState(null);
-  const inspectOrg =
-    inspectOverride ||
-    (inspectIdParam && q.data?.items?.length
-      ? q.data.items.find((o) => o._id === inspectIdParam) || null
-      : null);
   const [actionsOrg, setActionsOrg] = useState(null);
   const [messageOrg, setMessageOrg] = useState(null);
   const [messageText, setMessageText] = useState('');
@@ -54,6 +49,12 @@ export function AdminOwnersPage() {
     queryKey: ['admin', 'resource', 'owners'],
     queryFn: () => adminService.listResource('owners'),
   });
+
+  const inspectOrg =
+    inspectOverride ||
+    (inspectIdParam && q.data?.items?.length
+      ? q.data.items.find((o) => o._id === inspectIdParam) || null
+      : null);
 
   const detailQ = useQuery({
     queryKey: ['admin', 'owner-detail', inspectOrg?._id],
@@ -341,14 +342,9 @@ export function AdminOwnersPage() {
                 </div>
               </div>
               <div className="p-3 rounded-xl border border-[#DEE5E1]">
-                <div className="text-[#52655F]">Commissions</div>
-                <div className="font-heading text-base font-bold text-[#06281F] tabular-nums">
-                  {formatINR(
-                    (detailQ.data?.commissions || []).reduce(
-                      (a, c) => a + (c.netCommissionPaise || 0),
-                      0
-                    )
-                  )}
+                <div className="text-[#52655F]">KYC status</div>
+                <div className="font-heading text-base font-bold text-[#06281F]">
+                  {detailQ.data?.organization?.verificationStatus || inspectOrg.verificationStatus || 'PENDING'}
                 </div>
               </div>
             </div>
@@ -877,7 +873,12 @@ export function AdminPropertiesPage() {
                   {p.planName || 'Free'}
                 </span>
                 <span>
-                  {p.occupiedBeds ?? 0}/{p.totalBeds ?? 0} beds
+                  {p.bedCounts?.total ?? p.totalBeds ?? 0} total ·{' '}
+                  {p.bedCounts?.occupied ?? p.occupiedBeds ?? 0} occ ·{' '}
+                  {p.bedCounts?.booked ?? 0} booked ·{' '}
+                  {p.bedCounts?.onHold ?? 0} hold ·{' '}
+                  {p.bedCounts?.vacant ?? p.availableBeds ?? 0} vac ·{' '}
+                  {p.bedCounts?.blocked ?? 0} blk
                 </span>
                 <span>from {formatINR(p.startingRentPaise)}</span>
                 <span>{p.leadsCount ?? 0} leads</span>
@@ -972,19 +973,15 @@ export function AdminPropertiesPage() {
               {inspectProp.hasCctv && <AdminStatusBadge tone="mint">CCTV</AdminStatusBadge>}
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  propMut.mutate({
-                    id: inspectProp._id,
-                    payload: { isVerified: true, verificationStatus: 'APPROVED', isPublished: true },
-                  });
-                  setInspectProp(null);
-                }}
-                className="min-h-[44px] rounded-lg bg-[#006A62] text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" /> Approve &amp; publish
-              </button>
+              {!(inspectProp.isVerified && inspectProp.isPublished) && (
+                <Link
+                  to="/admin/verifications"
+                  onClick={() => setInspectProp(null)}
+                  className="min-h-[44px] rounded-lg bg-[#006A62] text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Verify in queue
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => {

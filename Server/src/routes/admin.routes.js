@@ -4,21 +4,25 @@ import {
   adminContentListCtrl,
   adminCreateCatalogCtrl,
   adminCreateLeadCtrl,
+  adminCreatePlatformExpenseCtrl,
   adminCreateSettlementCtrl,
   adminCreateTeamCtrl,
   adminCustomerDetailsCtrl,
+  adminDeletePlatformExpenseCtrl,
   adminDirectNoticeCtrl,
   adminExportReportCtrl,
   adminFinanceCtrl,
   adminGenerateCommissionInvoiceCtrl,
   adminInventoryCtrl,
   adminLeadsListCtrl,
+  adminLiveComplianceAuditCtrl,
   adminModerateReviewCtrl,
   adminModerationDecideCtrl,
   adminModerationListCtrl,
   adminNotificationsListCtrl,
   adminOrganizationDetailsCtrl,
   adminOverviewCtrl,
+  adminPlatformExpensesListCtrl,
   adminResetUserSessionsCtrl,
   adminResourceListCtrl,
   adminRolesListCtrl,
@@ -33,6 +37,7 @@ import {
   adminUpdateLeadCtrl,
   adminUpdateOrganizationStatusCtrl,
   adminUpdatePlanCtrl,
+  adminUpdatePlatformExpenseCtrl,
   adminUpdatePropertyStatusCtrl,
   adminUpdateResidentAccessCtrl,
   adminUpdateSettlementCtrl,
@@ -46,13 +51,32 @@ import {
 } from '../controllers/admin.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { requireRoles } from '../middleware/role.middleware.js';
-import { PLATFORM_ROLES, ROLES } from '../constants/index.js';
+import { PLATFORM_ROLES, ROLE_PERMISSIONS, ROLES } from '../constants/index.js';
+import { forbidden } from '../utils/ApiError.js';
 
 const router = Router();
 const adminGuard = [requireAuth, requireRoles(...PLATFORM_ROLES)];
 
+function requireAdminPerm(permission) {
+  return (req, res, next) => {
+    const roles = req.user?.roles || [];
+    const allowed = roles.some((role) => {
+      const perms = ROLE_PERMISSIONS[role] || [];
+      return perms.includes('*') || perms.includes(permission);
+    });
+    if (!allowed) {
+      return next(forbidden(`Missing permission: ${permission}`));
+    }
+    return next();
+  };
+}
+
 router.get('/admin/overview', ...adminGuard, adminOverviewCtrl);
 router.get('/admin/finance', ...adminGuard, adminFinanceCtrl);
+router.get('/admin/platform-expenses', ...adminGuard, requireAdminPerm('admin:expenses'), adminPlatformExpensesListCtrl);
+router.post('/admin/platform-expenses', ...adminGuard, requireAdminPerm('admin:expenses'), adminCreatePlatformExpenseCtrl);
+router.patch('/admin/platform-expenses/:expenseId', ...adminGuard, requireAdminPerm('admin:expenses'), adminUpdatePlatformExpenseCtrl);
+router.delete('/admin/platform-expenses/:expenseId', ...adminGuard, requireAdminPerm('admin:expenses'), adminDeletePlatformExpenseCtrl);
 router.get('/admin/inventory', ...adminGuard, adminInventoryCtrl);
 router.get('/admin/customers/:userId/details', ...adminGuard, adminCustomerDetailsCtrl);
 router.get('/admin/organizations/:organizationId/details', ...adminGuard, adminOrganizationDetailsCtrl);
@@ -72,9 +96,10 @@ router.patch('/admin/content/:pageId', ...adminGuard, adminUpdateContentCtrl);
 router.get('/admin/resources/:resource', ...adminGuard, adminResourceListCtrl);
 router.get('/admin/reports/:resource', ...adminGuard, adminExportReportCtrl);
 
-router.post('/admin/verifications/:verificationId/decide', ...adminGuard, adminVerifyPropertyCtrl);
+router.post('/admin/verifications/:verificationId/decide', ...adminGuard, requireAdminPerm('admin:verifications'), adminVerifyPropertyCtrl);
 router.patch('/admin/organizations/:organizationId', ...adminGuard, adminUpdateOrganizationStatusCtrl);
 router.patch('/admin/brands/:brandId', ...adminGuard, adminUpdateBrandCtrl);
+router.get('/admin/properties/compliance-audit', ...adminGuard, adminLiveComplianceAuditCtrl);
 router.patch('/admin/properties/:propertyId', ...adminGuard, adminUpdatePropertyStatusCtrl);
 router.patch('/admin/residents/:residentId/access', ...adminGuard, adminUpdateResidentAccessCtrl);
 router.patch('/admin/users/:userId/status', ...adminGuard, adminSuspendUserCtrl);
@@ -83,9 +108,9 @@ router.post('/admin/notify', ...adminGuard, adminDirectNoticeCtrl);
 router.post('/admin/audit-action', ...adminGuard, adminAuditActionCtrl);
 router.post('/admin/catalog/:kind', ...adminGuard, adminCreateCatalogCtrl);
 router.patch('/admin/catalog/:kind/:id', ...adminGuard, adminUpdateCatalogCtrl);
-router.patch('/admin/plans/:planId', ...adminGuard, adminUpdatePlanCtrl);
+router.patch('/admin/plans/:planId', ...adminGuard, requireAdminPerm('admin:plans'), adminUpdatePlanCtrl);
 router.patch('/admin/bookings/:bookingId', ...adminGuard, adminUpdateBookingCtrl);
-router.patch('/admin/subscriptions/:subscriptionId', ...adminGuard, adminUpdateSubscriptionCtrl);
+router.patch('/admin/subscriptions/:subscriptionId', ...adminGuard, requireAdminPerm('admin:subscriptions'), adminUpdateSubscriptionCtrl);
 router.patch('/admin/commissions/:commissionId', ...adminGuard, adminUpdateCommissionCtrl);
 router.patch('/admin/transactions/:transactionId', ...adminGuard, adminUpdateTransactionCtrl);
 router.post('/admin/commissions/invoice', ...adminGuard, adminGenerateCommissionInvoiceCtrl);

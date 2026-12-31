@@ -1,33 +1,43 @@
 import Bed from '../models/Bed.js';
 import Property from '../models/Property.js';
-import { BED_STATUS } from '../constants/index.js';
+import { summarizeBedCounts } from '../utils/bedCounts.js';
 
 export async function syncPropertyBedCounts(propertyId, session = null) {
   const queryOpts = session ? { session } : {};
-  const [totalBedsCount, availableBedsCount] = await Promise.all([
-    Bed.countDocuments({ property: propertyId }).session(session || null),
-    Bed.countDocuments({
-      property: propertyId,
-      status: BED_STATUS.AVAILABLE,
-    }).session(session || null),
-  ]);
-
-  const minRentBed = await Bed.findOne({ property: propertyId })
-    .sort({ monthlyRentPaise: 1 })
-    .select('monthlyRentPaise')
+  const beds = await Bed.find({ property: propertyId })
+    .select('status monthlyRentPaise')
     .session(session || null)
     .lean();
 
+  const existingProp = await Property.findById(propertyId)
+    .select('totalBedsCount availableBedsCount')
+    .session(session || null)
+    .lean();
+
+  const bc = summarizeBedCounts(beds, existingProp);
+  const minRentBed = beds
+    .filter((b) => Number(b.monthlyRentPaise || 0) > 0)
+    .sort((a, b) => a.monthlyRentPaise - b.monthlyRentPaise)[0];
+
   const update = {
-    totalBedsCount,
-    availableBedsCount,
+    bedCounts: {
+      occupied: bc.occupied,
+      booked: bc.booked,
+      onHold: bc.onHold,
+      vacant: bc.vacant,
+      blocked: bc.blocked,
+    },
   };
+  if (beds.length > 0) {
+    update.totalBedsCount = bc.total;
+    update.availableBedsCount = bc.vacant;
+  }
   if (minRentBed && minRentBed.monthlyRentPaise > 0) {
     update.startingRentPaise = minRentBed.monthlyRentPaise;
   }
 
   await Property.findByIdAndUpdate(propertyId, { $set: update }, queryOpts);
-  return update;
+  return { ...update, bedCounts: bc };
 }
 
 export async function findPublicProperties({ filter, sortObj, skip, limit }) {

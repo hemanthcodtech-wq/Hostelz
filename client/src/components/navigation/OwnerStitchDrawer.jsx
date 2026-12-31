@@ -32,6 +32,7 @@ export default function OwnerStitchDrawer({
   onSelectProperty,
   subscriptionPlanName = 'Owner Plan',
   subscriptionMeta = '',
+  nextPlanCode = null,
   badges = {},
   portalSwitches = [],
   sections = [],
@@ -209,10 +210,28 @@ export default function OwnerStitchDrawer({
                       onClick={() => goTo('/owner/subscription')}
                       className="text-xs font-medium text-[#006A62] hover:underline shrink-0 cursor-pointer py-1"
                     >
-                      Manage →
+                      {nextPlanCode ? `Upgrade to ${nextPlanCode.charAt(0) + nextPlanCode.slice(1).toLowerCase()} →` : 'Manage →'}
                     </button>
                   </div>
                 </section>
+
+                {nextPlanCode && (
+                  <button
+                    type="button"
+                    onClick={() => goTo('/owner/subscription')}
+                    className="w-full rounded-xl bg-[#06281F] text-white p-3.5 flex items-center justify-between gap-2 text-left hover:opacity-95 transition cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase tracking-wider text-[#02D8B4] font-semibold block">
+                        Unlock more tools
+                      </span>
+                      <span className="font-heading text-sm font-semibold block truncate">
+                        Upgrade to {nextPlanCode.charAt(0) + nextPlanCode.slice(1).toLowerCase()}
+                      </span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[#02D8B4] shrink-0" />
+                  </button>
+                )}
 
                 {/* Grouped Navigation Modules */}
                 <nav aria-label="Owner modules" className="flex flex-col gap-4">

@@ -42,6 +42,7 @@ import Notification from '../models/Notification.js';
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import SavedProperty from '../models/SavedProperty.js';
+import { DEFAULT_PLAN_DEFINITIONS, addCalendarMonths } from '../constants/planFeatures.js';
 import { BED_STATUS, BOOKING_STATUS, PAYMENT_STATUS, ROLES } from '../constants/index.js';
 import { generateReference } from '../utils/security.js';
 import { syncPropertyBedCounts } from '../repositories/property.repository.js';
@@ -111,12 +112,11 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
 
   // 1. Platform Settings
   await PlatformSetting.insertMany([
-    { key: 'commission_rate_percent', value: 15, category: 'COMMISSION', description: 'First-month rent marketplace commission %' },
-    { key: 'commission_trigger', value: 'RESIDENT_CHECKED_IN', category: 'COMMISSION', description: 'Event triggering commission accrual' },
-    { key: 'commission_recurring_exempt', value: true, category: 'COMMISSION', description: 'Exempt recurring monthly rent from marketplace commission' },
-    { key: 'booking_hold_minutes', value: 15, category: 'BOOKING', description: 'Temporary inventory hold duration in minutes' },
-    { key: 'allow_owner_contact_before_booking', value: false, category: 'PRIVACY', description: 'Mask owner phone until booking confirmation' },
-    { key: 'new_user_offer_paise', value: 100000, category: 'GENERAL', description: 'First-booking promo cap in paise' },
+    { key: 'plan_free_period_months', value: 3, category: 'GENERAL', description: 'Free period in calendar months for new paid owner plans' },
+    { key: 'plan_autopay_required', value: true, category: 'GENERAL', description: 'Require AutoPay setup for paid owner plans' },
+    { key: 'hold_rehold_cooldown_hours', value: 24, category: 'BOOKING', description: 'Cooldown hours before same customer can re-hold the same bed' },
+    { key: 'booking_hold_minutes', value: 180, category: 'BOOKING', description: 'Instant bed hold duration in minutes (8 AM–9 PM IST clock)' },
+    { key: 'allow_owner_contact_before_booking', value: true, category: 'PRIVACY', description: 'Allow logged-in customers to view hostel phone and directions' },
   ]);
 
   // 2. Categories, Amenities, Locations
@@ -124,7 +124,6 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     { code: 'HOSTEL', name: 'Hostels', slug: 'hostels', description: 'Shared student & backpacker hostels', icon: 'BedDouble', accentColor: '#3B82F6', displayOrder: 1 },
     { code: 'PG', name: 'PGs', slug: 'pgs', description: 'Paying guest stays with home-style meals', icon: 'Building2', accentColor: '#19B84B', displayOrder: 2 },
     { code: 'CO_LIVING', name: 'Co-Living', slug: 'co-living', description: 'Modern managed co-living spaces', icon: 'Users', accentColor: '#007F80', displayOrder: 3 },
-    { code: 'LONG_STAY', name: 'Long Stay', slug: 'long-stay', description: 'Monthly & semester flexible stays', icon: 'CalendarClock', accentColor: '#059669', displayOrder: 4 },
   ]);
 
   const amenities = await Amenity.insertMany([
@@ -140,11 +139,26 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
 
   await Location.insertMany([
     {
+      city: 'Visakhapatnam',
+      state: 'Andhra Pradesh',
+      slug: 'visakhapatnam',
+      isPopular: true,
+      displayOrder: 1,
+      coordinates: { type: 'Point', coordinates: [83.3013, 17.7386] },
+      localities: [
+        { name: 'MVP Colony', pincode: '530017', isPopular: true },
+        { name: 'Madhurawada', pincode: '530048', isPopular: true },
+        { name: 'Rushikonda', pincode: '530045', isPopular: true },
+        { name: 'Dwaraka Nagar', pincode: '530016', isPopular: true },
+        { name: 'Gajuwaka', pincode: '530026', isPopular: false },
+      ],
+    },
+    {
       city: 'Hyderabad',
       state: 'Telangana',
       slug: 'hyderabad',
       isPopular: true,
-      displayOrder: 1,
+      displayOrder: 2,
       coordinates: { type: 'Point', coordinates: [78.3827, 17.4486] },
       localities: [
         { name: 'Kondapur', pincode: '500084', isPopular: true },
@@ -177,40 +191,8 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     },
   ]);
 
-  // 3. Subscription Plans
-  const plans = await SubscriptionPlan.insertMany([
-    {
-      code: 'STARTER',
-      name: 'Starter Host',
-      description: 'Ideal for single hostels & boutique PGs starting digital management.',
-      billingCycles: { monthlyPaise: 99900, quarterlyPaise: 269900, annualPaise: 999900 },
-      limits: { maxProperties: 2, maxBeds: 80, maxStaff: 5 },
-      entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: false, automatedRent: true },
-      gracePeriodDays: 7,
-      displayOrder: 1,
-    },
-    {
-      code: 'GROWTH',
-      name: 'Growth Plan',
-      description: 'Complete multi-property hostel, PG & co-living operations suite.',
-      billingCycles: { monthlyPaise: 249900, quarterlyPaise: 679900, annualPaise: 2499900 },
-      limits: { maxProperties: 10, maxBeds: 600, maxStaff: 30 },
-      entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-      gracePeriodDays: 10,
-      isFeatured: true,
-      displayOrder: 2,
-    },
-    {
-      code: 'ENTERPRISE',
-      name: 'Enterprise Chain',
-      description: 'Unlimited scale for multi-brand co-living chains and institutional campuses.',
-      billingCycles: { monthlyPaise: 599900, quarterlyPaise: 1599900, annualPaise: 5999900 },
-      limits: { maxProperties: 100, maxBeds: 10000, maxStaff: 250 },
-      entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-      gracePeriodDays: 14,
-      displayOrder: 3,
-    },
-  ]);
+  // 3. Subscription Plans (Start, Plus, Pro, Elite)
+  const plans = await SubscriptionPlan.insertMany(DEFAULT_PLAN_DEFINITIONS);
 
   // 4. Users (Super Admin, Owners, Staff, Customers, Residents)
   const adminEmail = env.SUPER_ADMIN_EMAIL || 'superadmin@hostelzzz.in';
@@ -321,27 +303,33 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     { organization: org._id, user: wardenUser._id, role: ROLES.WARDEN, allProperties: true, status: 'ACTIVE' },
   ]);
 
-  const growthPlan = plans[1];
+  const elitePlan = plans.find((p) => p.code === 'ELITE') || plans[plans.length - 1];
+  const freePeriodEndsAt = addCalendarMonths(now, 3);
   const sub = await Subscription.create({
     organization: org._id,
-    plan: growthPlan._id,
+    property: null,
+    plan: elitePlan._id,
     billingCycle: 'ANNUAL',
-    pricePaise: growthPlan.billingCycles.annualPaise,
+    pricePaise: elitePlan.billingCycles.annualPaise,
     status: 'ACTIVE',
     currentPeriodStart: new Date(now.getFullYear(), now.getMonth() - 1, 1),
     currentPeriodEnd: new Date(now.getFullYear() + 1, now.getMonth() - 1, 1),
+    freePeriodMonths: 3,
+    freePeriodEndsAt,
     graceEndsAt: new Date(now.getFullYear() + 1, now.getMonth() - 1, 11),
+    autoRenew: true,
+    autoPayStatus: 'ACTIVE',
   });
 
   await SubscriptionInvoice.create({
     invoiceNumber: 'SUB-2026-0001',
     organization: org._id,
     subscription: sub._id,
-    plan: growthPlan._id,
+    plan: elitePlan._id,
     billingCycle: 'ANNUAL',
-    amountPaise: growthPlan.billingCycles.annualPaise,
-    taxPaise: Math.round(growthPlan.billingCycles.annualPaise * 0.18),
-    totalAmountPaise: Math.round(growthPlan.billingCycles.annualPaise * 1.18),
+    amountPaise: elitePlan.billingCycles.annualPaise,
+    taxPaise: Math.round(elitePlan.billingCycles.annualPaise * 0.18),
+    totalAmountPaise: Math.round(elitePlan.billingCycles.annualPaise * 1.18),
     status: 'PAID',
     dueDate: new Date(now.getFullYear(), now.getMonth() - 1, 5),
     paidAt: new Date(now.getFullYear(), now.getMonth() - 1, 2),
@@ -379,8 +367,10 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
       landmark: 'Near AMB Cinemas & Kondapur X Roads',
       coordinates: [78.3619, 17.4622],
       images: [
-        { url: '/images/room-lakeview.jpg', caption: 'Bright Twin Room at Lakeview Hostel', isPrimary: true },
+        { url: '/images/room-staybuddy.jpg', caption: 'Bright Twin Room at Lakeview Hostel', isPrimary: true },
         { url: '/images/building-hero.jpg', caption: 'Lakeview Hostel Exterior', isPrimary: false },
+        { url: '/images/room-mystay.jpg', caption: 'Comfortable Study & Sleeping Space', isPrimary: false },
+        { url: '/images/room-colive.jpg', caption: 'Common Lounge & Co-Living Area', isPrimary: false },
       ],
       hasFood: true,
       hasWifi: true,
@@ -1143,31 +1133,20 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     shiftTiming: '08:00 AM - 08:00 PM',
   });
 
-  const newOffer = await Offer.create({
-    scope: 'PLATFORM',
-    title: 'New User Offer',
-    subtitle: 'Get up to ₹1,000 OFF on your first booking',
-    badgeText: 'New',
+  await Offer.create({
+    scope: 'ORGANIZATION',
+    organization: org._id,
+    property: createdProperties[0]?._id || null,
+    title: 'Early Move-In Discount',
+    subtitle: 'Direct hostel offer: ₹500 off first month rent when joining this month',
+    badgeText: 'Hostel Offer',
     discountType: 'FLAT_PAISE',
-    discountValue: 100000,
-    maxDiscountPaise: 100000,
-    newUsersOnly: true,
-    validFrom: new Date(now.getFullYear(), 0, 1),
-    validUntil: new Date(now.getFullYear() + 2, 11, 31),
-    createdBy: superAdmin._id,
-  });
-
-  await Coupon.create({
-    code: 'WELCOME1000',
-    offer: newOffer._id,
-    scope: 'PLATFORM',
-    discountType: 'FLAT_PAISE',
-    discountValue: 100000,
-    maxDiscountPaise: 100000,
-    minBookingAmountPaise: 200000,
+    discountValue: 50000,
+    maxDiscountPaise: 50000,
     newUsersOnly: false,
     validFrom: new Date(now.getFullYear(), 0, 1),
     validUntil: new Date(now.getFullYear() + 2, 11, 31),
+    createdBy: ownerUser._id,
   });
 
   await Banner.insertMany([
@@ -1280,7 +1259,18 @@ export async function runDevelopmentSeed({ reset = false } = {}) {
     verificationStatus: 'PENDING',
     isPublished: false,
     isDemoListing: true,
-    images: [{ url: '/images/room-colive.jpg', isPrimary: true }],
+    mobileVerified: true,
+    mobileVerifiedAt: new Date(),
+    totalBedsCount: 10,
+    availableBedsCount: 10,
+    contactPhoneMasked: '+91 98480 12345',
+    contactPhonePrivate: '+919848012345',
+    images: [
+      { url: '/images/room-colive.jpg', isPrimary: true, caption: 'Suite' },
+      { url: '/images/building-hero.jpg', isPrimary: false, caption: 'Exterior' },
+      { url: '/images/room-mystay.jpg', isPrimary: false, caption: 'Dining & Study Room' },
+      { url: '/images/room-staybuddy.jpg', isPrimary: false, caption: 'Lounge & Twin Room' },
+    ],
   });
 
   await PropertyVerification.create({

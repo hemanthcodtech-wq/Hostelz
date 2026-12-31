@@ -93,19 +93,24 @@ export default function AdminDashboardPage() {
   };
   const triagePreviews = q.data?.triagePreviews || {};
   const planBreakdown = q.data?.planBreakdown || [
-    { tier: 'Free', count: 0 },
-    { tier: 'Basic', count: 0 },
-    { tier: 'Premium', count: 0 },
-    { tier: 'Diamond', count: 0 },
+    { tier: 'Start', count: 0 },
+    { tier: 'Plus', count: 0 },
+    { tier: 'Pro', count: 0 },
+    { tier: 'Elite', count: 0 },
   ];
-  const expectedMonthlyPaise =
-    q.data?.expectedMonthlyRevenuePaise ?? m.subscriptionRevenuePaise ?? 0;
-  const paidOwnersCount = q.data?.paidOwnersCount ?? m.activeSubscriptions ?? 0;
+  const mostPopularPlan = q.data?.mostPopularPlan || m.mostPopularPlan || 'Start';
+  const payingOwnersCount = q.data?.payingOwnersCount ?? m.payingOwnersCount ?? 0;
+  const freePeriodOwnersCount = q.data?.freePeriodOwnersCount ?? m.freePeriodOwnersCount ?? 0;
+  const paidOwnersCount = q.data?.paidOwnersCount ?? (payingOwnersCount + freePeriodOwnersCount);
   const autopayActiveCount = q.data?.autopayActiveCount ?? 0;
   const autopayMissing = q.data?.autopayMissing || [];
+  const hostelsPerOwner = q.data?.hostelsPerOwner || [];
+  const areaBreakdown = q.data?.areaBreakdown || [];
   const ownerValue = q.data?.ownerValue || {
     listingViews: 0,
     leadsCount: 0,
+    customerLeadsCount: 0,
+    ownerOnboardingLeadsCount: 0,
     requestsAndHolds: m.pendingBookings ?? 0,
     confirmedStays: 0,
   };
@@ -176,7 +181,7 @@ export default function AdminDashboardPage() {
 
   const valueTiles = [
     { key: 'views', label: 'Listing views', value: ownerValue.listingViews ?? 0 },
-    { key: 'leads', label: 'Leads', value: ownerValue.leadsCount ?? 0 },
+    { key: 'leads', label: 'Customer leads', value: ownerValue.customerLeadsCount ?? ownerValue.leadsCount ?? 0 },
     { key: 'holds', label: 'Requests & holds', value: ownerValue.requestsAndHolds ?? 0 },
     { key: 'confirmed', label: 'Confirmed', value: ownerValue.confirmedStays ?? 0 },
   ];
@@ -256,6 +261,37 @@ export default function AdminDashboardPage() {
             Conversion <strong className="text-[#02D8B4]">{m.bookingConversionRate ?? 0}%</strong>
           </span>
         </div>
+      </section>
+
+      {/* Separate Platform Counts Strip */}
+      <section aria-label="Platform counts" className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        {[
+          { label: 'Customers', value: m.activeCustomers ?? 0, to: '/admin/customers' },
+          { label: 'Owners', value: m.totalOwners ?? 0, to: '/admin/owners' },
+          { label: 'Total hostels', value: m.totalProperties ?? 0, to: '/admin/properties' },
+          { label: 'Live hostels', value: m.liveProperties ?? m.verifiedProperties ?? 0, to: '/admin/properties' },
+          {
+            label: 'Total beds (all)',
+            sub: 'Includes live & pending',
+            value: m.totalBeds ?? 0,
+            to: '/admin/inventory',
+            spanFullMobile: true,
+          },
+        ].map((item) => (
+          <Link
+            key={item.label}
+            to={item.to}
+            className={`bg-white border border-[#DEE5E1] hover:border-[#006A62] rounded-2xl p-3.5 transition ${
+              item.spanFullMobile ? 'col-span-2 sm:col-span-1' : ''
+            }`}
+          >
+            <div className="text-[11px] text-[#52655F]">{item.label}</div>
+            <div className="font-heading text-2xl font-bold text-[#06281F] tabular-nums mt-0.5">
+              {Number(item.value || 0).toLocaleString('en-IN')}
+            </div>
+            {item.sub && <div className="text-[10px] text-[#52655F] mt-0.5">{item.sub}</div>}
+          </Link>
+        ))}
       </section>
 
       {/* Main Responsive Grid */}
@@ -341,33 +377,59 @@ export default function AdminDashboardPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52655F] tabular-nums">
               <span>
-                <strong className="text-[#06281F]">{m.verifiedProperties ?? 0}</strong> properties live ·{' '}
-                <strong className="text-[#06281F]">{m.totalBeds ?? 0}</strong> beds listed
+                <strong className="text-[#06281F]">{m.liveProperties ?? m.verifiedProperties ?? 0}</strong> of{' '}
+                <strong className="text-[#06281F]">{m.totalProperties ?? 0}</strong> hostels live ·{' '}
+                <strong className="text-[#06281F]">{m.totalBeds ?? 0}</strong> beds
               </span>
               <span className="text-[#006A62] font-medium">
-                {triage.openLeads ?? 0} open leads
+                {triage.openLeads ?? 0} owner onboarding leads
               </span>
             </div>
           </section>
 
-          {/* Expected Monthly Revenue Card */}
+          {/* Real Plan Billing Card (Paying vs Free Period separated) */}
           <section className="bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-[#52655F]">
-                  Expected monthly revenue (active plans)
+                  Plan money really collected (free-period owners excluded)
                 </p>
-                <div className="font-heading text-2xl sm:text-[26px] font-bold text-[#06281F] mt-0.5 tabular-nums">
-                  {formatINR(expectedMonthlyPaise)}{' '}
-                  <span className="text-xs font-normal text-[#52655F]">+ tax</span>
+                <div className="font-heading text-2xl sm:text-[26px] font-bold text-[#006A62] mt-0.5 tabular-nums">
+                  {formatINR(m.planRevenueThisMonthPaise ?? 0)}{' '}
+                  <span className="text-xs font-normal text-[#52655F]">
+                    this month · {formatINR(m.planRevenueTotalPaise ?? m.subscriptionRevenuePaise ?? 0)} total
+                  </span>
                 </div>
               </div>
               <Link
-                to="/admin/finance"
+                to="/admin/expenses"
                 className="text-xs font-semibold text-[#006A62] hover:underline shrink-0"
               >
-                Finance →
+                Expenses &amp; profit →
               </Link>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+              <div className="rounded-xl bg-[#E6F7F2] p-2.5">
+                <div className="text-[11px] text-[#52655F]">Paid invoices</div>
+                <div className="font-heading text-lg font-bold text-[#006A62]">{payingOwnersCount}</div>
+              </div>
+              <div className="rounded-xl bg-[#FFF4DB] p-2.5">
+                <div className="text-[11px] text-[#79510E]">In free period</div>
+                <div className="font-heading text-lg font-bold text-[#79510E]">{freePeriodOwnersCount}</div>
+              </div>
+              <div className="rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] p-2.5">
+                <div className="text-[11px] text-[#52655F]">Ending 30d / 7d</div>
+                <div className="font-heading text-lg font-bold text-[#06281F]">
+                  {m.freePeriodEndingIn30d ?? 0} / {m.freePeriodEndingIn7d ?? 0}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] p-2.5">
+                <div className="text-[11px] text-[#52655F]">Free→paid · Cancelled</div>
+                <div className="font-heading text-lg font-bold text-[#06281F]">
+                  {m.freeToPaidConversionPercent ?? 0}% · {m.cancelledPlansCount ?? 0}
+                </div>
+              </div>
             </div>
 
             {/* Tappable Plan Breakdown Pills */}
@@ -376,10 +438,19 @@ export default function AdminDashboardPage() {
                 <Link
                   key={item.tier}
                   to="/admin/subscriptions"
-                  className="min-h-[36px] px-3 rounded-full bg-[#E6F7F2] border border-[#D2E7DF] text-xs font-medium text-[#06281F] inline-flex items-center gap-1.5 hover:border-[#006A62] transition tabular-nums"
+                  className={`min-h-[36px] px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition tabular-nums ${
+                    item.tier === mostPopularPlan
+                      ? 'bg-[#06281F] border-[#06281F] text-white'
+                      : 'bg-[#E6F7F2] border-[#D2E7DF] text-[#06281F] hover:border-[#006A62]'
+                  }`}
                 >
                   <span>{item.tier}</span>
-                  <strong className="text-[#006A62]">{item.count}</strong>
+                  <strong className={item.tier === mostPopularPlan ? 'text-[#02D8B4]' : 'text-[#006A62]'}>
+                    {item.count}
+                  </strong>
+                  {item.tier === mostPopularPlan && (
+                    <span className="text-[10px] text-[#02D8B4]">Most popular</span>
+                  )}
                 </Link>
               ))}
             </div>
@@ -387,11 +458,11 @@ export default function AdminDashboardPage() {
             {/* AutoPay Coverage Row */}
             <div className="pt-3 border-t border-[#DEE5E1] flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-[#52655F] tabular-nums">
-                AutoPay set up{' '}
+                AutoPay active{' '}
                 <strong className="text-[#06281F]">
                   {autopayActiveCount} of {paidOwnersCount}
                 </strong>{' '}
-                paid owners
+                paid-plan owners (incl. free period)
               </span>
               {autopayMissing.length > 0 ? (
                 <button
@@ -460,17 +531,17 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-base font-semibold text-[#06281F]">
-                Platform revenue streams
+                Plan revenue vs expenses
               </h2>
               <p className="text-xs text-[#52655F]">
-                Subscription billing vs first-month commissions (INR)
+                Real plan collections vs Hostelzzz operating costs (INR)
               </p>
             </div>
             <Link
-              to="/admin/commissions"
+              to="/admin/expenses"
               className="text-xs font-semibold text-[#006A62] hover:underline shrink-0"
             >
-              Commissions →
+              Expenses &amp; profit →
             </Link>
           </div>
           <div className="h-56">
@@ -483,19 +554,78 @@ export default function AdminDashboardPage() {
                 <Legend />
                 <Bar
                   dataKey="subscriptionRupees"
-                  name="Subscriptions (₹)"
-                  fill="#06281F"
+                  name="Plan collected (₹)"
+                  fill="#006A62"
                   radius={[6, 6, 0, 0]}
                 />
                 <Bar
-                  dataKey="commissionRupees"
-                  name="Commissions (₹)"
-                  fill="#006A62"
+                  dataKey="expensesRupees"
+                  name="Expenses (₹)"
+                  fill="#06281F"
                   radius={[6, 6, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </section>
+
+        {/* Hostels per Owner + Hostels & Leads by Area */}
+        <section className="lg:col-span-6 bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading text-base font-semibold text-[#06281F]">Hostels per owner</h2>
+            <Link to="/admin/owners" className="text-xs font-semibold text-[#006A62] hover:underline">
+              All owners →
+            </Link>
+          </div>
+          {hostelsPerOwner.length === 0 ? (
+            <p className="text-xs text-[#52655F] py-3">No owners onboarded yet.</p>
+          ) : (
+            <div className="divide-y divide-[#DEE5E1] text-xs">
+              {hostelsPerOwner.slice(0, 6).map((row) => (
+                <div key={row.organizationId} className="py-2 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#06281F] truncate">{row.ownerName}</div>
+                    <div className="text-[#52655F] truncate">{row.organizationName} · {row.city}</div>
+                  </div>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <div className="font-semibold text-[#006A62]">
+                      {row.liveHostels}/{row.totalHostels} live
+                    </div>
+                    <div className="text-[#52655F]">{row.totalBeds} beds</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-6 bg-white border border-[#DEE5E1] rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading text-base font-semibold text-[#06281F]">Hostels &amp; leads by area</h2>
+            <Link to="/admin/properties" className="text-xs font-semibold text-[#006A62] hover:underline">
+              Properties →
+            </Link>
+          </div>
+          {areaBreakdown.length === 0 ? (
+            <p className="text-xs text-[#52655F] py-3">No areas recorded yet.</p>
+          ) : (
+            <div className="divide-y divide-[#DEE5E1] text-xs">
+              {areaBreakdown.slice(0, 6).map((row) => (
+                <div key={`${row.city}-${row.locality}`} className="py-2 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#06281F] truncate">{row.locality}</div>
+                    <div className="text-[#52655F] truncate">{row.city}</div>
+                  </div>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <div className="font-semibold text-[#06281F]">
+                      {row.hostelsCount} hostel{row.hostelsCount === 1 ? '' : 's'} ({row.liveHostelsCount} live)
+                    </div>
+                    <div className="text-[#006A62]">{row.leadsCount} leads</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Users Summary Card */}

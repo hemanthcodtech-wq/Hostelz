@@ -12,10 +12,36 @@ import Amenity from '../models/Amenity.js';
 import Location from '../models/Location.js';
 import Offer from '../models/Offer.js';
 import User from '../models/User.js';
+import PropertyLead from '../models/PropertyLead.js';
+import OrganizationMembership from '../models/OrganizationMembership.js';
+import { getEffectivePropertySubscription } from '../middleware/subscription.middleware.js';
+import { notifyUsers } from './notification.service.js';
 import { findPublicProperties } from '../repositories/property.repository.js';
+import { groupBedCountsByProperty, summarizeBedCounts } from '../utils/bedCounts.js';
 import { buildPaginationMeta, parsePagination, rupeesToPaise } from '../utils/format.js';
-import { notFound } from '../utils/ApiError.js';
-import { BED_STATUS } from '../constants/index.js';
+import { badRequest, notFound } from '../utils/ApiError.js';
+import { BED_STATUS, ROLES } from '../constants/index.js';
+
+const VALID_CONTACT_ACTIONS = ['CALL', 'WHATSAPP', 'DIRECTIONS', 'PHONE_REVEAL'];
+
+function sanitizePropertyForAudience(prop, isAuthenticated) {
+  if (!prop) return prop;
+  const copy = { ...prop };
+  delete copy.contactPhonePrivate;
+  delete copy.whatsappPhone;
+  delete copy.wifiDetails;
+  if (!isAuthenticated) {
+    copy.addressLine = '';
+    copy.landmark = '';
+    copy.location = null;
+    copy.contactPhoneMasked = '';
+    copy.emergencyContacts = [];
+    copy.contactGated = true;
+  } else {
+    copy.contactGated = false;
+  }
+  return copy;
+}
 
 function escapeRegex(value) {
   return String(value || '')
@@ -24,7 +50,7 @@ function escapeRegex(value) {
     .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null }) {
+export async function getMarketplaceHomeData({ city = 'Visakhapatnam', userId = null }) {
   const now = new Date();
   const baseFilter = { isPublished: true, status: 'ACTIVE' };
   const safeCity = city ? escapeRegex(city) : '';
@@ -104,18 +130,43 @@ export async function getMarketplaceHomeData({ city = 'Hyderabad', userId = null
       .lean();
   }
 
+  const isAuthenticated = Boolean(userId);
+  const popularIds = new Set(popularProperties.map((p) => String(p._id)));
+  const uniqueRecommended = recommendedProperties.filter((p) => !popularIds.has(String(p._id)));
+  const seenIds = new Set([...popularIds, ...uniqueRecommended.map((p) => String(p._id))]);
+  const uniqueBudget = budgetProperties.filter((p) => !seenIds.has(String(p._id)));
+
+  const allHomeProps = [
+    ...popularProperties,
+    ...featuredProperties,
+    ...uniqueBudget,
+    ...uniqueRecommended,
+    ...recentlyViewed,
+  ];
+  const homeBeds = allHomeProps.length
+    ? await Bed.find({ property: { $in: allHomeProps.map((p) => p._id) } })
+        .select('property status')
+        .lean()
+    : [];
+  const homeBedMap = groupBedCountsByProperty(homeBeds, allHomeProps);
+  const attachCounts = (p) => {
+    const sanitized = sanitizePropertyForAudience(p, isAuthenticated);
+    const bc = homeBedMap.get(String(p._id)) || summarizeBedCounts([], p);
+    return { ...sanitized, bedCounts: bc, totalBedsCount: bc.total, availableBedsCount: bc.vacant };
+  };
+
   return {
     city,
     categories,
     amenities,
     locations,
     banners,
-    offers: activeOffers,
-    popularProperties,
-    featuredProperties,
-    budgetProperties,
-    recommendedProperties,
-    recentlyViewed,
+    offers: activeOffers.filter((o) => o.scope === 'ORGANIZATION'),
+    popularProperties: popularProperties.map(attachCounts),
+    featuredProperties: featuredProperties.map(attachCounts),
+    budgetProperties: uniqueBudget.map(attachCounts),
+    recommendedProperties: uniqueRecommended.map(attachCounts),
+    recentlyViewed: recentlyViewed.map(attachCounts),
     savedPropertyIds: savedIds.map((s) => s.property.toString()),
   };
 }
@@ -206,11 +257,24 @@ export async function searchMarketplaceProperties(query, userId = null) {
     savedPropertyIds = saved.map((s) => s.property.toString());
   }
 
+  const isAuthenticated = Boolean(userId);
+  const searchBeds = items.length
+    ? await Bed.find({ property: { $in: items.map((p) => p._id) } })
+        .select('property status')
+        .lean()
+    : [];
+  const searchBedMap = groupBedCountsByProperty(searchBeds, items);
   return {
-    items: items.map((p) => ({
-      ...p,
-      isSaved: savedPropertyIds.includes(p._id.toString()),
-    })),
+    items: items.map((p) => {
+      const bc = searchBedMap.get(String(p._id)) || summarizeBedCounts([], p);
+      return {
+        ...sanitizePropertyForAudience(p, isAuthenticated),
+        bedCounts: bc,
+        totalBedsCount: bc.total,
+        availableBedsCount: bc.vacant,
+        isSaved: savedPropertyIds.includes(p._id.toString()),
+      };
+    }),
     meta: buildPaginationMeta({ total, page, limit }),
   };
 }
@@ -230,13 +294,17 @@ export async function getPublicPropertyDetails(slugOrId, userId = null) {
   }
 
   const now = new Date();
-  // Release expired holds lazily for accurate display (writes also happen in background job & booking tx)
-  await Bed.updateMany(
-    { property: property._id, status: BED_STATUS.HELD, holdExpiresAt: { $lte: now } },
-    { $set: { status: BED_STATUS.AVAILABLE, holdExpiresAt: null, currentBooking: null } }
-  );
+  // Release expired holds lazily for accurate display (writes also happen in background job & hold tx)
+  await Promise.all([
+    Bed.updateMany(
+      { property: property._id, status: BED_STATUS.HELD, holdExpiresAt: { $lte: now } },
+      { $set: { status: BED_STATUS.AVAILABLE, holdExpiresAt: null, currentBooking: null } }
+    ),
+    // Page view increments view count ONLY — never creates a lead.
+    Property.updateOne({ _id: property._id }, { $inc: { viewsCount: 1 } }),
+  ]);
 
-  const [policy, buildings, floors, rooms, beds, reviews, offers, saved] = await Promise.all([
+  const [policy, buildings, floors, rooms, beds, reviews, offers, saved, effectiveSub] = await Promise.all([
     PropertyPolicy.findOne({ property: property._id }).lean(),
     Building.find({ property: property._id, status: 'ACTIVE' }).lean(),
     Floor.find({ property: property._id, status: 'ACTIVE' }).sort({ floorNumber: 1 }).lean(),
@@ -251,11 +319,13 @@ export async function getPublicPropertyDetails(slugOrId, userId = null) {
       : Promise.resolve([]),
     Offer.find({
       isActive: true,
+      scope: 'ORGANIZATION',
       validFrom: { $lte: now },
       validUntil: { $gte: now },
-      $or: [{ property: property._id }, { scope: 'PLATFORM' }],
+      $or: [{ property: property._id }, { organization: property.organization, property: null }],
     }).lean(),
     userId ? SavedProperty.findOne({ user: userId, property: property._id }).lean() : Promise.resolve(null),
+    getEffectivePropertySubscription(property.organization, property._id),
   ]);
 
   if (userId) {
@@ -267,10 +337,23 @@ export async function getPublicPropertyDetails(slugOrId, userId = null) {
     });
   }
 
+  const sanitized = sanitizePropertyForAudience(property, Boolean(userId));
+  const ent = effectiveSub?.plan?.entitlements || {};
+  const bedCounts = summarizeBedCounts(beds, property);
+
   return {
     property: {
-      ...property,
+      ...sanitized,
+      bedCounts,
+      totalBedsCount: bedCounts.total,
+      availableBedsCount: bedCounts.vacant,
       isSaved: Boolean(saved),
+      planCapabilities: {
+        planCode: effectiveSub?.plan?.code || 'START',
+        holdEnabled: Boolean(ent.requestHold),
+        leadsEnabled: Boolean(ent.leads),
+        myStayEnabled: Boolean(ent.myStay),
+      },
     },
     policy,
     inventory: {
@@ -321,4 +404,104 @@ export async function listSavedProperties(userId) {
     .lean();
 
   return saved.filter((s) => s.property).map((s) => ({ ...s.property, isSaved: true }));
+}
+
+export async function revealPropertyContactAndLogLead(userId, propertyId, rawAction = 'PHONE_REVEAL') {
+  const action = String(rawAction || 'PHONE_REVEAL').toUpperCase();
+  if (!VALID_CONTACT_ACTIONS.includes(action)) {
+    throw badRequest(`Invalid contact action: ${action}`, 'INVALID_CONTACT_ACTION');
+  }
+
+  const [property, user] = await Promise.all([
+    Property.findOne({ _id: propertyId, isPublished: true, status: 'ACTIVE' })
+      .select('+contactPhonePrivate +whatsappPhone')
+      .lean(),
+    User.findById(userId).select('fullName phone email').lean(),
+  ]);
+
+  if (!property) {
+    throw notFound('Property not found or unavailable', 'PROPERTY_NOT_FOUND');
+  }
+  if (!user) {
+    throw notFound('User not found');
+  }
+
+  const now = new Date();
+  const windowStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  let lead = await PropertyLead.findOne({
+    property: property._id,
+    customer: user._id,
+    lastCheckedAt: { $gte: windowStart },
+  });
+
+  const deduplicated = Boolean(lead);
+  if (lead) {
+    lead.lastAction = action;
+    if (!lead.actions.includes(action)) lead.actions.push(action);
+    lead.interactionCount = (lead.interactionCount || 1) + 1;
+    lead.lastCheckedAt = now;
+    if (user.phone && !lead.customerPhone) lead.customerPhone = user.phone;
+    await lead.save();
+  } else {
+    lead = await PropertyLead.create({
+      organization: property.organization,
+      property: property._id,
+      customer: user._id,
+      customerName: user.fullName || 'Customer',
+      customerPhone: user.phone || '',
+      customerEmail: user.email || '',
+      actions: [action],
+      lastAction: action,
+      interactionCount: 1,
+      status: 'NEW',
+      lastCheckedAt: now,
+    });
+
+    const effectiveSub = await getEffectivePropertySubscription(property.organization, property._id);
+    if (effectiveSub?.plan?.entitlements?.leads) {
+      const recipients = await OrganizationMembership.find({
+        organization: property.organization,
+        status: 'ACTIVE',
+        role: { $in: [ROLES.OWNER, ROLES.PROPERTY_MANAGER, ROLES.WARDEN] },
+      })
+        .select('user')
+        .lean();
+      const actionLabel =
+        action === 'WHATSAPP'
+          ? 'WhatsApp'
+          : action === 'DIRECTIONS'
+            ? 'directions'
+            : 'phone number';
+      await notifyUsers(
+        recipients.map((m) => m.user),
+        {
+          organizationId: property.organization,
+          propertyId: property._id,
+          type: 'LEAD',
+          title: 'New Hostel Lead',
+          message: `${user.fullName || 'A customer'} checked ${actionLabel} for ${property.name}.`,
+          actionUrl: '/owner/leads',
+          metadata: { leadId: String(lead._id), action },
+        }
+      );
+    }
+  }
+
+  const coords = property.location?.coordinates;
+  const hasCoords = Array.isArray(coords) && coords.length === 2 && coords.every(Number.isFinite);
+  const mapsUrl = hasCoords
+    ? `https://www.google.com/maps/dir/?api=1&destination=${coords[1]},${coords[0]}`
+    : '';
+  const phone = property.contactPhonePrivate || property.contactPhoneMasked || '';
+  const whatsappPhone = property.whatsappPhone || phone;
+
+  return {
+    phone,
+    whatsappPhone,
+    addressLine: property.addressLine || `${property.locality}, ${property.city}`,
+    coordinates: hasCoords ? coords : null,
+    mapsUrl,
+    leadId: lead._id,
+    deduplicated,
+  };
 }

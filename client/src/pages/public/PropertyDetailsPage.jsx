@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   ArrowRight,
   Bath,
   BedDouble,
   BookOpen,
-  Calendar,
   CalendarSync,
   CheckCircle2,
   ChevronDown,
@@ -19,7 +19,7 @@ import {
   LayoutGrid,
   ListChecks,
   MapPin,
-  MessageSquare,
+  Navigation,
   Phone,
   Share2,
   ShieldCheck,
@@ -39,20 +39,18 @@ import { toast } from 'sonner';
 import { propertyService } from '../../services/property.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ErrorState, PageSkeleton } from '../../components/common/StateFeedback';
-import { formatINR, resolveMediaUrl } from '../../utils/format';
+import { formatINR, getErrorMessage, getInitials, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 import PropertyLocationMap from '../../components/maps/PropertyLocationMap';
 
 export default function PropertyDetailsPage() {
+  const { t } = useTranslation();
   const { slug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const [lightboxUrl, setLightboxUrl] = useState(null);
-  const [visitOpen, setVisitOpen] = useState(false);
-  const [enquiryOpen, setEnquiryOpen] = useState(false);
-  const [visitDate, setVisitDate] = useState('');
-  const [visitSlot, setVisitSlot] = useState('11:00 AM – 12:00 PM');
-  const [enquiryMsg, setEnquiryMsg] = useState('');
+  const [contactLoading, setContactLoading] = useState('');
 
   const detailQuery = useQuery({
     queryKey: ['property', slug],
@@ -76,24 +74,55 @@ export default function PropertyDetailsPage() {
   }
 
   if (detailQuery.isError || !detailQuery.data?.property) {
+    const status = detailQuery.error?.response?.status;
+    const isNotFound = status === 404 || (!detailQuery.isError && !detailQuery.data?.property);
+    if (isNotFound) {
+      return (
+        <div className="max-w-3xl mx-auto p-6">
+          <div className="bg-white border border-[#DEE5E1] rounded-2xl p-8 text-center space-y-4">
+              <h1 className="font-heading text-xl font-semibold text-[#06281F]">
+                {t('property.unavailableTitle')}
+              </h1>
+              <p className="text-sm text-[#52655F] max-w-md mx-auto">
+                {t('property.unavailableDesc')}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <Link
+                  to="/explore"
+                  className="min-h-11 px-5 rounded-full bg-[#06281F] text-white text-sm font-medium inline-flex items-center justify-center hover:bg-[#16362C] transition"
+                >
+                  {t('home.exploreStays')}
+                </Link>
+                <Link
+                  to="/"
+                  className="min-h-11 px-5 rounded-full border border-[#D2E7DF] text-[#06281F] text-sm font-medium inline-flex items-center justify-center hover:bg-[#F3FFF9] transition"
+                >
+                  {t('common.goHome')}
+                </Link>
+              </div>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="max-w-3xl mx-auto p-6">
         <ErrorState
-          title="Property unavailable"
-          message="This property could not be found or is no longer published."
+          title="Could not load property"
+          message={getErrorMessage(detailQuery.error, 'Please try again in a moment.')}
           onRetry={() => detailQuery.refetch()}
         />
       </div>
     );
   }
 
-  const { property, policy, inventory, reviews, offers } = detailQuery.data;
+  const { property, inventory, reviews, offers } = detailQuery.data;
   const beds = inventory?.beds || [];
   const rooms = inventory?.rooms || [];
   const availableBeds = beds.filter((b) => b.status === 'AVAILABLE');
-  const images = property.images?.length
-    ? property.images.map((img) => ({ ...img, url: resolveMediaUrl(img.url) }))
-    : [{ url: '/images/room-lakeview.jpg', caption: property.name }];
+  const rawImages = Array.isArray(property.images)
+    ? property.images.filter((img) => isRealPropertyPhoto(img?.url))
+    : [];
+  const images = rawImages.map((img) => ({ ...img, url: resolveMediaUrl(img.url, '') }));
   const lowestRoom = rooms.length
     ? rooms.slice().sort((a, b) => (a.baseRentPaise || 0) - (b.baseRentPaise || 0))[0]
     : null;
@@ -101,8 +130,9 @@ export default function PropertyDetailsPage() {
     ? beds.filter((b) => b.room === lowestRoom._id && b.status === 'AVAILABLE').length
     : 0;
   const moveInTotal = (property.startingRentPaise || 0) + (property.securityDepositPaise || 0);
-  const bedVizTotal = Math.min(Math.max(beds.length, 5), 8);
+  const bedVizTotal = Math.min(beds.length, 8);
   const bedVizFree = Math.min(availableBeds.length, bedVizTotal);
+  const reviewCount = property.reviewsCount ?? reviews.length ?? 0;
 
   const handleShare = async () => {
     try {
@@ -113,20 +143,59 @@ export default function PropertyDetailsPage() {
     }
   };
 
+  const holdEnabled = Boolean(property.planCapabilities?.holdEnabled);
+
+  const handleContactAction = async (action) => {
+    if (!user) {
+      navigate('/login', { state: { from: location, pendingContactAction: action } });
+      return;
+    }
+    setContactLoading(action);
+    try {
+      const res = await propertyService.revealContact(property._id, action);
+      if (action === 'CALL') {
+        if (!res.phone) {
+          toast.info('Hostel phone number is not listed yet.');
+        } else {
+          window.location.href = `tel:${res.phone}`;
+        }
+      } else if (action === 'WHATSAPP') {
+        const rawWa = String(res.whatsappPhone || res.phone || '').replace(/\D/g, '');
+        if (!rawWa) {
+          toast.info('WhatsApp number is not listed yet.');
+        } else {
+          const waDigits = rawWa.length === 10 ? `91${rawWa}` : rawWa;
+          const msg = encodeURIComponent(`Hi, I found ${property.name} on Hostelzzz and would like details.`);
+          window.open(`https://wa.me/${waDigits}?text=${msg}`, '_blank', 'noopener,noreferrer');
+        }
+      } else if (action === 'DIRECTIONS') {
+        if (res.mapsUrl) {
+          window.open(res.mapsUrl, '_blank', 'noopener,noreferrer');
+        } else {
+          toast.info('Directions link is unavailable for this hostel.');
+        }
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not fetch hostel contact details.'));
+    } finally {
+      setContactLoading('');
+    }
+  };
+
   const formatPropType = (t) =>
-    t === 'CO_LIVING' ? 'Co-living' : t === 'HOSTEL' ? 'Hostel' : t === 'LONG_STAY' ? 'Long stay' : 'PG';
+    t === 'CO_LIVING' ? 'Co-living' : t === 'HOSTEL' ? 'Hostel' : 'PG';
 
   const formatGender = (g) =>
-    g === 'BOYS' ? "Men's" : g === 'GIRLS' ? "Women's" : 'Unisex';
+    g === 'BOYS' ? "Men's" : g === 'GIRLS' ? "Women's" : 'Co-ed';
 
   const amenities = [
-    { label: 'High-speed Wi-Fi', ok: property.hasWifi, icon: Wifi },
-    { label: 'Food available', ok: property.hasFood, icon: Utensils },
-    { label: '24/7 CCTV', ok: property.hasCctv, icon: ShieldCheck },
-    { label: 'Attached bath', ok: property.hasAttachedBath, icon: Bath },
-    { label: 'Study lounge', ok: true, icon: BookOpen },
-    { label: 'Biometric access', ok: true, icon: Fingerprint },
-  ];
+    { label: 'High-speed Wi-Fi', ok: Boolean(property.hasWifi), icon: Wifi },
+    { label: 'Food available', ok: Boolean(property.hasFood), icon: Utensils },
+    { label: '24/7 CCTV', ok: Boolean(property.hasCctv), icon: ShieldCheck },
+    { label: 'Attached bath', ok: Boolean(property.hasAttachedBath), icon: Bath },
+    { label: 'Air conditioning', ok: Boolean(property.hasAc), icon: BookOpen },
+    { label: 'Laundry', ok: Boolean(property.hasLaundry), icon: Fingerprint },
+  ].filter((a) => a.ok);
 
   return (
     <div className="bg-white md:bg-[#F3FFF9] min-h-full">
@@ -202,37 +271,44 @@ export default function PropertyDetailsPage() {
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-start gap-1.5 min-w-0">
                 <MapPin className="w-4 h-4 text-[#02D8B4] shrink-0 mt-0.5" />
-                <p className="text-xs sm:text-sm text-[#ABCEC0]">{property.addressLine}</p>
+                <p className="text-xs sm:text-sm text-[#ABCEC0]">
+                  {user
+                    ? property.addressLine || `${property.locality}, ${property.city}`
+                    : `${property.locality}, ${property.city}`}
+                </p>
               </div>
-              <a
-                href={
-                  Array.isArray(property.location?.coordinates) && property.location.coordinates.length === 2
-                    ? `https://www.google.com/maps/dir/?api=1&destination=${property.location.coordinates[1]},${property.location.coordinates[0]}`
-                    : `https://maps.google.com/?q=${encodeURIComponent(property.addressLine || property.name)}`
-                }
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={() => handleContactAction('DIRECTIONS')}
                 aria-label={`Get directions to ${property.name}`}
-                className="w-10 h-10 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-[#02D8B4] shrink-0 hover:bg-[#003732] transition"
+                className="w-10 h-10 rounded-full bg-[#16362C] border border-[#2D4D42] flex items-center justify-center text-[#02D8B4] shrink-0 hover:bg-[#003732] transition cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 2L22 12L12 22L2 12Z" />
                   <path d="M9 14v-3a1 1 0 0 1 1-1h5" />
                   <path d="M13 8l2 2-2 2" />
                 </svg>
-              </a>
+              </button>
             </div>
 
             {property.reviewsEnabled && (
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-sm">
                   <Star className="w-4 h-4 fill-[#02D8B4] text-[#02D8B4]" />
-                  <span className="font-headline font-semibold text-white tabular-nums">
-                    {(property.ratingAvg || 4.7).toFixed(1)}
-                  </span>
-                  <span className="text-xs text-[#ABCEC0] tabular-nums">
-                    · {property.reviewsCount || reviews.length} reviews
-                  </span>
+                  {reviewCount > 0 ? (
+                    <>
+                      <span className="font-headline font-semibold text-white tabular-nums">
+                        {Number(property.ratingAvg || 0).toFixed(1)}
+                      </span>
+                      <span className="text-xs text-[#ABCEC0] tabular-nums">
+                        · {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="font-headline font-semibold text-[#02D8B4] text-xs px-2 py-0.5 rounded-full bg-[#16362C] border border-[#2D4D42]">
+                      New
+                    </span>
+                  )}
                 </div>
                 <a href="#reviews-section" className="text-xs font-medium text-[#02D8B4] hover:underline whitespace-nowrap">
                   View reviews
@@ -251,37 +327,47 @@ export default function PropertyDetailsPage() {
             {/* 2. Immersive Property Photography */}
             <section aria-label="Property photography">
               <div className="relative rounded-2xl overflow-hidden bg-[#F3FFF9] border border-[#DEE5E1] h-64 sm:h-80 lg:h-[400px]">
-                <Swiper
-                  modules={[SwiperNav, Pagination]}
-                  navigation
-                  pagination={{ clickable: true }}
-                  className="hz-property-swiper h-full w-full"
-                >
-                  {images.map((img, idx) => (
-                    <SwiperSlide key={idx}>
-                      <button
-                        type="button"
-                        onClick={() => setLightboxUrl(img.url)}
-                        className="w-full h-full block relative cursor-zoom-in"
-                      >
-                        <img
-                          src={img.url}
-                          alt={img.caption || property.name}
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    </SwiperSlide>
-                  ))}
-                </Swiper>
+                {images.length > 0 ? (
+                  <>
+                    <Swiper
+                      modules={[SwiperNav, Pagination]}
+                      navigation
+                      pagination={{ clickable: true }}
+                      className="hz-property-swiper h-full w-full"
+                    >
+                      {images.map((img, idx) => (
+                        <SwiperSlide key={idx}>
+                          <button
+                            type="button"
+                            onClick={() => setLightboxUrl(img.url)}
+                            className="w-full h-full block relative cursor-zoom-in"
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.caption || property.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        </SwiperSlide>
+                      ))}
+                    </Swiper>
 
-                <button
-                  type="button"
-                  onClick={() => setLightboxUrl(images[0]?.url)}
-                  className="absolute bottom-3 right-3 z-10 rounded-full bg-[#06281F] text-white px-3 py-1.5 inline-flex items-center gap-1.5 border border-[#2D4D42] text-xs font-medium hover:opacity-90 transition cursor-pointer"
-                >
-                  <Images className="w-4 h-4 text-[#02D8B4]" />
-                  <span>View photos ({images.length})</span>
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxUrl(images[0]?.url)}
+                      className="absolute bottom-3 right-3 z-10 rounded-full bg-[#06281F] text-white px-3 py-1.5 inline-flex items-center gap-1.5 border border-[#2D4D42] text-xs font-medium hover:opacity-90 transition cursor-pointer"
+                    >
+                      <Images className="w-4 h-4 text-[#02D8B4]" />
+                      <span>View photos ({images.length})</span>
+                    </button>
+                  </>
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#52655F]">
+                    <Images className="w-10 h-10 text-[#81958E]" />
+                    <span className="text-sm font-medium">No photo yet</span>
+                    <span className="text-xs text-[#81958E]">The owner hasn&apos;t uploaded property photos yet.</span>
+                  </div>
+                )}
               </div>
             </section>
 
@@ -377,10 +463,12 @@ export default function PropertyDetailsPage() {
                     <Utensils className="w-5 h-5" />
                   </span>
                   <div className="min-w-0 space-y-0.5">
-                    <h3 className="font-headline text-base font-semibold text-[#06281F]">Good food. Better days.</h3>
-                    <p className="text-xs sm:text-sm text-[#52655F]">
-                      {property.foodDetails?.description || 'Three freshly prepared meals daily, served in the dining lounge.'}
-                    </p>
+                    <h3 className="font-headline text-base font-semibold text-[#06281F]">Food included</h3>
+                    {property.foodDetails?.description && (
+                      <p className="text-xs sm:text-sm text-[#52655F]">
+                        {property.foodDetails.description}
+                      </p>
+                    )}
                   </div>
                 </div>
               </section>
@@ -427,13 +515,24 @@ export default function PropertyDetailsPage() {
                   </div>
                 </div>
 
-                <Link
-                  to={`/booking/${property._id}/select-bed`}
-                  className="w-full min-h-12 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 text-sm font-semibold hover:opacity-90 transition"
-                >
-                  <LayoutGrid className="w-4 h-4" />
-                  <span>Open visual bed selector</span>
-                </Link>
+                {holdEnabled ? (
+                  <Link
+                    to={`/booking/${property._id}/select-bed`}
+                    className="w-full min-h-12 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 text-sm font-semibold hover:opacity-90 transition"
+                  >
+                    <LayoutGrid className="w-4 h-4" />
+                    <span>Select bed &amp; Request for Hold</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleContactAction('CALL')}
+                    className="w-full min-h-12 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 text-sm font-semibold hover:opacity-90 transition cursor-pointer"
+                  >
+                    <Phone className="w-4 h-4" />
+                    <span>Call hostel to check beds</span>
+                  </button>
+                )}
               </div>
 
               {/* Room Cards */}
@@ -486,18 +585,28 @@ export default function PropertyDetailsPage() {
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          disabled={unavailable}
-                          onClick={() => navigate(`/booking/${property._id}/select-bed`)}
-                          className={`min-h-10 px-3.5 rounded-lg text-xs font-medium shrink-0 transition ${
-                            unavailable
-                              ? 'bg-[#F3FFF9] border border-[#DEE5E1] text-[#52655F] cursor-not-allowed'
-                              : 'bg-[#06281F] text-white hover:opacity-95 cursor-pointer'
-                          }`}
-                        >
-                          {unavailable ? 'Unavailable' : 'Select bed'}
-                        </button>
+                        {holdEnabled ? (
+                          <button
+                            type="button"
+                            disabled={unavailable}
+                            onClick={() => navigate(`/booking/${property._id}/select-bed`)}
+                            className={`min-h-10 px-3.5 rounded-lg text-xs font-medium shrink-0 transition ${
+                              unavailable
+                                ? 'bg-[#F3FFF9] border border-[#DEE5E1] text-[#52655F] cursor-not-allowed'
+                                : 'bg-[#06281F] text-white hover:opacity-95 cursor-pointer'
+                            }`}
+                          >
+                            {unavailable ? 'Unavailable' : 'Request hold'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleContactAction('CALL')}
+                            className="min-h-10 px-3.5 rounded-lg text-xs font-medium shrink-0 bg-[#E6F7F2] text-[#006A62] hover:bg-[#D2E7DF] cursor-pointer"
+                          >
+                            Call hostel
+                          </button>
+                        )}
                       </div>
                     </article>
                   );
@@ -505,12 +614,34 @@ export default function PropertyDetailsPage() {
               </div>
             </section>
 
-            {/* Location & Neighborhood (Mapbox) */}
+            {/* Location & Neighborhood (Mapbox for logged-in users only) */}
             <section id="location-section" aria-labelledby="location-heading" className="space-y-3">
               <h2 id="location-heading" className="font-headline text-xl font-semibold text-[#06281F]">
                 Location &amp; Neighborhood
               </h2>
-              <PropertyLocationMap property={property} />
+              {user ? (
+                <PropertyLocationMap property={property} />
+              ) : (
+                <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#06281F]">
+                      <MapPin className="w-4 h-4 text-[#006A62]" />
+                      <span>{property.locality}, {property.city}</span>
+                    </div>
+                    <p className="text-xs text-[#52655F]">
+                      Log in to view the exact hostel address, map pin, and directions. The hostel will see your name and number.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleContactAction('DIRECTIONS')}
+                    className="min-h-11 px-4 rounded-xl bg-[#006A62] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 hover:bg-[#06281F] transition cursor-pointer"
+                  >
+                    <Navigation className="w-4 h-4" />
+                    <span>Log in for directions</span>
+                  </button>
+                </div>
+              )}
             </section>
 
             {/* 9. Property Policies Accordions */}
@@ -534,16 +665,13 @@ export default function PropertyDetailsPage() {
                     <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0 transition-transform group-open:rotate-180" />
                   </summary>
                   <div className="px-4 pb-4 pt-1 flex flex-col gap-1.5 text-xs text-[#52655F]">
-                    {(property.houseRules?.length
-                      ? property.houseRules
-                      : [
-                          'Biometric entry available 24/7.',
-                          'Quiet hours from 10:30 PM to 6:00 AM.',
-                          'Visitors permitted in the common lounge from 9:00 AM to 8:00 PM.',
-                        ]
-                    ).map((rule, i) => (
-                      <span key={i}>• {rule}</span>
-                    ))}
+                    {property.houseRules?.length ? (
+                      property.houseRules.map((rule, i) => (
+                        <span key={i}>• {rule}</span>
+                      ))
+                    ) : (
+                      <span>No house rules listed by the owner yet.</span>
+                    )}
                   </div>
                 </details>
 
@@ -574,7 +702,7 @@ export default function PropertyDetailsPage() {
                         <CalendarSync className="w-5 h-5" />
                       </span>
                       <div className="min-w-0">
-                        <span className="block font-headline text-sm font-semibold text-[#06281F]">Notice period &amp; refund policy</span>
+                        <span className="block font-headline text-sm font-semibold text-[#06281F]">Notice period</span>
                         <span className="block text-xs text-[#52655F]">
                           {property.noticePeriodDays || 30}-day notice period.
                         </span>
@@ -583,7 +711,7 @@ export default function PropertyDetailsPage() {
                     <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0 transition-transform group-open:rotate-180" />
                   </summary>
                   <div className="px-4 pb-4 pt-1 text-xs text-[#52655F]">
-                    {policy?.cancellationRules?.summary || 'Full booking advance refund up to 72 hours before move-in.'}
+                    Advance, deposit, and monthly rent are settled directly between you and the hostel owner.
                   </div>
                 </details>
 
@@ -595,13 +723,17 @@ export default function PropertyDetailsPage() {
                       </span>
                       <div className="min-w-0">
                         <span className="block font-headline text-sm font-semibold text-[#06281F]">Contact property</span>
-                        <span className="block text-xs text-[#52655F]">Privacy-protected property contact.</span>
+                        <span className="block text-xs text-[#52655F]">Sign in to view verified property contact.</span>
                       </div>
                     </div>
                     <ChevronDown className="w-4 h-4 text-[#52655F] shrink-0 transition-transform group-open:rotate-180" />
                   </summary>
-                  <div className="px-4 pb-4 pt-1 text-xs font-medium text-[#06281F] tabular-nums">
-                    {property.contactPhoneMasked || '+91 98490 XXXXX'}
+                  <div className="px-4 pb-4 pt-1 flex flex-wrap items-center gap-2 text-xs text-[#52655F]">
+                    <span>
+                      {user
+                        ? 'Tap Call, WhatsApp, or Directions below to reach this hostel.'
+                        : 'Log in to reveal owner phone, WhatsApp, and directions. The hostel will see your name and number.'}
+                    </span>
                   </div>
                 </details>
               </div>
@@ -616,12 +748,20 @@ export default function PropertyDetailsPage() {
                   </h2>
                   <div className="flex items-center gap-1 text-sm">
                     <Star className="w-4 h-4 fill-[#B45309] text-[#B45309]" />
-                    <span className="font-headline font-semibold text-[#06281F] tabular-nums">
-                      {(property.ratingAvg || 4.7).toFixed(1)}
-                    </span>
-                    <span className="text-xs text-[#52655F] tabular-nums">
-                      ({property.reviewsCount || reviews.length} reviews)
-                    </span>
+                    {reviewCount > 0 ? (
+                      <>
+                        <span className="font-headline font-semibold text-[#06281F] tabular-nums">
+                          {Number(property.ratingAvg || 0).toFixed(1)}
+                        </span>
+                        <span className="text-xs text-[#52655F] tabular-nums">
+                          ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-xs font-semibold text-[#006A62] bg-[#E6F7F2] px-2 py-0.5 rounded-full">
+                        New
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -644,7 +784,7 @@ export default function PropertyDetailsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <span className="w-10 h-10 rounded-full bg-[#E6F7F2] text-[#06281F] font-headline text-xs font-semibold flex items-center justify-center shrink-0">
-                              {(rev.user?.fullName || 'RK').slice(0, 2).toUpperCase()}
+                              {getInitials(rev.user?.fullName, 'RS')}
                             </span>
                             <span className="font-headline text-sm font-semibold text-[#06281F]">
                               {rev.user?.fullName || 'Resident'}
@@ -722,69 +862,91 @@ export default function PropertyDetailsPage() {
               </div>
             </section>
 
-            {/* 12. New User Offer Card */}
-            <section aria-label="New user offer">
-              <div className="bg-[#E6F7F2] border border-[#D2E7DF] rounded-2xl p-4 flex items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
-                    NEW USER OFFER
+            {/* 12. Hostel Owner Offer Card (only when owner created an offer) */}
+            {offers?.some((o) => o.scope === 'ORGANIZATION') && (
+              <section aria-label="Hostel owner offer">
+                <div className="bg-[#E6F7F2] border border-[#D2E7DF] rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
+                      HOSTEL OFFER
+                    </span>
+                    <h3 className="font-headline text-lg font-semibold text-[#06281F] tabular-nums">
+                      {offers.find((o) => o.scope === 'ORGANIZATION')?.title}
+                    </h3>
+                    <p className="text-xs text-[#52655F]">
+                      {offers.find((o) => o.scope === 'ORGANIZATION')?.subtitle || 'Published by the hostel owner.'}
+                    </p>
+                    <Link to="/offers" className="inline-flex items-center gap-1 text-[#006A62] text-xs font-medium pt-0.5 hover:underline">
+                      View offer terms <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                  <span className="w-12 h-12 rounded-xl bg-white border border-[#D2E7DF] text-[#006A62] flex items-center justify-center shrink-0">
+                    <Ticket className="w-6 h-6" />
                   </span>
-                  <h3 className="font-headline text-lg font-semibold text-[#06281F] tabular-nums">
-                    {offers?.[0]?.title || 'Up to ₹1,000 OFF'}
-                  </h3>
-                  <p className="text-xs text-[#52655F]">
-                    {offers?.[0]?.subtitle || 'On eligible first bookings.'}
-                  </p>
-                  <Link to="/offers" className="inline-flex items-center gap-1 text-[#006A62] text-xs font-medium pt-0.5 hover:underline">
-                    View offer terms <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
                 </div>
-                <span className="w-12 h-12 rounded-xl bg-white border border-[#D2E7DF] text-[#006A62] flex items-center justify-center shrink-0">
-                  <Ticket className="w-6 h-6" />
-                </span>
-              </div>
-            </section>
+              </section>
+            )}
 
-            {/* 13. Premium Property Booking Actions */}
+            {/* 13. Contact & Hold Actions */}
             <section aria-labelledby="booking-cta-heading">
               <div className="bg-white border border-[#DEE5E1] rounded-2xl p-5 space-y-4">
                 <div className="space-y-1">
                   <h2 id="booking-cta-heading" className="font-headline text-lg font-semibold text-[#06281F]">
-                    Ready to make this your home?
+                    Ready to visit or hold a bed?
                   </h2>
                   <p className="text-xs text-[#52655F]">
-                    Explore available rooms and choose the stay that works for you.
+                    {holdEnabled
+                      ? 'Hold a bed free for 3 hours (8 AM–9 PM IST) or contact the hostel directly.'
+                      : 'Contact the hostel directly to confirm room availability and visit timings.'}
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => navigate(`/booking/${property._id}/select-bed`)}
-                  className="w-full min-h-14 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 font-headline text-sm font-semibold hover:opacity-90 transition cursor-pointer"
-                >
-                  <span>Select room &amp; request booking</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <div className="grid grid-cols-2 gap-2.5">
+                {holdEnabled && (
                   <button
                     type="button"
-                    onClick={() => setEnquiryOpen(true)}
-                    className="min-h-12 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] px-3 flex items-center justify-center gap-2 text-xs font-medium hover:bg-[#F3FFF9] transition cursor-pointer"
+                    onClick={() => navigate(`/booking/${property._id}/select-bed`)}
+                    className="w-full min-h-14 rounded-xl bg-[#02D8B4] text-[#06281F] px-4 flex items-center justify-center gap-2 font-headline text-sm font-semibold hover:opacity-90 transition cursor-pointer"
                   >
-                    <MessageSquare className="w-4 h-4 text-[#006A62]" />
-                    Enquire
+                    <span>Select bed &amp; Request for Hold</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={contactLoading === 'CALL'}
+                    onClick={() => handleContactAction('CALL')}
+                    className="min-h-12 rounded-xl bg-[#06281F] text-white px-2 flex items-center justify-center gap-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer disabled:opacity-60"
+                  >
+                    <Phone className="w-4 h-4 text-[#02D8B4] shrink-0" />
+                    <span>{contactLoading === 'CALL' ? '...' : 'Call'}</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setVisitOpen(true)}
-                    className="min-h-12 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] px-3 flex items-center justify-center gap-2 text-xs font-medium hover:bg-[#F3FFF9] transition cursor-pointer"
+                    disabled={contactLoading === 'WHATSAPP'}
+                    onClick={() => handleContactAction('WHATSAPP')}
+                    className="min-h-12 rounded-xl bg-[#E6F7F2] border border-[#008B80] text-[#006A62] px-2 flex items-center justify-center gap-1.5 text-xs font-semibold hover:bg-[#D2E7DF] transition cursor-pointer disabled:opacity-60"
                   >
-                    <Calendar className="w-4 h-4 text-[#006A62]" />
-                    Schedule visit
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>{contactLoading === 'WHATSAPP' ? '...' : 'WhatsApp'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={contactLoading === 'DIRECTIONS'}
+                    onClick={() => handleContactAction('DIRECTIONS')}
+                    className="min-h-12 rounded-xl bg-white border border-[#DEE5E1] text-[#06281F] px-2 flex items-center justify-center gap-1.5 text-xs font-semibold hover:bg-[#F3FFF9] transition cursor-pointer disabled:opacity-60"
+                  >
+                    <Navigation className="w-4 h-4 text-[#006A62] shrink-0" />
+                    <span>{contactLoading === 'DIRECTIONS' ? '...' : 'Directions'}</span>
                   </button>
                 </div>
+
+                <p className="text-[11px] text-[#52655F] text-center">
+                  The hostel will see your name and number.
+                </p>
               </div>
             </section>
           </aside>
@@ -818,85 +980,6 @@ export default function PropertyDetailsPage() {
         </div>
       )}
 
-      {/* HZ-RES-019: Schedule a Visit Modal */}
-      {visitOpen && (
-        <div className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 border border-[#D2E7DF] space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-headline font-semibold text-lg text-[#06281F]">Schedule a visit</h3>
-                <p className="text-xs text-[#52655F]">{property.name}</p>
-              </div>
-              <button type="button" onClick={() => setVisitOpen(false)} className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                toast.success(`Visit scheduled for ${visitDate || 'tomorrow'} (${visitSlot})`);
-                setVisitOpen(false);
-              }}
-              className="space-y-3"
-            >
-              <div>
-                <label className="block text-xs font-medium text-[#06281F] mb-1">Preferred date</label>
-                <input required type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#06281F] mb-1">Time slot</label>
-                <select value={visitSlot} onChange={(e) => setVisitSlot(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm">
-                  <option>10:00 AM – 11:00 AM</option>
-                  <option>11:00 AM – 12:00 PM</option>
-                  <option>04:00 PM – 05:00 PM</option>
-                  <option>05:30 PM – 06:30 PM</option>
-                </select>
-              </div>
-              <button type="submit" className="w-full py-3 rounded-full bg-[#006A62] text-white text-sm font-medium cursor-pointer">
-                Confirm visit slot
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* HZ-RES-020: Property Enquiry Modal */}
-      {enquiryOpen && (
-        <div className="fixed inset-0 z-50 bg-[#06281F]/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 border border-[#D2E7DF] space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-headline font-semibold text-lg text-[#06281F]">Enquire with property team</h3>
-                <p className="text-xs text-[#52655F]">{property.name}</p>
-              </div>
-              <button type="button" onClick={() => setEnquiryOpen(false)} className="p-1.5 rounded-full hover:bg-[#E6F7F2] text-[#52655F] cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                toast.success('Enquiry sent to the property team!');
-                setEnquiryMsg('');
-                setEnquiryOpen(false);
-              }}
-              className="space-y-3"
-            >
-              <textarea
-                required
-                rows={3}
-                value={enquiryMsg}
-                onChange={(e) => setEnquiryMsg(e.target.value)}
-                placeholder="Ask about room availability, meal timings, or move-in flexibility..."
-                className="w-full p-3.5 rounded-xl bg-[#F3FFF9] border border-[#D2E7DF] text-sm"
-              />
-              <button type="submit" className="w-full py-3 rounded-full bg-[#006A62] text-white text-sm font-medium cursor-pointer">
-                Send enquiry
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

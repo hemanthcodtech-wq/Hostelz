@@ -63,7 +63,11 @@ const envSchema = z.object({
 
   OTP_PROVIDER: z.string().optional().default(''),
   OTP_API_KEY: z.string().optional().default(''),
-  OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(5),
+  OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(10),
+  SMS_SENDER_ID: z.string().optional().default(''),
+  MSG91_TEMPLATE_ID: z.string().optional().default(''),
+  TWILIO_ACCOUNT_SID: z.string().optional().default(''),
+  TWILIO_FROM_NUMBER: z.string().optional().default(''),
 
   MAPS_API_KEY: z.string().optional().default('').transform((v) => v.trim()),
   MAPBOX_PUBLIC_TOKEN: z.string().optional().default('').transform((v) => v.trim()),

@@ -201,11 +201,22 @@ export default function OwnerDashboardPage() {
       ? formatINR(outstanding)
       : 'All settled';
 
-  const occupiedBeds = s.occupiedBeds ?? 0;
-  const vacantBeds = s.availableBeds ?? 0;
-  const onHoldBeds = heldBookings.length;
-  const blockedBeds = s.blockedBeds ?? 0;
-  const statusTotal = Math.max(1, occupiedBeds + vacantBeds + onHoldBeds + blockedBeds);
+  const bc = s.bedCounts || {};
+  const occupiedBeds = bc.occupied ?? s.occupiedBeds ?? 0;
+  const bookedBeds = bc.booked ?? s.bookedBeds ?? 0;
+  const onHoldBeds = bc.onHold ?? s.onHoldBeds ?? 0;
+  const vacantBeds = bc.vacant ?? s.availableBeds ?? 0;
+  const blockedBeds = bc.blocked ?? s.blockedBeds ?? 0;
+  const totalBeds = bc.total ?? s.totalBeds ?? (occupiedBeds + bookedBeds + onHoldBeds + vacantBeds + blockedBeds);
+  const statusTotal = Math.max(1, totalBeds);
+  const mb = s.moneyBreakdown || {};
+  const rentReceivedPaise = mb.rent?.receivedPaise ?? collected;
+  const rentPendingPaise = mb.rent?.pendingPaise ?? outstanding;
+  const advReceivedPaise = mb.advance?.receivedPaise ?? s.advanceCollectedPaise ?? 0;
+  const advPendingPaise = mb.advance?.pendingPaise ?? 0;
+  const depReceivedPaise = mb.deposit?.receivedPaise ?? s.depositCollectedPaise ?? 0;
+  const depHeldPaise = mb.deposit?.heldPaise ?? s.depositsHeldPaise ?? 0;
+  const depPendingPaise = mb.deposit?.pendingPaise ?? 0;
 
   const firstName = user?.fullName?.trim()?.split(/\s+/)[0] || 'Owner';
 
@@ -368,7 +379,7 @@ export default function OwnerDashboardPage() {
           <span className="font-heading text-2xl font-semibold text-[#06281F] tabular-nums">
             {vacantBeds}
           </span>
-          <span className="text-xs text-[#52655F] tabular-nums truncate">
+          <span className="text-[11px] leading-snug text-[#52655F] tabular-nums">
             Est. {formatINR(vacancyLossPaise)}/mo unbilled
           </span>
           {showVacantInfo && (
@@ -401,6 +412,50 @@ export default function OwnerDashboardPage() {
             </Link>
           );
         })}
+      </section>
+
+      {/* Separate Money Summary (Rent vs Advance vs Deposit) */}
+      <section
+        aria-label="Money separation summary"
+        className="bg-white rounded-xl border border-[#DEE5E1] p-4 space-y-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-sm font-semibold text-[#06281F]">
+            Money recorded separately
+          </h2>
+          <span className="text-[11px] text-[#52655F]">
+            Records entered by owner · Hostelzzz does not collect this money.
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="rounded-lg bg-[#F8FAF9] border border-[#DEE5E1] p-3">
+            <div className="text-[#52655F]">Monthly Rent</div>
+            <div className="font-heading text-base font-semibold text-[#006A62] tabular-nums mt-0.5">
+              {formatINR(rentReceivedPaise)} received
+            </div>
+            <div className="text-[11px] text-[#52655F] tabular-nums mt-0.5">
+              {formatINR(rentPendingPaise)} pending
+            </div>
+          </div>
+          <div className="rounded-lg bg-[#F8FAF9] border border-[#DEE5E1] p-3">
+            <div className="text-[#52655F]">Booking Advance</div>
+            <div className="font-heading text-base font-semibold text-[#06281F] tabular-nums mt-0.5">
+              {formatINR(advReceivedPaise)} received
+            </div>
+            <div className="text-[11px] text-[#52655F] tabular-nums mt-0.5">
+              {formatINR(advPendingPaise)} pending
+            </div>
+          </div>
+          <div className="rounded-lg bg-[#F8FAF9] border border-[#DEE5E1] p-3">
+            <div className="text-[#52655F]">Security Deposit (refundable)</div>
+            <div className="font-heading text-base font-semibold text-[#06281F] tabular-nums mt-0.5">
+              {formatINR(depHeldPaise)} held
+            </div>
+            <div className="text-[11px] text-[#52655F] tabular-nums mt-0.5">
+              {formatINR(depReceivedPaise)} received this mo · {formatINR(depPendingPaise)} pending
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Main Responsive Two-Column Layout */}
@@ -513,7 +568,7 @@ export default function OwnerDashboardPage() {
             <div
               className="w-full h-3 rounded-full bg-[#E6F7F2] overflow-hidden flex gap-0.5"
               role="img"
-              aria-label={`Bed status distribution: Occupied ${occupiedBeds}, Vacant ${vacantBeds}, On hold ${onHoldBeds}, Blocked ${blockedBeds}`}
+              aria-label={`Bed status distribution: Occupied ${occupiedBeds}, Booked ${bookedBeds}, On hold ${onHoldBeds}, Vacant ${vacantBeds}, Blocked ${blockedBeds}`}
             >
               {occupiedBeds > 0 && (
                 <div
@@ -521,16 +576,22 @@ export default function OwnerDashboardPage() {
                   style={{ width: `${(occupiedBeds / statusTotal) * 100}%` }}
                 />
               )}
-              {vacantBeds > 0 && (
+              {bookedBeds > 0 && (
                 <div
-                  className="h-full bg-[#02D8B4]"
-                  style={{ width: `${(vacantBeds / statusTotal) * 100}%` }}
+                  className="h-full bg-[#0F766E]"
+                  style={{ width: `${(bookedBeds / statusTotal) * 100}%` }}
                 />
               )}
               {onHoldBeds > 0 && (
                 <div
                   className="h-full bg-[#79510E]"
                   style={{ width: `${(onHoldBeds / statusTotal) * 100}%` }}
+                />
+              )}
+              {vacantBeds > 0 && (
+                <div
+                  className="h-full bg-[#02D8B4]"
+                  style={{ width: `${(vacantBeds / statusTotal) * 100}%` }}
                 />
               )}
               {blockedBeds > 0 && (
@@ -541,11 +602,12 @@ export default function OwnerDashboardPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2 pt-1">
               {[
                 { label: 'Occupied', count: occupiedBeds, dot: 'bg-[#008B80]' },
-                { label: 'Vacant', count: vacantBeds, dot: 'bg-[#02D8B4]' },
+                { label: 'Booked', count: bookedBeds, dot: 'bg-[#0F766E]' },
                 { label: 'On hold', count: onHoldBeds, dot: 'bg-[#79510E]' },
+                { label: 'Vacant', count: vacantBeds, dot: 'bg-[#02D8B4]' },
                 { label: 'Blocked', count: blockedBeds, dot: 'bg-[#52655F]' },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between gap-2">

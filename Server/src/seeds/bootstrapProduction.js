@@ -9,23 +9,22 @@ import Category from '../models/Category.js';
 import Amenity from '../models/Amenity.js';
 import Location from '../models/Location.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
+import { DEFAULT_PLAN_DEFINITIONS } from '../constants/planFeatures.js';
 import { ROLES } from '../constants/index.js';
 import logger from '../utils/logger.js';
 
 const BASELINE_SETTINGS = [
-  { key: 'commission_rate_percent', value: 15, category: 'COMMISSION', description: 'First-month rent marketplace commission %' },
-  { key: 'commission_trigger', value: 'RESIDENT_CHECKED_IN', category: 'COMMISSION', description: 'Event triggering commission accrual' },
-  { key: 'commission_recurring_exempt', value: true, category: 'COMMISSION', description: 'Exempt recurring monthly rent from marketplace commission' },
-  { key: 'booking_hold_minutes', value: 15, category: 'BOOKING', description: 'Temporary inventory hold duration in minutes' },
-  { key: 'allow_owner_contact_before_booking', value: false, category: 'PRIVACY', description: 'Mask owner phone until booking confirmation' },
-  { key: 'new_user_offer_paise', value: 100000, category: 'GENERAL', description: 'First-booking promo cap in paise' },
+  { key: 'plan_free_period_months', value: 3, category: 'GENERAL', description: 'Free period in calendar months for new paid owner plans' },
+  { key: 'plan_autopay_required', value: true, category: 'GENERAL', description: 'Require AutoPay setup for paid owner plans' },
+  { key: 'hold_rehold_cooldown_hours', value: 24, category: 'BOOKING', description: 'Cooldown hours before same customer can re-hold the same bed' },
+  { key: 'booking_hold_minutes', value: 180, category: 'BOOKING', description: 'Instant bed hold duration in minutes (8 AM–9 PM IST clock)' },
+  { key: 'allow_owner_contact_before_booking', value: true, category: 'PRIVACY', description: 'Allow logged-in customers to view hostel phone and directions' },
 ];
 
 const BASELINE_CATEGORIES = [
   { code: 'HOSTEL', name: 'Hostels', slug: 'hostels', description: 'Shared student & backpacker hostels', icon: 'BedDouble', accentColor: '#3B82F6', displayOrder: 1 },
   { code: 'PG', name: 'PGs', slug: 'pgs', description: 'Paying guest stays with home-style meals', icon: 'Building2', accentColor: '#19B84B', displayOrder: 2 },
   { code: 'CO_LIVING', name: 'Co-Living', slug: 'co-living', description: 'Modern managed co-living spaces', icon: 'Users', accentColor: '#007F80', displayOrder: 3 },
-  { code: 'LONG_STAY', name: 'Long Stay', slug: 'long-stay', description: 'Monthly & semester flexible stays', icon: 'CalendarClock', accentColor: '#059669', displayOrder: 4 },
 ];
 
 const BASELINE_AMENITIES = [
@@ -41,11 +40,27 @@ const BASELINE_AMENITIES = [
 
 const BASELINE_LOCATIONS = [
   {
+    city: 'Visakhapatnam',
+    state: 'Andhra Pradesh',
+    slug: 'visakhapatnam',
+    isPopular: true,
+    displayOrder: 1,
+    coordinates: { type: 'Point', coordinates: [83.3013, 17.7386] },
+    localities: [
+      { name: 'MVP Colony', pincode: '530017', isPopular: true },
+      { name: 'Madhurawada', pincode: '530048', isPopular: true },
+      { name: 'Rushikonda', pincode: '530045', isPopular: true },
+      { name: 'Dwaraka Nagar', pincode: '530016', isPopular: true },
+      { name: 'Gajuwaka', pincode: '530026', isPopular: false },
+      { name: 'Seethammadhara', pincode: '530013', isPopular: false },
+    ],
+  },
+  {
     city: 'Hyderabad',
     state: 'Telangana',
     slug: 'hyderabad',
     isPopular: true,
-    displayOrder: 1,
+    displayOrder: 2,
     coordinates: { type: 'Point', coordinates: [78.3827, 17.4486] },
     localities: [
       { name: 'Kondapur', pincode: '500084', isPopular: true },
@@ -60,7 +75,7 @@ const BASELINE_LOCATIONS = [
     state: 'Karnataka',
     slug: 'bengaluru',
     isPopular: true,
-    displayOrder: 2,
+    displayOrder: 3,
     coordinates: { type: 'Point', coordinates: [77.6245, 12.9352] },
     localities: [
       { name: 'Koramangala', pincode: '560034', isPopular: true },
@@ -72,45 +87,13 @@ const BASELINE_LOCATIONS = [
     state: 'Maharashtra',
     slug: 'pune',
     isPopular: true,
-    displayOrder: 3,
+    displayOrder: 4,
     coordinates: { type: 'Point', coordinates: [73.9143, 18.5679] },
     localities: [{ name: 'Hinjewadi', pincode: '411057', isPopular: true }],
   },
 ];
 
-const BASELINE_PLANS = [
-  {
-    code: 'STARTER',
-    name: 'Starter Host',
-    description: 'Ideal for single hostels & boutique PGs starting digital management.',
-    billingCycles: { monthlyPaise: 99900, quarterlyPaise: 269900, annualPaise: 999900 },
-    limits: { maxProperties: 2, maxBeds: 80, maxStaff: 5 },
-    entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: false, automatedRent: true },
-    gracePeriodDays: 7,
-    displayOrder: 1,
-  },
-  {
-    code: 'GROWTH',
-    name: 'Growth Plan',
-    description: 'Complete multi-property hostel, PG & co-living operations suite.',
-    billingCycles: { monthlyPaise: 249900, quarterlyPaise: 679900, annualPaise: 2499900 },
-    limits: { maxProperties: 10, maxBeds: 600, maxStaff: 30 },
-    entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-    gracePeriodDays: 10,
-    isFeatured: true,
-    displayOrder: 2,
-  },
-  {
-    code: 'ENTERPRISE',
-    name: 'Enterprise Chain',
-    description: 'Unlimited scale for multi-brand co-living chains and institutional campuses.',
-    billingCycles: { monthlyPaise: 599900, quarterlyPaise: 1599900, annualPaise: 5999900 },
-    limits: { maxProperties: 100, maxBeds: 10000, maxStaff: 250 },
-    entitlements: { foodManagement: true, staffManagement: true, reportsExport: true, communityChat: true, customOffers: true, automatedRent: true },
-    gracePeriodDays: 14,
-    displayOrder: 3,
-  },
-];
+const BASELINE_PLANS = DEFAULT_PLAN_DEFINITIONS;
 
 async function upsertBatch(Model, items, keyField) {
   await Promise.all(
@@ -179,7 +162,7 @@ export async function bootstrapProductionData({
     roles: [ROLES.SUPER_ADMIN],
     status: 'ACTIVE',
     isEmailVerified: true,
-    preferredCity: 'Hyderabad',
+    preferredCity: 'Visakhapatnam',
     preferredLanguage: 'en',
     referralCode: `HZA${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
   });

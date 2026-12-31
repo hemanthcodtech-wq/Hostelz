@@ -113,7 +113,7 @@ export function AdminCommunityModerationPage() {
                 <button type="button" onClick={() => actMut.mutate({ id: rep._id, payload: { status: 'ACTION_TAKEN', removeMessage: true } })} className="min-h-[38px] px-3 rounded-lg bg-[#006A62] text-white font-semibold cursor-pointer">
                   Remove message
                 </button>
-                <button type="button" onClick={() => actMut.mutate({ id: rep._id, payload: { status: 'REVIEWED', actionNotes: 'Warning issued' } })} className="min-h-[38px] px-3 rounded-lg bg-[#FFF4DB] text-[#79510E] font-semibold cursor-pointer">
+                <button type="button" onClick={() => actMut.mutate({ id: rep._id, payload: { status: 'REVIEWED', warnUser: true, actionNotes: 'Warning issued' } })} className="min-h-[38px] px-3 rounded-lg bg-[#FFF4DB] text-[#79510E] font-semibold cursor-pointer">
                   Warn user
                 </button>
                 <button type="button" onClick={() => setConfirmSuspend(rep)} className="min-h-[38px] px-3 rounded-lg bg-[#B42318] text-white font-semibold inline-flex items-center gap-1 cursor-pointer">
@@ -149,7 +149,10 @@ export function AdminCommunityModerationPage() {
         message="This suspends app access and hides the reported message. Recorded in audit log."
         confirmLabel="Suspend & audit"
         destructive
-        onConfirm={() => actMut.mutate({ id: confirmSuspend._id, payload: { status: 'ACTION_TAKEN', removeMessage: true, suspendAccount: true } })}
+        onConfirm={() => {
+          if (!confirmSuspend) return;
+          actMut.mutate({ id: confirmSuspend._id, payload: { status: 'ACTION_TAKEN', removeMessage: true, suspendAccount: true } });
+        }}
       />
     </div>
   );
@@ -297,12 +300,14 @@ export function AdminOwnerLeadsPage() {
       </AdminSheet>
 
       <AdminSheet open={Boolean(activityLead)} onClose={() => setActivityLead(null)} title="Log activity" subtitle={activityLead?.name || ''} maxWidth="max-w-md">
-        <form onSubmit={(e) => { e.preventDefault(); updateMut.mutate({ id: activityLead._id, payload: { notes: activityNote } }); }} className="flex flex-col gap-3 text-xs">
-          <textarea required rows={3} value={activityNote} onChange={(e) => setActivityNote(e.target.value)} placeholder="Call result, visit notes, next step..." className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
-          <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-            Save activity
-          </button>
-        </form>
+        {activityLead && (
+          <form onSubmit={(e) => { e.preventDefault(); updateMut.mutate({ id: activityLead._id, payload: { notes: activityNote } }); }} className="flex flex-col gap-3 text-xs">
+            <textarea required rows={3} value={activityNote} onChange={(e) => setActivityNote(e.target.value)} placeholder="Call result, visit notes, next step..." className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
+            <button type="submit" disabled={updateMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
+              Save activity
+            </button>
+          </form>
+        )}
       </AdminSheet>
     </div>
   );
@@ -439,6 +444,7 @@ export function AdminContentCmsPage() {
       toast.success('Policy / page content saved');
       setEditing(null);
       queryClient.invalidateQueries({ queryKey: ['admin', 'content-cms'] });
+      queryClient.invalidateQueries({ queryKey: ['public', 'content'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -446,13 +452,48 @@ export function AdminContentCmsPage() {
   if (q.isLoading) return <PageSkeleton rows={3} />;
   const pages = q.data?.pages || [];
 
+  const openEditor = (p) => {
+    const sections = Array.isArray(p.sections) && p.sections.length > 0
+      ? p.sections.map((s) => ({ heading: s.heading || '', body: s.body || '' }))
+      : [{ heading: 'Overview', body: p.summary || '' }];
+    setEditing({
+      ...p,
+      title: p.title || '',
+      subtitle: p.subtitle || '',
+      summary: p.summary || '',
+      isDraftForLegalReview: p.isDraftForLegalReview !== false,
+      sections,
+    });
+  };
+
+  const updateSection = (idx, field, val) => {
+    setEditing((prev) => ({
+      ...prev,
+      sections: prev.sections.map((s, i) => (i === idx ? { ...s, [field]: val } : s)),
+    }));
+  };
+
+  const addSection = () => {
+    setEditing((prev) => ({
+      ...prev,
+      sections: [...(prev.sections || []), { heading: '', body: '' }],
+    }));
+  };
+
+  const removeSection = (idx) => {
+    setEditing((prev) => ({
+      ...prev,
+      sections: prev.sections.filter((_, i) => i !== idx),
+    }));
+  };
+
   return (
     <div className="space-y-4">
       <div className="hidden md:block">
         <h1 className="font-heading text-2xl font-semibold text-[#06281F] flex items-center gap-2">
           <FileText className="w-5 h-5 text-[#008B80]" /> Pages, FAQs &amp; policies
         </h1>
-        <p className="text-xs text-[#52655F] mt-0.5">Publish legal summaries, FAQs, and public info pages.</p>
+        <p className="text-xs text-[#52655F] mt-0.5">Changes save straight to the live public About, Help, Terms &amp; Privacy pages.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -462,14 +503,26 @@ export function AdminContentCmsPage() {
               <div>
                 <div className="text-[10px] font-semibold uppercase text-[#008B80]">{p.group || 'Page'} · {p.version || 'v1'}</div>
                 <h2 className="font-heading text-base font-semibold text-[#06281F]">{p.title}</h2>
-                <div className="text-[11px] text-[#52655F]">Updated {formatDateIN(p.updatedAt)}</div>
+                <div className="text-[11px] text-[#52655F]">
+                  /{p.slug || p._id} · Updated {formatDateIN(p.updatedAt)}
+                </div>
               </div>
-              <AdminStatusBadge tone={p.status === 'PUBLISHED' ? 'mint' : 'neutral'}>{p.status}</AdminStatusBadge>
+              <div className="flex flex-col items-end gap-1">
+                <AdminStatusBadge tone={p.status === 'PUBLISHED' ? 'mint' : 'neutral'}>{p.status}</AdminStatusBadge>
+                {p.isDraftForLegalReview && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-[10px] font-semibold">
+                    Draft — legal review
+                  </span>
+                )}
+              </div>
             </div>
             <p className="text-[#52655F] leading-relaxed">{p.summary}</p>
+            <div className="text-[11px] text-[#52655F]">
+              {(p.sections || []).length} section{(p.sections || []).length === 1 ? '' : 's'}
+            </div>
             <div className="flex gap-2 mt-auto">
-              <button type="button" onClick={() => setEditing({ ...p })} className="flex-1 min-h-[38px] rounded-lg bg-[#E6F7F2] text-[#006A62] font-semibold cursor-pointer">
-                Edit draft
+              <button type="button" onClick={() => openEditor(p)} className="flex-1 min-h-[38px] rounded-lg bg-[#E6F7F2] text-[#006A62] font-semibold cursor-pointer">
+                Edit page
               </button>
               <button type="button" onClick={() => setPreview(p)} className="min-h-[38px] px-3.5 rounded-lg border border-[#DEE5E1] text-[#06281F] font-semibold cursor-pointer">
                 Preview
@@ -486,19 +539,128 @@ export function AdminContentCmsPage() {
         ))}
       </div>
 
-      <AdminSheet open={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit ${editing?.title || ''}`} maxWidth="max-w-md">
+      <AdminSheet open={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit ${editing?.title || ''}`} maxWidth="max-w-lg">
         {editing && (
-          <form onSubmit={(e) => { e.preventDefault(); saveMut.mutate({ id: editing._id, payload: { summary: editing.summary, status: 'PUBLISHED' } }); }} className="flex flex-col gap-3 text-xs">
-            <textarea required rows={5} value={editing.summary} onChange={(e) => setEditing({ ...editing, summary: e.target.value })} className="rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm" />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveMut.mutate({
+                id: editing._id,
+                payload: {
+                  title: editing.title.trim(),
+                  subtitle: editing.subtitle.trim(),
+                  summary: editing.summary.trim(),
+                  isDraftForLegalReview: Boolean(editing.isDraftForLegalReview),
+                  sections: (editing.sections || []).filter((s) => s.heading.trim() || s.body.trim()),
+                  status: 'PUBLISHED',
+                },
+              });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Page title</span>
+              <input
+                required
+                value={editing.title}
+                onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Subtitle</span>
+              <input
+                value={editing.subtitle}
+                onChange={(e) => setEditing({ ...editing, subtitle: e.target.value })}
+                className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="font-medium text-[#06281F]">Short summary</span>
+              <textarea
+                required
+                rows={3}
+                value={editing.summary}
+                onChange={(e) => setEditing({ ...editing, summary: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-[#DEE5E1] px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[#FEF3C7]/60 border border-[#F59E0B]/30 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(editing.isDraftForLegalReview)}
+                onChange={(e) => setEditing({ ...editing, isDraftForLegalReview: e.target.checked })}
+                className="accent-[#006A62]"
+              />
+              <span className="text-[#92400E] font-medium">Show &ldquo;Draft — pending legal review&rdquo; banner on public page</span>
+            </label>
+
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[#06281F]">Sections</span>
+                <button
+                  type="button"
+                  onClick={addSection}
+                  className="min-h-[32px] px-3 rounded-full bg-[#E6F7F2] text-[#006A62] font-semibold cursor-pointer"
+                >
+                  + Add section
+                </button>
+              </div>
+              {(editing.sections || []).map((sec, idx) => (
+                <div key={idx} className="p-3 rounded-xl border border-[#DEE5E1] bg-[#F8FAF9] space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      placeholder={`Section ${idx + 1} heading`}
+                      value={sec.heading}
+                      onChange={(e) => updateSection(idx, 'heading', e.target.value)}
+                      className="flex-1 min-h-[38px] px-3 rounded-lg border border-[#DEE5E1] bg-white text-xs font-semibold"
+                    />
+                    {editing.sections.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeSection(idx)}
+                        className="min-h-[38px] px-2.5 rounded-lg bg-[#FCEDEA] text-[#B42318] font-semibold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder="Section content"
+                    value={sec.body}
+                    onChange={(e) => updateSection(idx, 'body', e.target.value)}
+                    className="w-full rounded-lg border border-[#DEE5E1] bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              ))}
+            </div>
+
             <button type="submit" disabled={saveMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
-              Save &amp; publish
+              Save &amp; publish live
             </button>
           </form>
         )}
       </AdminSheet>
 
-      <AdminSheet open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.title || 'Preview'} maxWidth="max-w-md">
-        <p className="text-sm text-[#06281F] leading-relaxed">{preview?.summary}</p>
+      <AdminSheet open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.title || 'Preview'} maxWidth="max-w-lg">
+        {preview && (
+          <div className="space-y-3 text-xs">
+            {preview.isDraftForLegalReview && (
+              <div className="px-3 py-2 rounded-lg bg-[#FEF3C7] text-[#92400E] font-medium">
+                Draft — pending legal review
+              </div>
+            )}
+            {preview.subtitle && <div className="font-medium text-[#52655F]">{preview.subtitle}</div>}
+            <p className="text-sm text-[#06281F] leading-relaxed">{preview.summary}</p>
+            {(preview.sections || []).map((s, idx) => (
+              <div key={idx} className="pt-2 border-t border-[#DEE5E1]">
+                <h3 className="font-heading text-sm font-semibold text-[#06281F]">{s.heading}</h3>
+                <p className="text-xs text-[#52655F] leading-relaxed mt-1 whitespace-pre-line">{s.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </AdminSheet>
     </div>
   );
@@ -597,17 +759,19 @@ export function AdminReviewsPage() {
       </div>
 
       <AdminSheet open={Boolean(removeTarget)} onClose={() => setRemoveTarget(null)} title="Remove review" maxWidth="max-w-sm">
-        <div className="flex flex-col gap-3 text-xs">
-          <select value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
-            <option>Abusive language</option>
-            <option>Personal information</option>
-            <option>Fake / conflict of interest</option>
-            <option>Off-topic</option>
-          </select>
-          <button type="button" onClick={() => modMut.mutate({ id: removeTarget._id, moderationStatus: 'HIDDEN' })} className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
-            Confirm removal
-          </button>
-        </div>
+        {removeTarget && (
+          <div className="flex flex-col gap-3 text-xs">
+            <select value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
+              <option>Abusive language</option>
+              <option>Personal information</option>
+              <option>Fake / conflict of interest</option>
+              <option>Off-topic</option>
+            </select>
+            <button type="button" onClick={() => modMut.mutate({ id: removeTarget._id, moderationStatus: 'HIDDEN' })} className="min-h-[44px] rounded-lg bg-[#B42318] text-white text-sm font-semibold cursor-pointer">
+              Confirm removal
+            </button>
+          </div>
+        )}
       </AdminSheet>
     </div>
   );

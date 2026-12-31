@@ -4,6 +4,7 @@ const subscriptionInvoiceSchema = new mongoose.Schema(
   {
     invoiceNumber: { type: String, required: true, unique: true, uppercase: true },
     organization: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    property: { type: mongoose.Schema.Types.ObjectId, ref: 'Property', default: null },
     subscription: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription', required: true },
     plan: { type: mongoose.Schema.Types.ObjectId, ref: 'SubscriptionPlan', required: true },
     billingCycle: { type: String, enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'], required: true },

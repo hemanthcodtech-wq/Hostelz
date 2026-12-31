@@ -35,6 +35,7 @@ function resolveMobileHeaderConfig(pathname, t) {
     pathname === '/my-stay' ||
     pathname === '/profile' ||
     pathname === '/profile/edit' ||
+    pathname === '/connect' ||
     pathname === '/my-stay/community' ||
     pathname === '/my-stay/food-menu' ||
     pathname === '/my-stay/complaints' ||
@@ -181,6 +182,7 @@ export default function CustomerLayout() {
     location.pathname === '/search' ||
     location.pathname === '/saved-stays' ||
     location.pathname === '/my-stay' ||
+    location.pathname === '/connect' ||
     location.pathname === '/my-stay/community' ||
     location.pathname === '/bookings' ||
     location.pathname === '/profile';
@@ -304,11 +306,11 @@ export default function CustomerLayout() {
         logoTo="/"
         navVisibilityClass="hidden lg:flex"
         navItems={[
-          { to: '/', label: 'Explore', exact: true, matchPaths: ['/', '/explore', '/search'] },
-          { to: '/saved-stays', label: 'Saved' },
-          { to: '/my-stay', label: t('navMyStay'), exact: true, matchPaths: ['/my-stay'], excludePaths: ['/my-stay/community'] },
-          { to: '/my-stay/community', label: 'Connect', matchPaths: ['/my-stay/community'] },
-          { to: '/bookings', label: t('navBookings') },
+          { to: '/', label: t('nav.explore'), exact: true, matchPaths: ['/', '/explore', '/search'] },
+          { to: '/saved-stays', label: t('nav.saved') },
+          { to: '/my-stay', label: t('nav.myStay'), exact: true, matchPaths: ['/my-stay'], excludePaths: ['/my-stay/community'] },
+          { to: '/my-stay/community', label: t('nav.connect'), matchPaths: ['/my-stay/community', '/connect'] },
+          { to: '/bookings', label: t('nav.myHolds') },
         ]}
         leftSlot={(
           <button
@@ -330,20 +332,20 @@ export default function CustomerLayout() {
               className="hidden xl:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white/90 transition cursor-pointer"
             >
               <Search className="w-3.5 h-3.5 text-[#00CFC1]" />
-              <span>Quick search stays...</span>
+              <span>{t('nav.quickSearchPlaceholder')}</span>
             </button>
 
             <div className="relative inline-flex items-center">
               <Globe className="w-3.5 h-3.5 text-white/75 absolute left-2.5 pointer-events-none" />
               <select
-                aria-label="Language"
+                aria-label={t('common.language')}
                 value={i18n.language}
                 onChange={(e) => handleLangChange(e.target.value)}
                 className="pl-7 pr-2 py-1.5 rounded-full bg-white/10 text-xs font-medium text-white border border-white/20 cursor-pointer [&>option]:text-[#101820]"
               >
                 <option value="en">EN</option>
-                <option value="hi">HI</option>
-                <option value="te">TE</option>
+                <option value="hi">हिन्दी</option>
+                <option value="te">తెలుగు</option>
               </select>
             </div>
 
@@ -384,30 +386,28 @@ export default function CustomerLayout() {
       <PortalWaveFooter
         columns={[
           {
-            heading: 'Marketplace',
+            heading: t('nav.marketplace'),
             links: [
-              { to: '/explore?propertyType=HOSTEL', label: 'Hostels' },
-              { to: '/explore?propertyType=PG', label: 'Paying Guests (PGs)' },
-              { to: '/explore?propertyType=CO_LIVING', label: 'Co-Living Spaces' },
-              { to: '/explore?propertyType=LONG_STAY', label: 'Long Stays' },
+              { to: '/explore?propertyType=HOSTEL', label: t('nav.hostels') },
+              { to: '/explore?propertyType=PG', label: t('nav.pgs') },
+              { to: '/explore?propertyType=CO_LIVING', label: t('nav.coLivingSpaces') },
             ],
           },
           {
-            heading: 'For Property Owners',
+            heading: t('nav.forOwners'),
             links: [
-              { to: '/partner-with-us', label: 'Partner With Hostelzzz' },
-              { to: '/owner/plans', label: 'Partner Subscription Plans' },
-              { to: '/owner/login', label: 'Owner Portal Login' },
-              { to: '/admin/login', label: 'Platform Operations Login' },
+              { to: '/partner-with-us', label: t('nav.partnerWithUs') },
+              { to: '/owner/plans', label: t('nav.partnerPlans') },
+              { to: '/owner/login', label: t('nav.ownerLogin') },
             ],
           },
           {
-            heading: 'Policies & Help',
+            heading: t('nav.policiesHelp'),
             links: [
-              { to: '/about', label: 'About Us' },
-              { to: '/help', label: 'Help & FAQ' },
-              { to: '/cancellation-policy', label: 'Cancellation & Refund Policy' },
-              { to: '/terms', label: 'Terms & Privacy' },
+              { to: '/about', label: t('nav.aboutUs') },
+              { to: '/help', label: t('nav.helpFaq') },
+              { to: '/support', label: t('nav.helpSupport') },
+              { to: '/terms', label: t('nav.termsPrivacy') },
             ],
           },
         ]}

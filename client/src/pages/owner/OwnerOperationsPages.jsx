@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  Download,
   Gift,
   HelpCircle,
   Info,
@@ -45,7 +44,7 @@ import {
   OwnerSheet,
   OwnerStatusBadge,
 } from '../../components/owner/OwnerStitchUI';
-import OwnerReportsView from './OwnerReportsView';
+import { openRazorpaySubscriptionCheckout } from '../../utils/razorpayCheckout';
 
 const MEAL_META = {
   BREAKFAST: { label: 'Breakfast', icon: Sunrise, defaultStart: '07:30', defaultEnd: '09:30' },
@@ -1797,130 +1796,177 @@ export function OwnerStaffPage() {
   );
 }
 
+import OwnerReportsView from './OwnerReportsView';
+
 const PLAN_ENTITLEMENT_LABELS = [
-  { key: 'automatedRent', label: 'Automated monthly rent invoices & reminders' },
-  { key: 'foodManagement', label: 'Food menu, meal RSVP & kitchen analytics' },
-  { key: 'staffManagement', label: 'Staff roster, attendance & payroll records' },
-  { key: 'reportsExport', label: 'CSV & Excel financial reports export' },
-  { key: 'communityChat', label: 'Resident community chat & moderation' },
-  { key: 'customOffers', label: 'Custom property offers & promo coupons' },
+  { key: 'leads', label: 'Leads & instant alerts' },
+  { key: 'floorBedVacancy', label: 'Floor & bed-level vacancy map' },
+  { key: 'requestHold', label: 'Request for Hold (3-hr free hold)' },
+  { key: 'residents', label: 'Residents management' },
+  { key: 'rent', label: 'Rent tracking & dues' },
+  { key: 'expenses', label: 'Expenses tracking' },
+  { key: 'reports', label: 'CSV & Excel reports export' },
+  { key: 'myStay', label: 'Resident My Stay app' },
+  { key: 'food', label: 'Food menu & meal RSVP' },
+  { key: 'wifi', label: 'Wi-Fi details & hostel info' },
+  { key: 'announcements', label: 'Announcements' },
+  { key: 'complaints', label: 'Complaints & maintenance' },
+  { key: 'communityChannel', label: 'Resident community channel' },
 ];
+
+const AUTOPAY_BADGE_MAP = {
+  NOT_STARTED: { label: 'Not started', tone: 'neutral' },
+  PENDING: { label: 'Pending', tone: 'warning' },
+  ACTIVE: { label: 'Active', tone: 'mint' },
+  FAILED: { label: 'Failed', tone: 'error' },
+  CANCELLED: { label: 'Cancelled', tone: 'neutral' },
+};
 
 function getPlanPricePaise(plan, cycle) {
   if (!plan?.billingCycles) return 0;
   if (cycle === 'ANNUAL') return plan.billingCycles.annualPaise || 0;
-  if (cycle === 'QUARTERLY') return plan.billingCycles.quarterlyPaise || 0;
   return plan.billingCycles.monthlyPaise || 0;
 }
 
 function getCycleSuffix(cycle) {
-  if (cycle === 'ANNUAL') return '/year';
-  if (cycle === 'QUARTERLY') return '/quarter';
-  return '/month';
+  return cycle === 'ANNUAL' ? '/year' : '/month';
 }
 
 export function OwnerSubscriptionPage() {
   const queryClient = useQueryClient();
-  const location = useLocation();
-  const isCommissionsRoute = location.pathname.startsWith('/owner/commissions');
-  const { activeOrganizationId } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const { activeOrganizationId, activePropertyId, setActivePropertyId } = useAuthStore();
+  const [selectedCycle, setSelectedCycle] = useState('MONTHLY');
+  const [confirmPlan, setConfirmPlan] = useState(null);
+  const [chosenPropId, setChosenPropId] = useState('');
 
-  const q = useQuery({
-    queryKey: ['owner', 'subscription', activeOrganizationId],
-    queryFn: ownerService.getSubscriptionAndCommissions,
-    enabled: Boolean(activeOrganizationId),
-  });
   const propsQ = useQuery({
     queryKey: ['owner', 'properties', activeOrganizationId],
     queryFn: ownerService.listProperties,
     enabled: Boolean(activeOrganizationId),
   });
 
-  const [selectedCycle, setSelectedCycle] = useState('');
-  const [confirmPlan, setConfirmPlan] = useState(null);
+  const properties = propsQ.data?.properties || [];
+  const effectivePropertyId = activePropertyId || chosenPropId || properties[0]?._id || null;
+
+  const q = useQuery({
+    queryKey: ['owner', 'subscription', activeOrganizationId, effectivePropertyId],
+    queryFn: () => ownerService.getSubscriptionAndCommissions(effectivePropertyId),
+    enabled: Boolean(activeOrganizationId),
+  });
+
+  const invalidateSub = () => {
+    queryClient.invalidateQueries({ queryKey: ['owner', 'subscription'] });
+  };
 
   const changeMut = useMutation({
     mutationFn: ownerService.changeSubscriptionPlan,
-    onSuccess: () => {
-      toast.success('Subscription plan updated');
+    onSuccess: async (res) => {
       setConfirmPlan(null);
-      queryClient.invalidateQueries({ queryKey: ['owner', 'subscription'] });
+      if (!res.requiresAutoPay) {
+        toast.success('Switched to free Start plan. Existing data stays safe.');
+        invalidateSub();
+        return;
+      }
+      if (res.gatewayConfigured && res.razorpay?.subscriptionId && res.razorpay?.keyId) {
+        try {
+          await openRazorpaySubscriptionCheckout({
+            keyId: res.razorpay.keyId,
+            razorpaySubscriptionId: res.razorpay.subscriptionId,
+            description: `${res.subscription?.plan?.name || 'Hostelzzz'} AutoPay`,
+            prefill: {
+              name: user?.fullName || '',
+              email: user?.email || '',
+              contact: user?.phone || '',
+            },
+            onVerify: async (resp) => {
+              try {
+                await ownerService.verifySubscriptionAutoPay(res.subscription._id, {
+                  razorpaySubscriptionId: resp.razorpay_subscription_id,
+                  razorpayPaymentId: resp.razorpay_payment_id,
+                  razorpaySignature: resp.razorpay_signature,
+                });
+                toast.success('AutoPay activated! First 3 calendar months are free.');
+                invalidateSub();
+              } catch (vErr) {
+                toast.error(getErrorMessage(vErr, 'AutoPay verification failed'));
+              }
+            },
+            onFailure: (msg) => toast.error(msg),
+            onDismiss: () => {
+              toast.info('AutoPay setup left pending — plan activates once approved.');
+              invalidateSub();
+            },
+          });
+        } catch (sdkErr) {
+          toast.error(getErrorMessage(sdkErr, 'Could not launch Razorpay AutoPay'));
+          invalidateSub();
+        }
+      } else {
+        toast.info('AutoPay mandate created (Pending confirmation). Configure Razorpay TEST keys to launch checkout.');
+        invalidateSub();
+      }
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const cancelAutoPayMut = useMutation({
+    mutationFn: (subscriptionId) => ownerService.cancelSubscriptionAutoPay(subscriptionId),
+    onSuccess: () => {
+      toast.success('AutoPay cancelled. No future charges will be made.');
+      invalidateSub();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   if (q.isLoading) return <PageSkeleton rows={3} />;
-  const { currentSubscription, plans = [], invoices = [], commissions = [] } = q.data || {};
-  const properties = propsQ.data?.properties || [];
-  const billingCycle = selectedCycle || currentSubscription?.billingCycle || 'MONTHLY';
+  const { currentSubscription, plans = [], invoices = [], freePeriodMonths = 3 } = q.data || {};
+  const subProperties = q.data?.properties || properties;
+  const billingCycle = selectedCycle === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
   const currentPlanId = currentSubscription?.plan?._id || currentSubscription?.plan;
-
-  const commissionsCard = (
-    <section
-      aria-label="Marketplace commissions"
-      className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-heading text-base font-semibold text-[#06281F]">
-            Marketplace commissions
-          </h2>
-          <p className="text-xs text-[#52655F]">
-            First-month rent only — recurring monthly rent is exempt
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => ownerService.downloadExport('commissions', 'csv')}
-          className="min-h-[38px] px-3 rounded-xl bg-[#E6F7F2] text-[#006A62] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          Export CSV
-        </button>
-      </div>
-
-      {commissions.length > 0 ? (
-        <div className="divide-y divide-[#DEE5E1] border-t border-[#DEE5E1]">
-          {commissions.map((c) => (
-            <div key={c._id} className="py-3 flex items-center justify-between gap-3 text-xs">
-              <div className="min-w-0">
-                <div className="font-semibold text-[#06281F] truncate">
-                  {c.commissionNumber} · {c.property?.name || 'Property'}
-                </div>
-                <div className="text-[#52655F] tabular-nums">
-                  Booking {c.booking?.bookingNumber || '—'} · Base {formatINR(c.baseAmountPaise)} @{' '}
-                  {c.commissionRatePercent}%
-                </div>
-              </div>
-              <div className="text-right shrink-0 flex flex-col items-end gap-1">
-                <span className="font-bold text-[#06281F] tabular-nums">
-                  {formatINR(c.netCommissionPaise)}
-                </span>
-                <OwnerStatusBadge tone={c.status === 'SETTLED' ? 'mint' : 'warning'}>
-                  {c.status}
-                </OwnerStatusBadge>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-xs text-[#52655F] py-2">No marketplace commissions accrued yet.</p>
-      )}
-    </section>
-  );
+  const autoPayMeta =
+    AUTOPAY_BADGE_MAP[currentSubscription?.autoPayStatus || 'NOT_STARTED'] ||
+    AUTOPAY_BADGE_MAP.NOT_STARTED;
+  const isYearly = billingCycle === 'ANNUAL';
 
   return (
     <div className="flex flex-col gap-4 max-w-5xl">
-      <div className="hidden md:block">
-        <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
-          {isCommissionsRoute ? 'Commissions & plans' : 'Plans & subscription'}
-        </h1>
-        <p className="text-xs text-[#52655F] mt-0.5">
-          Manage your Hostelzzz plan limits, billing history &amp; marketplace commissions
-        </p>
+      <div className="hidden md:flex items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">Plans &amp; subscription</h1>
+          <p className="text-xs text-[#52655F] mt-0.5">
+            Each hostel has its own independent plan · First {freePeriodMonths} calendar months free on paid plans
+          </p>
+        </div>
       </div>
 
-      {/* A) Current Plan Dark Card */}
+      {/* Per-hostel Selector */}
+      {subProperties.length > 0 && (
+        <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[#52655F]">
+            <strong className="text-[#06281F] block text-sm">Select hostel to manage plan</strong>
+            Switching or downgrading a plan never deletes your data.
+          </div>
+          <select
+            aria-label="Select hostel for subscription"
+            value={effectivePropertyId || ''}
+            onChange={(e) => {
+              const id = e.target.value;
+              setChosenPropId(id);
+              setActivePropertyId(id || null);
+            }}
+            className="min-h-11 px-3.5 rounded-xl border border-[#DEE5E1] bg-[#E6F7F2] text-sm font-medium text-[#06281F] cursor-pointer"
+          >
+            {subProperties.map((prop) => (
+              <option key={prop._id} value={prop._id}>
+                {prop.name} ({prop.subscription?.plan?.name || 'Start'})
+              </option>
+            ))}
+          </select>
+        </section>
+      )}
+
+      {/* Current Plan Dark Card */}
       {currentSubscription && (
         <section className="bg-[#153D32] rounded-2xl border border-[#31574B] p-5 flex flex-col gap-3 text-white">
           <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -1929,54 +1975,56 @@ export function OwnerSubscriptionPage() {
                 Current plan · {currentSubscription.status}
               </span>
               <h2 className="font-heading text-xl font-semibold text-white">
-                {currentSubscription.plan?.name || 'Active Plan'}
+                {currentSubscription.plan?.name || 'Start'} Plan
               </h2>
-              <p className="text-xs text-[#ABCEC0] tabular-nums mt-0.5">
-                {currentSubscription.plan?.limits?.maxProperties ?? '—'} properties ·{' '}
-                {currentSubscription.plan?.limits?.maxBeds ?? '—'} beds ·{' '}
-                {currentSubscription.plan?.limits?.maxStaff ?? '—'} staff
+              <p className="text-xs text-[#ABCEC0] mt-0.5">
+                {currentSubscription.plan?.extraBedPaisePerDay > 0
+                  ? `Up to 100 beds included · +${currentSubscription.plan.extraBedPaisePerDay}p/extra bed/day`
+                  : 'Listing, phone, directions & hostel offers'}
               </p>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <span className="text-[11px] text-[#ABCEC0]">AutoPay status</span>
+              <OwnerStatusBadge tone={autoPayMeta.tone}>{autoPayMeta.label}</OwnerStatusBadge>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-white tabular-nums">
-            <Gift className="w-4 h-4 text-[#02D8B4] shrink-0" />
-            <span>
-              {currentSubscription.status === 'TRIAL' ? 'Trial period active until' : 'Valid until'}{' '}
-              {formatDateIN(currentSubscription.currentPeriodEnd)}
-            </span>
-          </div>
+          {currentSubscription.freePeriodEndsAt && (
+            <div className="flex items-center gap-2 text-xs text-white tabular-nums">
+              <Gift className="w-4 h-4 text-[#02D8B4] shrink-0" />
+              <span>Free period ends {formatDateIN(currentSubscription.freePeriodEndsAt)}</span>
+            </div>
+          )}
 
-          <div className="pt-3 border-t border-[#31574B] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="pt-3 border-t border-[#31574B] flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className="inline-flex items-center gap-1.5 font-medium text-white">
               <CheckCircle2 className="w-4 h-4 text-[#02D8B4] shrink-0" />
-              {currentSubscription.autoRenew ? 'Auto-renew enabled' : 'Manual renewal'} ·{' '}
-              {currentSubscription.billingCycle}
+              {currentSubscription.autoRenew ? 'AutoPay active' : 'No auto-charge'} · {currentSubscription.billingCycle}
             </span>
-            <span className="text-[#ABCEC0] tabular-nums">
-              {formatINR(
-                currentSubscription.pricePaise ||
-                  getPlanPricePaise(currentSubscription.plan, currentSubscription.billingCycle)
-              )}{' '}
-              + GST
-            </span>
+            {currentSubscription._id && currentSubscription.autoPayStatus === 'ACTIVE' && (
+              <button
+                type="button"
+                disabled={cancelAutoPayMut.isPending}
+                onClick={() => cancelAutoPayMut.mutate(currentSubscription._id)}
+                className="min-h-9 px-3 rounded-lg border border-white/40 text-white hover:bg-white/10 text-xs font-medium cursor-pointer disabled:opacity-60"
+              >
+                {cancelAutoPayMut.isPending ? 'Cancelling...' : 'Cancel AutoPay'}
+              </button>
+            )}
           </div>
         </section>
       )}
 
-      {isCommissionsRoute && commissionsCard}
-
-      {/* B) Billing Cycle Toggle & Tax Note */}
+      {/* Monthly / Yearly Toggle ONLY */}
       <section className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Billing cycle"
-          className="bg-white rounded-xl border border-[#DEE5E1] p-1 inline-grid grid-cols-3 gap-1"
+          className="bg-white rounded-xl border border-[#DEE5E1] p-1 inline-grid grid-cols-2 gap-1"
         >
           {[
             { key: 'MONTHLY', label: 'Monthly' },
-            { key: 'QUARTERLY', label: 'Quarterly' },
-            { key: 'ANNUAL', label: 'Annual' },
+            { key: 'ANNUAL', label: 'Yearly' },
           ].map((c) => {
             const active = billingCycle === c.key;
             return (
@@ -1986,7 +2034,7 @@ export function OwnerSubscriptionPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSelectedCycle(c.key)}
-                className={`min-h-[38px] px-3.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                className={`min-h-[38px] px-4 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                   active ? 'bg-[#06281F] text-white' : 'text-[#52655F] hover:text-[#06281F]'
                 }`}
               >
@@ -1995,32 +2043,36 @@ export function OwnerSubscriptionPage() {
             );
           })}
         </div>
-        <p className="text-xs text-[#52655F]">Prices are in INR, excluding 18% GST.</p>
+        <p className="text-xs text-[#006A62] font-medium">
+          {isYearly
+            ? `${freePeriodMonths} months free + 12 months = ${freePeriodMonths + 12} months`
+            : `${freePeriodMonths} months free + 1 month`}{' '}
+          · Prices exclude GST
+        </p>
       </section>
 
-      {/* C) Plan Cards */}
-      <section aria-label="Available plans" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* 4 Plans Grid */}
+      <section aria-label="Available plans" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {plans.map((p) => {
           const isCurrent =
             String(p._id) === String(currentPlanId) &&
             billingCycle === currentSubscription?.billingCycle;
-          const pricePaise = getPlanPricePaise(p, billingCycle);
+          const totalPaise = getPlanPricePaise(p, billingCycle);
+          const perMoPaise = isYearly ? Math.round(totalPaise / 12) : totalPaise;
           const entitlements = PLAN_ENTITLEMENT_LABELS.filter((e) => p.entitlements?.[e.key]);
 
           return (
             <article
               key={p._id}
               className={`bg-white rounded-2xl p-5 flex flex-col gap-3 ${
-                isCurrent
-                  ? 'border-2 border-[#006A62]'
-                  : 'border border-[#DEE5E1]'
+                isCurrent ? 'border-2 border-[#006A62]' : 'border border-[#DEE5E1]'
               }`}
             >
               {(p.isFeatured || isCurrent) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   {p.isFeatured && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#006A62] text-white text-[11px] font-medium">
-                      Recommended
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#006A62] text-white text-[10px] font-medium">
+                      Popular
                     </span>
                   )}
                   {isCurrent && <OwnerStatusBadge tone="mint">Current</OwnerStatusBadge>}
@@ -2029,25 +2081,41 @@ export function OwnerSubscriptionPage() {
 
               <div>
                 <h3 className="font-heading text-lg font-semibold text-[#06281F]">{p.name}</h3>
-                {p.description && <p className="text-xs text-[#52655F] mt-0.5">{p.description}</p>}
+                {p.tagline && <p className="text-xs text-[#52655F] mt-0.5">{p.tagline}</p>}
               </div>
 
-              <div className="flex items-baseline gap-1.5 tabular-nums">
-                <span className="font-heading text-3xl font-semibold text-[#06281F]">
-                  {formatINR(pricePaise)}
-                </span>
-                <span className="text-xs text-[#52655F]">{getCycleSuffix(billingCycle)}</span>
+              <div className="space-y-0.5 tabular-nums">
+                {p.showListPrice && p.listMonthlyPaise > 0 && (
+                  <div className="text-xs line-through text-[#52655F]">
+                    {formatINR(p.listMonthlyPaise)}/mo
+                  </div>
+                )}
+                <div className="flex items-baseline gap-1">
+                  <span className="font-heading text-3xl font-semibold text-[#06281F]">
+                    {formatINR(perMoPaise)}
+                  </span>
+                  <span className="text-xs text-[#52655F]">/mo</span>
+                </div>
+                {totalPaise > 0 && isYearly && (
+                  <div className="text-[11px] text-[#006A62]">
+                    {formatINR(totalPaise)}{getCycleSuffix(billingCycle)} · excl. GST
+                  </div>
+                )}
+                {p.extraBedPaisePerDay > 0 && (
+                  <div className="text-[11px] text-[#52655F]">
+                    100 beds incl. · +{p.extraBedPaisePerDay}p/extra bed/day
+                  </div>
+                )}
               </div>
 
-              <p className="text-xs text-[#52655F] tabular-nums">
-                Up to {p.limits?.maxProperties ?? 0} properties · {p.limits?.maxBeds ?? 0} beds ·{' '}
-                {p.limits?.maxStaff ?? 0} staff
-              </p>
-
-              <ul className="flex flex-col gap-2 text-xs text-[#06281F] flex-1">
+              <ul className="flex flex-col gap-1.5 text-xs text-[#06281F] flex-1">
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-[#006A62] shrink-0 mt-0.5" />
+                  <span>Listing, phone, directions &amp; offers</span>
+                </li>
                 {entitlements.map((e) => (
                   <li key={e.key} className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-[#006A62] shrink-0 mt-0.5" />
+                    <Check className="w-3.5 h-3.5 text-[#006A62] shrink-0 mt-0.5" />
                     <span>{e.label}</span>
                   </li>
                 ))}
@@ -2057,7 +2125,7 @@ export function OwnerSubscriptionPage() {
                 <button
                   type="button"
                   disabled
-                  className="w-full min-h-[48px] rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-[#52655F] text-xs font-medium mt-1 cursor-default"
+                  className="w-full min-h-11 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-[#52655F] text-xs font-medium mt-1"
                 >
                   Current plan
                 </button>
@@ -2065,9 +2133,9 @@ export function OwnerSubscriptionPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmPlan(p)}
-                  className="w-full min-h-[48px] rounded-xl bg-white border border-[#006A62] text-[#006A62] hover:bg-[#E6F7F2] text-xs font-medium mt-1 cursor-pointer transition-colors"
+                  className="w-full min-h-11 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-xs font-medium mt-1 cursor-pointer transition-colors"
                 >
-                  Switch to {p.name}
+                  {totalPaise === 0 ? `Switch to ${p.name}` : `Start ${p.name} (3 mo free)`}
                 </button>
               )}
             </article>
@@ -2075,47 +2143,7 @@ export function OwnerSubscriptionPage() {
         })}
       </section>
 
-      {/* D) All Your Properties Card */}
-      {properties.length > 0 && (
-        <section className="bg-white rounded-2xl border border-[#DEE5E1] divide-y divide-[#DEE5E1] overflow-hidden">
-          <div className="p-4">
-            <h2 className="font-heading text-base font-semibold text-[#06281F]">
-              All your properties
-            </h2>
-          </div>
-          {properties.map((prop) => {
-            const isLive = prop.isVerified && prop.isPublished;
-            const statusLabel = isLive
-              ? 'Live'
-              : prop.verificationStatus === 'PENDING'
-                ? 'Under review'
-                : 'Draft';
-            return (
-              <Link
-                key={prop._id}
-                to="/owner/properties"
-                className="p-4 flex items-center justify-between gap-2 hover:bg-[#F8FAF9] transition-colors"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#06281F] truncate">{prop.name}</p>
-                  <p className="text-xs text-[#52655F] tabular-nums">
-                    {currentSubscription?.plan?.name || 'Active plan'} ·{' '}
-                    {prop.totalBedsCount ?? prop.totalBeds ?? 0} beds
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <OwnerStatusBadge tone={isLive ? 'mint' : statusLabel === 'Under review' ? 'warning' : 'neutral'}>
-                    {statusLabel}
-                  </OwnerStatusBadge>
-                  <ChevronRight className="w-4 h-4 text-[#52655F]" />
-                </div>
-              </Link>
-            );
-          })}
-        </section>
-      )}
-
-      {/* E) Billing History Card */}
+      {/* Billing History Card */}
       <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-2">
         <h2 className="font-heading text-base font-semibold text-[#06281F]">Billing history</h2>
         {invoices.length > 0 ? (
@@ -2127,18 +2155,12 @@ export function OwnerSubscriptionPage() {
                     {inv.invoiceNumber} · {inv.billingCycle}
                   </div>
                   <div className="text-[#52655F] tabular-nums">
-                    {inv.paidAt
-                      ? `Paid ${formatDateIN(inv.paidAt)}`
-                      : `Due ${formatDateIN(inv.dueDate)}`}
+                    {inv.paidAt ? `Paid ${formatDateIN(inv.paidAt)}` : `Due ${formatDateIN(inv.dueDate)}`}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-bold text-[#06281F] tabular-nums">
-                    {formatINR(inv.totalAmountPaise)}
-                  </span>
-                  <OwnerStatusBadge
-                    tone={inv.status === 'PAID' ? 'mint' : inv.status === 'FAILED' ? 'error' : 'warning'}
-                  >
+                  <span className="font-bold text-[#06281F] tabular-nums">{formatINR(inv.totalAmountPaise)}</span>
+                  <OwnerStatusBadge tone={inv.status === 'PAID' ? 'mint' : inv.status === 'FAILED' ? 'error' : 'warning'}>
                     {inv.status}
                   </OwnerStatusBadge>
                 </div>
@@ -2152,9 +2174,6 @@ export function OwnerSubscriptionPage() {
         )}
       </section>
 
-      {!isCommissionsRoute && commissionsCard}
-
-      {/* F) Help Row */}
       <Link
         to="/help"
         className="py-2 text-xs font-semibold text-[#006A62] inline-flex items-center justify-center gap-1.5 hover:underline"
@@ -2163,53 +2182,58 @@ export function OwnerSubscriptionPage() {
         Questions about plans? Contact support
       </Link>
 
-      {/* Switch Plan Confirmation Sheet */}
+      {/* Confirm Plan Sheet */}
       <OwnerSheet
         open={Boolean(confirmPlan)}
         onClose={() => setConfirmPlan(null)}
         title={confirmPlan ? `Switch to ${confirmPlan.name}` : 'Switch plan'}
-        subtitle="Review billing cycle and limits before confirming"
+        subtitle={
+          isYearly
+            ? `${freePeriodMonths} months free + 12 months = ${freePeriodMonths + 12} months`
+            : `${freePeriodMonths} months free + 1 month`
+        }
         maxWidth="max-w-sm"
       >
         {confirmPlan && (() => {
           const basePaise = getPlanPricePaise(confirmPlan, billingCycle);
-          const gstPaise = Math.round(basePaise * 0.18);
           return (
             <div className="flex flex-col gap-3.5 text-xs">
               <div className="bg-[#F8FAF9] rounded-xl border border-[#DEE5E1] p-3.5 flex flex-col gap-1.5 tabular-nums">
                 <div className="flex justify-between">
                   <span className="text-[#52655F]">Billing cycle</span>
-                  <span className="font-semibold text-[#06281F]">{billingCycle}</span>
+                  <span className="font-semibold text-[#06281F]">{isYearly ? 'Yearly' : 'Monthly'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#52655F]">Plan price</span>
-                  <span className="font-semibold text-[#06281F]">{formatINR(basePaise)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#52655F]">GST (18%)</span>
-                  <span className="font-semibold text-[#06281F]">{formatINR(gstPaise)}</span>
-                </div>
-                <div className="flex justify-between pt-1.5 border-t border-[#DEE5E1] font-bold text-[#06281F]">
-                  <span>Total invoice</span>
-                  <span className="text-[#006A62]">{formatINR(basePaise + gstPaise)}</span>
+                  <span className="text-[#52655F]">Price after free period (excl. GST)</span>
+                  <span className="font-semibold text-[#06281F]">
+                    {formatINR(basePaise)}{basePaise > 0 ? getCycleSuffix(billingCycle) : ''}
+                  </span>
                 </div>
               </div>
 
               <p className="text-[#52655F] leading-relaxed">
-                New limits: up to {confirmPlan.limits?.maxProperties ?? 0} properties,{' '}
-                {confirmPlan.limits?.maxBeds ?? 0} beds, and {confirmPlan.limits?.maxStaff ?? 0}{' '}
-                staff members.
+                {basePaise === 0
+                  ? 'Downgrading hides locked features while keeping all your hostel, lead, and resident records safe.'
+                  : `You won't be charged today. Razorpay TEST AutoPay starts after ${freePeriodMonths} calendar months and can be cancelled anytime.`}
               </p>
 
               <button
                 type="button"
                 disabled={changeMut.isPending}
                 onClick={() =>
-                  changeMut.mutate({ planId: confirmPlan._id, billingCycle })
+                  changeMut.mutate({
+                    propertyId: effectivePropertyId || undefined,
+                    planId: confirmPlan._id,
+                    billingCycle,
+                  })
                 }
-                className="w-full min-h-[48px] rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+                className="w-full min-h-12 rounded-xl bg-[#006A62] hover:bg-[#005142] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
               >
-                {changeMut.isPending ? 'Updating...' : 'Confirm switch'}
+                {changeMut.isPending
+                  ? 'Preparing...'
+                  : basePaise === 0
+                    ? 'Confirm switch to Start'
+                    : 'Proceed to AutoPay (Test mode)'}
               </button>
             </div>
           );
@@ -3154,9 +3178,9 @@ export function OwnerSettingsPage() {
         </h2>
         <div className="bg-[#F8FAF9] rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-2.5 text-xs text-[#06281F]">
           {[
-            'Bed holds expire automatically if unconfirmed within the configured hold window',
-            'Advance cancellation refunds follow the published property cancellation policy',
-            'Full refund if the property cancels a confirmed booking',
+            'Instant bed holds last 3 hours (8 AM – 9 PM IST) and expire automatically',
+            'Rent, advance, and security deposits are settled directly between owner and resident',
+            'Hostelzzz does not collect customer rent, advance, or deposit payments',
           ].map((rule) => (
             <div key={rule} className="flex items-start gap-2">
               <Check className="w-4 h-4 text-[#006A62] shrink-0 mt-0.5" />
@@ -3303,7 +3327,7 @@ export function OwnerSettingsPage() {
       <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-heading text-base font-semibold text-[#06281F]">Meals</h2>
-          <OwnerStatusBadge tone="mint">Diamond</OwnerStatusBadge>
+          <OwnerStatusBadge tone="mint">Elite</OwnerStatusBadge>
         </div>
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-[#06281F]">RSVP cut-off time</span>
@@ -3345,7 +3369,7 @@ export function OwnerSettingsPage() {
       <section className="bg-white rounded-2xl border border-[#DEE5E1] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-heading text-base font-semibold text-[#06281F]">Complaints</h2>
-          <OwnerStatusBadge tone="mint">Diamond</OwnerStatusBadge>
+          <OwnerStatusBadge tone="mint">Elite</OwnerStatusBadge>
         </div>
         <p className="text-xs text-[#52655F]">Response target by priority</p>
         {[

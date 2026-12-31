@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, CheckCircle2, Heart, MapPin, BedDouble } from 'lucide-react';
-import { formatINR, resolveMediaUrl } from '../../utils/format';
+import { formatINR, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
 const AMENITY_CODE_LABELS = {
   WIFI: 'Wi-Fi',
@@ -54,16 +55,30 @@ function getAmenityPills(property) {
   return labels.slice(0, 3);
 }
 
+const SHARING_LABELS = {
+  SINGLE: '1 sharing',
+  DOUBLE: '2 sharing',
+  TRIPLE: '3 sharing',
+  QUAD: '4 sharing',
+  FIVE_SHARING: '5 sharing',
+  SIX_SHARING: '6 sharing',
+  EIGHT_PLUS: '8+ sharing',
+  MULTI: 'Shared room',
+};
+
 export default function PropertyCard({
   property,
   onToggleSave,
+  onToggleCompare,
+  isCompared = false,
   compact = false,
   showBedsBadge = false,
 }) {
+  const { t } = useTranslation();
   const amenityPills = getAmenityPills(property);
-  const primaryImage = resolveMediaUrl(
-    property.images?.find((i) => i.isPrimary)?.url || property.images?.[0]?.url
-  );
+  const rawImg = property.images?.find((i) => i.isPrimary)?.url || property.images?.[0]?.url || '';
+  const hasRealPhoto = isRealPropertyPhoto(rawImg);
+  const primaryImage = hasRealPhoto ? resolveMediaUrl(rawImg, '') : '';
 
   const handleHeart = (e) => {
     e.preventDefault();
@@ -71,23 +86,28 @@ export default function PropertyCard({
     onToggleSave?.(property._id);
   };
 
+  const handleCompare = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onToggleCompare?.(property);
+  };
+
   const categoryLabel =
     property.propertyType === 'CO_LIVING'
-      ? 'Co-living'
+      ? t('home.coLivings')
       : property.propertyType === 'HOSTEL'
-      ? 'Hostel'
-      : property.propertyType === 'LONG_STAY'
-      ? 'Long stay'
-      : 'PG';
+      ? t('home.hostels')
+      : t('home.pgs');
 
   const genderLabel =
     property.genderEligibility === 'BOYS'
-      ? "Men's PG"
+      ? t('explore.mens')
       : property.genderEligibility === 'GIRLS'
-      ? "Women's PG"
-      : 'Co-ed';
+      ? t('explore.womens')
+      : t('explore.coed');
 
-  const sharingLabel = property.sharingTypes?.[0] || '2 sharing';
+  const rawSharing = property.sharingTypes?.[0];
+  const sharingLabel = rawSharing ? SHARING_LABELS[rawSharing] || rawSharing : '';
 
   return (
     <div
@@ -97,35 +117,60 @@ export default function PropertyCard({
     >
       <Link to={`/properties/${property.slug || property._id}`} className="block group flex-1 flex flex-col">
         <div className={`relative overflow-hidden bg-[#E6F7F2] ${compact ? 'h-36 sm:h-40' : 'h-44 sm:h-48'}`}>
-          <img
-            src={primaryImage}
-            alt={property.name}
-            loading="lazy"
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          />
+          {hasRealPhoto ? (
+            <img
+              src={primaryImage}
+              alt={property.name}
+              loading="lazy"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-[#52655F] bg-[#F3FFF9]">
+              <BedDouble className="w-6 h-6 text-[#81958E]" />
+              <span className="text-[11px] font-medium">{t('common.noPhotoYet')}</span>
+            </div>
+          )}
           {property.isVerified && (
             <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#06281F]/90 text-white text-[11px] font-medium">
               <CheckCircle2 className="w-3 h-3 text-[#02D8B4]" />
-              Verified
+              {t('common.verified')}
             </span>
           )}
-          <button
-            type="button"
-            onClick={handleHeart}
-            aria-label={property.isSaved ? 'Remove from saved stays' : 'Save stay'}
-            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white border border-[#D2E7DF] flex items-center justify-center hover:bg-[#F3FFF9] transition cursor-pointer"
-          >
-            <Heart
-              className={`w-4 h-4 ${
-                property.isSaved ? 'fill-[#BA1A1A] text-[#BA1A1A]' : 'text-[#06281F]'
-              }`}
-            />
-          </button>
+          <div className="absolute top-3 right-3 flex items-center gap-1.5">
+            {onToggleCompare && (
+              <button
+                type="button"
+                onClick={handleCompare}
+                aria-pressed={isCompared}
+                className={`px-2.5 h-8 rounded-full border text-[11px] font-semibold transition cursor-pointer ${
+                  isCompared
+                    ? 'bg-[#06281F] text-[#02D8B4] border-[#06281F]'
+                    : 'bg-white text-[#06281F] border-[#D2E7DF] hover:bg-[#F3FFF9]'
+                }`}
+              >
+                {isCompared ? 'Comparing' : 'Compare'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleHeart}
+              aria-label={property.isSaved ? 'Remove from saved stays' : 'Save stay'}
+              className="w-8 h-8 rounded-full bg-white border border-[#D2E7DF] flex items-center justify-center hover:bg-[#F3FFF9] transition cursor-pointer"
+            >
+              <Heart
+                className={`w-4 h-4 ${
+                  property.isSaved ? 'fill-[#BA1A1A] text-[#BA1A1A]' : 'text-[#06281F]'
+                }`}
+              />
+            </button>
+          </div>
 
           {showBedsBadge && property.availableBedsCount > 0 && (
             <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#06281F]/85 text-white text-[11px] font-medium">
               <BedDouble className="w-3 h-3 text-[#02D8B4]" />
-              {property.availableBedsCount} beds free
+              {property.availableBedsCount === 1
+                ? t('common.bedFree')
+                : t('common.bedsFree', { count: property.availableBedsCount })}
             </span>
           )}
         </div>
@@ -137,7 +182,7 @@ export default function PropertyCard({
                 {categoryLabel}
               </span>
               <span className="text-[11px] text-[#52655F] truncate">
-                {genderLabel} • {sharingLabel}
+                {genderLabel}{sharingLabel ? ` • ${sharingLabel}` : ''}
               </span>
             </div>
 
@@ -168,15 +213,15 @@ export default function PropertyCard({
 
           <div className="pt-2 border-t border-[#D2E7DF] space-y-2.5">
             <div>
-              <span className="text-[11px] text-[#52655F] block">Starting from</span>
+              <span className="text-[11px] text-[#52655F] block">{t('common.startingFrom')}</span>
               <div className="font-heading font-semibold text-base text-[#06281F]">
                 {formatINR(property.startingRentPaise)}
-                <span className="text-xs font-normal text-[#52655F]"> / person / month</span>
+                <span className="text-xs font-normal text-[#52655F]"> {t('common.perMonth')}</span>
               </div>
             </div>
 
             <span className="w-full py-2.5 rounded-full bg-[#06281F] group-hover:bg-[#006A62] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors">
-              <span>View stay</span>
+              <span>{t('home.viewStay')}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </span>
           </div>

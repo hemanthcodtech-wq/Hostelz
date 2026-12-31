@@ -9,6 +9,8 @@ import OrganizationMembership from '../models/OrganizationMembership.js';
 import Brand from '../models/Brand.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import Subscription from '../models/Subscription.js';
+import Stay from '../models/Stay.js';
+import BookingHold from '../models/BookingHold.js';
 import { OWNER_PORTAL_ROLES, ROLES } from '../constants/index.js';
 import {
   badRequest,
@@ -16,8 +18,11 @@ import {
   forbidden,
   notFound,
   serviceUnavailable,
+  tooManyRequests,
   unauthorized,
 } from '../utils/ApiError.js';
+import { normalizeIndianPhone } from '../utils/phone.js';
+import { sendSmsOtp } from '../config/sms.js';
 import {
   generateRandomCode,
   hashToken,
@@ -141,12 +146,47 @@ export async function registerCustomer(payload, req) {
 
 export async function registerOwner(payload, req) {
   const email = payload.email.toLowerCase().trim();
-  const phone = payload.phone.trim();
+  const normalizedPhone = normalizeIndianPhone(payload.phone);
+  const phone = normalizedPhone || payload.phone.trim();
 
   const existing = await User.findOne({ $or: [{ email }, { phone }] });
   if (existing) {
     throw conflict('An account with this email or mobile number already exists');
   }
+
+  let isPhoneVerified = false;
+  if (payload.otpCode) {
+    const otpRec = await OtpVerification.findOne({
+      identifier: phone,
+      purpose: 'VERIFY_PHONE',
+      expiresAt: { $gt: new Date() },
+    })
+      .select('+otpHash')
+      .sort({ createdAt: -1 });
+    if (!otpRec) {
+      throw badRequest('Mobile OTP has expired or was not requested', 'OTP_EXPIRED');
+    }
+    if (otpRec.verifiedAt) {
+      isPhoneVerified = true;
+    } else {
+      if (otpRec.attempts >= otpRec.maxAttempts) {
+        throw forbidden('Maximum OTP verification attempts exceeded', 'OTP_ATTEMPTS_EXCEEDED');
+      }
+      const expectedHash = hashToken(`${phone}:${String(payload.otpCode).trim()}`);
+      if (otpRec.otpHash !== expectedHash) {
+        await OtpVerification.findByIdAndUpdate(otpRec._id, { $inc: { attempts: 1 } });
+        throw badRequest('Invalid mobile OTP code', 'INVALID_OTP');
+      }
+      otpRec.verifiedAt = new Date();
+      await otpRec.save();
+      isPhoneVerified = true;
+    }
+  }
+
+  const orgName = (payload.organizationName || '').trim() || `${payload.fullName.trim()} Properties`;
+  const resolvedBrandName = (payload.brandName || '').trim() || orgName;
+  const resolvedCity = (payload.city || '').trim() || 'Visakhapatnam';
+  const resolvedState = (payload.state || '').trim() || 'Andhra Pradesh';
 
   const session = await mongoose.startSession();
   let createdUser;
@@ -155,37 +195,35 @@ export async function registerOwner(payload, req) {
 
   try {
     await session.withTransaction(async () => {
-    const passwordHash = await User.hashPassword(payload.password);
-    const [user] = await User.create(
-      [
-        {
-          fullName: payload.fullName.trim(),
-          email,
-          phone,
-          passwordHash,
-          roles: [ROLES.OWNER, ROLES.CUSTOMER],
-          preferredCity: payload.city || 'Hyderabad',
-          referralCode: createReferralCode('HZO'),
-          lastLoginAt: new Date(),
-        },
-      ],
-      { session }
-    );
+    const userPayload = {
+      fullName: payload.fullName.trim(),
+      email,
+      phone,
+      isPhoneVerified,
+      roles: [ROLES.OWNER, ROLES.CUSTOMER],
+      preferredCity: resolvedCity,
+      referralCode: createReferralCode('HZO'),
+      lastLoginAt: new Date(),
+    };
+    if (payload.password && payload.password.trim().length >= 6) {
+      userPayload.passwordHash = await User.hashPassword(payload.password.trim());
+    }
+    const [user] = await User.create([userPayload], { session });
     createdUser = user;
 
-    const orgSlugBase = slugify(payload.organizationName);
+    const orgSlugBase = slugify(orgName);
     const orgSlug = `${orgSlugBase}-${crypto.randomBytes(2).toString('hex')}`;
     const [org] = await Organization.create(
       [
         {
-          name: payload.organizationName.trim(),
+          name: orgName,
           slug: orgSlug,
           ownerUser: user._id,
           contactEmail: email,
           contactPhone: phone,
           address: {
-            city: payload.city || 'Hyderabad',
-            state: payload.state || 'Telangana',
+            city: resolvedCity,
+            state: resolvedState,
           },
           verificationStatus: 'PENDING',
         },
@@ -212,30 +250,36 @@ export async function registerOwner(payload, req) {
       [
         {
           organization: org._id,
-          name: payload.brandName?.trim() || payload.organizationName.trim(),
-          slug: slugify(payload.brandName || payload.organizationName),
+          name: resolvedBrandName,
+          slug: slugify(resolvedBrandName),
           tagline: 'Verified Stays powered by Hostelzzz',
         },
       ],
       { session }
     );
 
-    const starterPlan =
-      (await SubscriptionPlan.findOne({ isActive: true }).sort({ displayOrder: 1 }).session(session)) || null;
-    if (starterPlan) {
+    const startPlan =
+      (await SubscriptionPlan.findOne({ code: 'START' }).session(session)) ||
+      (await SubscriptionPlan.findOne({ isActive: true }).sort({ displayOrder: 1 }).session(session)) ||
+      null;
+    if (startPlan) {
       const now = new Date();
-      const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
       await Subscription.create(
         [
           {
             organization: org._id,
-            plan: starterPlan._id,
+            property: null,
+            plan: startPlan._id,
             billingCycle: 'MONTHLY',
-            pricePaise: starterPlan.billingCycles.monthlyPaise,
-            status: 'TRIAL',
+            pricePaise: 0,
+            status: 'ACTIVE',
             currentPeriodStart: now,
-            currentPeriodEnd: trialEnd,
-            graceEndsAt: new Date(trialEnd.getTime() + starterPlan.gracePeriodDays * 24 * 60 * 60 * 1000),
+            currentPeriodEnd: null,
+            freePeriodMonths: 0,
+            freePeriodEndsAt: null,
+            graceEndsAt: null,
+            autoRenew: false,
+            autoPayStatus: 'NOT_STARTED',
           },
         ],
         { session }
@@ -265,9 +309,39 @@ export async function registerOwner(payload, req) {
   };
 }
 
+function maskEmailAddress(emailAddress) {
+  const raw = String(emailAddress || '').trim();
+  if (!raw || !raw.includes('@')) return raw;
+  const [local, domain] = raw.split('@');
+  if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
+function parseDeviceLabel(ua = '') {
+  const s = String(ua || '');
+  let browser = 'Browser';
+  if (/Edg\//i.test(s)) browser = 'Edge';
+  else if (/Chrome\//i.test(s)) browser = 'Chrome';
+  else if (/Firefox\//i.test(s)) browser = 'Firefox';
+  else if (/Safari\//i.test(s)) browser = 'Safari';
+
+  let os = 'Device';
+  if (/Windows/i.test(s)) os = 'Windows';
+  else if (/Android/i.test(s)) os = 'Android';
+  else if (/iPhone|iPad/i.test(s)) os = 'iPhone / iPad';
+  else if (/Mac OS/i.test(s)) os = 'macOS';
+  else if (/Linux/i.test(s)) os = 'Linux';
+  return `${browser} on ${os}`;
+}
+
 export async function loginWithPassword({ identifier, password, mfaCode, portal }, req) {
   const clean = String(identifier || '').trim();
-  const query = clean.includes('@') ? { email: clean.toLowerCase() } : { phone: clean };
+  const normalizedPhone = !clean.includes('@') ? normalizeIndianPhone(clean) : null;
+  const query = clean.includes('@')
+    ? { email: clean.toLowerCase() }
+    : normalizedPhone
+      ? { phone: { $in: [clean, normalizedPhone] } }
+      : { phone: clean };
 
   const user = await User.findOne(query).select('+passwordHash +mfaSecret');
   if (!user) {
@@ -280,6 +354,13 @@ export async function loginWithPassword({ identifier, password, mfaCode, portal 
 
   if (user.status !== 'ACTIVE') {
     throw forbidden(`Account is ${user.status.toLowerCase()}`, 'ACCOUNT_INACTIVE');
+  }
+
+  if (!user.passwordHash) {
+    throw unauthorized(
+      'Password login is not set on this account. Please sign in with Email OTP.',
+      'PASSWORD_NOT_SET'
+    );
   }
 
   const matches = await user.comparePassword(password);
@@ -325,6 +406,7 @@ export async function loginWithPassword({ identifier, password, mfaCode, portal 
     if (!mfaCode) {
       return {
         mfaRequired: true,
+        mfaChannel: 'TOTP',
         userId: user._id.toString(),
       };
     }
@@ -339,6 +421,77 @@ export async function loginWithPassword({ identifier, password, mfaCode, portal 
       await User.findByIdAndUpdate(user._id, { $set: update });
       throw unauthorized('Invalid MFA authenticator code', 'INVALID_MFA_CODE');
     }
+  } else if (portal === 'ADMIN') {
+    const adminEmail = user.email;
+    if (!adminEmail) {
+      throw forbidden('Admin account requires a verified email address for OTP login', 'ADMIN_EMAIL_REQUIRED');
+    }
+    if (!mfaCode) {
+      await OtpVerification.deleteMany({
+        identifier: adminEmail,
+        purpose: 'ADMIN_MFA',
+        verifiedAt: null,
+      });
+      const code = generateRandomCode(6);
+      const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
+      await OtpVerification.create({
+        identifier: adminEmail,
+        channel: 'EMAIL',
+        purpose: 'ADMIN_MFA',
+        otpHash: hashToken(`${adminEmail}:${code}`),
+        expiresAt,
+      });
+      const emailContent = buildOtpEmail({
+        code,
+        expiryMinutes: env.OTP_EXPIRY_MINUTES,
+        appName: `${env.APP_NAME} Admin`,
+      });
+      let mailResult = { delivered: false };
+      try {
+        mailResult = await sendMail({ to: adminEmail, ...emailContent });
+      } catch {
+        if (env.NODE_ENV === 'production') {
+          throw serviceUnavailable(
+            'Unable to send admin verification OTP email. Check SMTP settings.',
+            'SMTP_DELIVERY_FAILED'
+          );
+        }
+      }
+      if (!mailResult.delivered) {
+        logger.info('Admin MFA Email OTP generated (dev/test fallback)', {
+          email: adminEmail,
+          otp: env.NODE_ENV !== 'production' ? code : '[REDACTED]',
+        });
+      }
+      return {
+        mfaRequired: true,
+        mfaChannel: 'EMAIL',
+        userId: user._id.toString(),
+        maskedEmail: maskEmailAddress(adminEmail),
+        expiresInMinutes: env.OTP_EXPIRY_MINUTES,
+        ...(!mailResult.delivered && env.NODE_ENV === 'development' ? { devOtp: code } : {}),
+      };
+    }
+
+    const otpRecord = await OtpVerification.findOne({
+      identifier: adminEmail,
+      purpose: 'ADMIN_MFA',
+      verifiedAt: null,
+    })
+      .select('+otpHash')
+      .sort({ createdAt: -1 });
+    if (!otpRecord || otpRecord.expiresAt <= new Date()) {
+      throw unauthorized('Verification code has expired. Please sign in again.', 'INVALID_MFA_CODE');
+    }
+    if (otpRecord.attempts >= otpRecord.maxAttempts) {
+      throw forbidden('Maximum verification attempts exceeded. Please sign in again.', 'OTP_ATTEMPTS_EXCEEDED');
+    }
+    if (otpRecord.otpHash !== hashToken(`${adminEmail}:${String(mfaCode).trim()}`)) {
+      await OtpVerification.findByIdAndUpdate(otpRecord._id, { $inc: { attempts: 1 } });
+      throw unauthorized('Invalid 6-digit verification code', 'INVALID_MFA_CODE');
+    }
+    otpRecord.verifiedAt = new Date();
+    await otpRecord.save();
   }
 
   await User.findByIdAndUpdate(user._id, {
@@ -469,14 +622,35 @@ function deriveNameFromEmail(emailAddress) {
 }
 
 export async function requestOtp({ identifier, channel, purpose }) {
-  const cleanIdentifier = channel === 'EMAIL' ? identifier.toLowerCase().trim() : identifier.trim();
+  const cleanIdentifier =
+    channel === 'EMAIL'
+      ? identifier.toLowerCase().trim()
+      : normalizeIndianPhone(identifier) || '';
+
+  if (channel === 'PHONE' && !cleanIdentifier) {
+    throw badRequest('Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
+  }
 
   if (channel === 'EMAIL' && !env.integrations.smtp && env.NODE_ENV === 'production') {
     throw serviceUnavailable('Email SMTP service is not configured on the server', 'SMTP_NOT_CONFIGURED');
   }
 
-  if (channel === 'PHONE' && !env.integrations.otp) {
-    throw serviceUnavailable('OTP SMS provider is not configured on the server', 'OTP_PROVIDER_DISABLED');
+  if (env.NODE_ENV !== 'test') {
+    const recentOtp = await OtpVerification.findOne({ identifier: cleanIdentifier, purpose })
+      .sort({ createdAt: -1 })
+      .select('createdAt')
+      .lean();
+    if (recentOtp && Date.now() - new Date(recentOtp.createdAt).getTime() < 30 * 1000) {
+      throw tooManyRequests('Please wait 30 seconds before requesting another OTP.');
+    }
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const hourlyCount = await OtpVerification.countDocuments({
+      identifier: cleanIdentifier,
+      createdAt: { $gte: hourAgo },
+    });
+    if (hourlyCount >= 5) {
+      throw tooManyRequests('Too many OTP requests for this address. Please try again in an hour.');
+    }
   }
 
   // Invalidate prior unverified OTP records for the same identifier + purpose
@@ -535,23 +709,31 @@ export async function requestOtp({ identifier, channel, purpose }) {
     };
   }
 
-  logger.info('OTP dispatched via configured provider', {
-    provider: env.OTP_PROVIDER,
-    identifier: cleanIdentifier,
-    purpose,
-    devCode: env.NODE_ENV !== 'production' ? code : undefined,
+  const smsResult = await sendSmsOtp({
+    phone: cleanIdentifier,
+    code,
+    expiryMinutes: env.OTP_EXPIRY_MINUTES,
+    appName: env.APP_NAME,
   });
 
   return {
     sent: true,
-    channel,
+    channel: 'PHONE',
+    phone: cleanIdentifier,
     expiresInMinutes: env.OTP_EXPIRY_MINUTES,
-    deliveryMode: env.OTP_PROVIDER,
+    deliveryMode: smsResult.deliveryMode,
+    ...(!smsResult.delivered && (env.NODE_ENV === 'development' || String(env.OTP_PROVIDER).toLowerCase() === 'test')
+      ? { devOtp: code }
+      : {}),
   };
 }
 
-export async function verifyOtpCode({ identifier, purpose, code, preferredLanguage }, req) {
-  const cleanIdentifier = identifier.includes('@') ? identifier.toLowerCase().trim() : identifier.trim();
+export async function verifyOtpCode({ identifier, purpose, code, preferredLanguage, portal }, req) {
+  const isEmail = identifier.includes('@');
+  const cleanIdentifier = isEmail
+    ? identifier.toLowerCase().trim()
+    : normalizeIndianPhone(identifier) || identifier.trim();
+
   const record = await OtpVerification.findOne({
     identifier: cleanIdentifier,
     purpose,
@@ -577,7 +759,6 @@ export async function verifyOtpCode({ identifier, purpose, code, preferredLangua
   record.verifiedAt = new Date();
   await record.save();
 
-  const isEmail = cleanIdentifier.includes('@');
   const query = isEmail ? { email: cleanIdentifier } : { phone: cleanIdentifier };
   const user = await User.findOne(query);
   if (user) {
@@ -593,6 +774,22 @@ export async function verifyOtpCode({ identifier, purpose, code, preferredLangua
         'MFA_REQUIRED_PASSWORD_LOGIN'
       );
     }
+
+    const memberships = await OrganizationMembership.find({ user: user._id, status: 'ACTIVE' })
+      .populate('organization', 'name slug verificationStatus status')
+      .lean();
+
+    if (portal === 'OWNER' && purpose === 'LOGIN') {
+      const hasOwnerRole = user.roles.some((r) => OWNER_PORTAL_ROLES.includes(r));
+      const hasOwnerMembership = memberships.some((m) => OWNER_PORTAL_ROLES.includes(m.role));
+      if (!hasOwnerRole && !hasOwnerMembership) {
+        throw forbidden(
+          'No property owner workspace found for this account. Register your property or sign in as a Customer.',
+          'OWNER_ACCESS_REQUIRED'
+        );
+      }
+    }
+
     if (isEmail) user.isEmailVerified = true;
     else user.isPhoneVerified = true;
     user.lastLoginAt = new Date();
@@ -600,9 +797,6 @@ export async function verifyOtpCode({ identifier, purpose, code, preferredLangua
 
     if (purpose === 'LOGIN' || purpose === 'REGISTER') {
       const { accessToken, refreshToken } = await createSessionTokens(user, req);
-      const memberships = await OrganizationMembership.find({ user: user._id, status: 'ACTIVE' })
-        .populate('organization', 'name slug verificationStatus status')
-        .lean();
       await recordAudit({
         req,
         actorId: user._id,
@@ -624,13 +818,20 @@ export async function verifyOtpCode({ identifier, purpose, code, preferredLangua
     return { verified: true, isNewUser: false };
   }
 
+  if (portal === 'OWNER' && purpose === 'LOGIN') {
+    throw forbidden(
+      'No property owner account found for this email. Register your property or sign in as a Customer.',
+      'OWNER_ACCESS_REQUIRED'
+    );
+  }
+
   if (isEmail && (purpose === 'LOGIN' || purpose === 'REGISTER')) {
     const newUser = await User.create({
       fullName: deriveNameFromEmail(cleanIdentifier),
       email: cleanIdentifier,
       isEmailVerified: true,
       roles: [ROLES.CUSTOMER],
-      preferredCity: 'Hyderabad',
+      preferredCity: 'Visakhapatnam',
       preferredLanguage: preferredLanguage || 'en',
       referralCode: createReferralCode('HZU'),
       lastLoginAt: new Date(),
@@ -797,7 +998,7 @@ export async function loginOrRegisterWithGoogle(
       avatarUrl: avatarUrl || '',
       isEmailVerified: true,
       roles: [ROLES.CUSTOMER],
-      preferredCity: 'Hyderabad',
+      preferredCity: 'Visakhapatnam',
       preferredLanguage: 'en',
       referralCode: createReferralCode('HZU'),
       lastLoginAt: new Date(),
@@ -825,4 +1026,176 @@ export async function loginOrRegisterWithGoogle(
     refreshToken,
     isNewUser,
   };
+}
+
+export async function requestUserPhoneOtp(userId, rawPhone) {
+  const normalized = normalizeIndianPhone(rawPhone);
+  if (!normalized) {
+    throw badRequest('Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
+  }
+  const existing = await User.findOne({ phone: normalized, _id: { $ne: userId }, status: { $ne: 'DELETED' } })
+    .select('_id')
+    .lean();
+  if (existing) {
+    throw conflict('This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
+  }
+  return requestOtp({ identifier: normalized, channel: 'PHONE', purpose: 'VERIFY_PHONE' });
+}
+
+export async function verifyUserPhoneOtp(userId, rawPhone, code, req) {
+  const normalized = normalizeIndianPhone(rawPhone);
+  if (!normalized) {
+    throw badRequest('Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
+  }
+  const record = await OtpVerification.findOne({
+    identifier: normalized,
+    purpose: 'VERIFY_PHONE',
+    verifiedAt: null,
+  })
+    .select('+otpHash')
+    .sort({ createdAt: -1 });
+  if (!record || record.expiresAt <= new Date()) {
+    throw badRequest('OTP has expired or does not exist', 'OTP_EXPIRED');
+  }
+  if (record.attempts >= record.maxAttempts) {
+    throw forbidden('Maximum OTP verification attempts exceeded', 'OTP_ATTEMPTS_EXCEEDED');
+  }
+  if (record.otpHash !== hashToken(`${normalized}:${String(code).trim()}`)) {
+    await OtpVerification.findByIdAndUpdate(record._id, { $inc: { attempts: 1 } });
+    throw badRequest('Invalid OTP code', 'INVALID_OTP');
+  }
+
+  const otherUser = await User.findOne({
+    phone: normalized,
+    _id: { $ne: userId },
+    status: { $ne: 'DELETED' },
+  })
+    .select('_id')
+    .lean();
+  if (otherUser) {
+    throw conflict('This mobile number is already linked to another account', 'PHONE_ALREADY_IN_USE');
+  }
+
+  record.verifiedAt = new Date();
+  await record.save();
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { phone: normalized, isPhoneVerified: true } },
+    { new: true }
+  );
+  await recordAudit({
+    req,
+    actorId: userId,
+    actorRoles: user?.roles || [],
+    action: 'AUTH_PHONE_VERIFIED',
+    resourceType: 'User',
+    resourceId: userId,
+    changes: { phone: normalized },
+  });
+  return { user: sanitizeUser(user) };
+}
+
+function getSessionIdFromToken(rawRefreshToken) {
+  if (!rawRefreshToken) return null;
+  try {
+    const decoded = verifyRefreshToken(rawRefreshToken);
+    return decoded?.sid ? String(decoded.sid) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function listUserSessions(userId, rawRefreshToken) {
+  const currentSid = getSessionIdFromToken(rawRefreshToken);
+  const sessions = await Session.find({
+    user: userId,
+    isRevoked: false,
+    expiresAt: { $gt: new Date() },
+  })
+    .sort({ lastUsedAt: -1, createdAt: -1 })
+    .lean();
+
+  return sessions.map((s) => ({
+    _id: s._id,
+    deviceLabel: parseDeviceLabel(s.userAgent),
+    userAgent: s.userAgent || '',
+    ipAddress: s.ipAddress || '',
+    lastUsedAt: s.lastUsedAt || s.updatedAt || s.createdAt,
+    createdAt: s.createdAt,
+    isCurrent: Boolean(currentSid && String(s._id) === currentSid),
+  }));
+}
+
+export async function revokeUserSession(userId, sessionId) {
+  if (!mongoose.isValidObjectId(sessionId)) {
+    throw badRequest('Invalid session ID', 'INVALID_SESSION_ID');
+  }
+  const session = await Session.findOneAndUpdate(
+    { _id: sessionId, user: userId, isRevoked: false },
+    { $set: { isRevoked: true, revokedReason: 'USER_REVOKED_DEVICE' } },
+    { new: true }
+  );
+  if (!session) {
+    throw notFound('Active session not found', 'SESSION_NOT_FOUND');
+  }
+  return { revoked: true, sessionId: String(session._id) };
+}
+
+export async function logoutOtherSessions(userId, rawRefreshToken) {
+  const currentSid = getSessionIdFromToken(rawRefreshToken);
+  const filter = { user: userId, isRevoked: false };
+  if (currentSid && mongoose.isValidObjectId(currentSid)) {
+    filter._id = { $ne: currentSid };
+  }
+  const result = await Session.updateMany(filter, {
+    $set: { isRevoked: true, revokedReason: 'USER_LOGOUT_OTHERS' },
+  });
+  return { revokedCount: result.modifiedCount || 0 };
+}
+
+export async function deleteUserAccount(userId, req) {
+  const user = await User.findById(userId);
+  if (!user) throw notFound('User not found');
+
+  const [activeStay, activeHold] = await Promise.all([
+    Stay.exists({ user: userId, status: 'ACTIVE' }),
+    BookingHold.exists({ user: userId, status: 'ACTIVE', expiresAt: { $gt: new Date() } }),
+  ]);
+  if (activeStay || activeHold) {
+    throw conflict(
+      'You have an active stay or active bed hold. Please complete checkout or cancel your hold before deleting your account.',
+      'DELETE_ACCOUNT_BLOCKED'
+    );
+  }
+
+  user.status = 'DELETED';
+  user.fullName = 'Deleted User';
+  user.email = `deleted_${user._id}@deleted.hostelzzz.in`;
+  user.phone = undefined;
+  user.passwordHash = undefined;
+  user.googleId = undefined;
+  user.avatarUrl = '';
+  user.savedAddresses = [];
+  user.isEmailVerified = false;
+  user.isPhoneVerified = false;
+  user.mfaEnabled = false;
+  user.mfaSecret = undefined;
+  await user.save();
+
+  await Session.updateMany(
+    { user: userId, isRevoked: false },
+    { $set: { isRevoked: true, revokedReason: 'ACCOUNT_DELETED' } }
+  );
+
+  await recordAudit({
+    req,
+    actorId: userId,
+    actorRoles: user.roles,
+    action: 'USER_SELF_DELETE_ACCOUNT',
+    resourceType: 'User',
+    resourceId: userId,
+  });
+
+  return { deleted: true };
 }

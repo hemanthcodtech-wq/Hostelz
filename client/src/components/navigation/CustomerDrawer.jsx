@@ -11,7 +11,6 @@ import {
   Info,
   ShieldCheck,
   Tag,
-  Users,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { appEnv } from '../../config/env';
@@ -55,7 +54,7 @@ export default function CustomerDrawer({ unreadNotifications = 0 }) {
     {
       items: [
         { label: 'Explore', to: '/', exact: true, icon: Home, color: 'text-[#006A62]' },
-        { label: 'My Bookings', to: '/bookings', icon: CalendarCheck2, color: 'text-[#008B80]' },
+        { label: 'My Holds', to: '/bookings', icon: CalendarCheck2, color: 'text-[#008B80]' },
         { label: 'My Stay', to: '/my-stay', icon: BedDouble, color: 'text-[#006A62]' },
         { label: 'Saved Stays', to: '/saved-stays', icon: Heart, color: 'text-[#BA1A1A]' },
         {
@@ -69,8 +68,7 @@ export default function CustomerDrawer({ unreadNotifications = 0 }) {
     },
     {
       items: [
-        { label: 'Offers & Deals', to: '/offers', icon: Tag, color: 'text-amber-500', pill: 'New' },
-        { label: 'Refer & Earn', to: '/refer-earn', icon: Users, color: 'text-[#007F80]' },
+        { label: 'Offers from Hostels', to: '/offers', icon: Tag, color: 'text-amber-500' },
         { label: 'Partner With Us', to: '/partner-with-us', icon: Building2, color: 'text-[#06281F]' },
         { label: 'Help & Support', to: '/support', icon: Headphones, color: 'text-[#006A62]' },
         { label: 'About Us', to: '/about', icon: Info, color: 'text-[#008B80]' },

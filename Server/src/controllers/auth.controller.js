@@ -11,16 +11,21 @@ import {
   confirmAdminMfa,
   forgotPassword,
   getUserAuthContext,
+  listUserSessions,
   loginOrRegisterWithGoogle,
   loginWithPassword,
+  logoutOtherSessions,
   logoutSession,
   refreshSession,
   registerCustomer,
   registerOwner,
   requestOtp,
+  requestUserPhoneOtp,
   resetPassword,
+  revokeUserSession,
   setupAdminMfa,
   verifyOtpCode,
+  verifyUserPhoneOtp,
 } from '../services/auth.service.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { serviceUnavailable } from '../utils/ApiError.js';
@@ -86,8 +91,18 @@ export const loginCtrl = asyncHandler(async (req, res) => {
   if (result.mfaRequired) {
     return sendResponse(res, {
       statusCode: 200,
-      message: 'MFA verification code required',
-      data: { mfaRequired: true, userId: result.userId },
+      message:
+        result.mfaChannel === 'EMAIL'
+          ? 'Verification code sent to your admin email'
+          : 'MFA verification code required',
+      data: {
+        mfaRequired: true,
+        mfaChannel: result.mfaChannel || 'TOTP',
+        userId: result.userId,
+        ...(result.maskedEmail ? { maskedEmail: result.maskedEmail } : {}),
+        ...(result.expiresInMinutes ? { expiresInMinutes: result.expiresInMinutes } : {}),
+        ...(result.devOtp ? { devOtp: result.devOtp } : {}),
+      },
     });
   }
   setRefreshCookie(res, result.refreshToken, req);
@@ -276,8 +291,36 @@ export const integrationCapabilitiesCtrl = asyncHandler(async (req, res) => {
   return sendResponse(res, {
     data: {
       integrations: env.integrations,
-      defaultCity: env.DEFAULT_CURRENCY === 'INR' ? 'Hyderabad' : 'Hyderabad',
+      defaultCity: 'Visakhapatnam',
       currency: env.DEFAULT_CURRENCY,
     },
   });
+});
+
+export const listSessionsCtrl = asyncHandler(async (req, res) => {
+  const sessions = await listUserSessions(req.user._id, req.cookies?.hz_refresh_token);
+  return sendResponse(res, { data: { sessions } });
+});
+
+export const revokeSessionCtrl = asyncHandler(async (req, res) => {
+  const data = await revokeUserSession(req.user._id, req.params.sessionId);
+  return sendResponse(res, { message: 'Session signed out', data });
+});
+
+export const logoutOtherSessionsCtrl = asyncHandler(async (req, res) => {
+  const data = await logoutOtherSessions(req.user._id, req.cookies?.hz_refresh_token);
+  return sendResponse(res, { message: 'Signed out of all other devices', data });
+});
+
+export const requestPhoneOtpCtrl = asyncHandler(async (req, res) => {
+  const data = await requestUserPhoneOtp(req.user._id, req.body.phone);
+  return sendResponse(res, {
+    message: data.deliveryMode === 'console' ? 'Test OTP generated' : 'OTP sent to your mobile number',
+    data,
+  });
+});
+
+export const verifyPhoneOtpCtrl = asyncHandler(async (req, res) => {
+  const data = await verifyUserPhoneOtp(req.user._id, req.body.phone, req.body.code, req);
+  return sendResponse(res, { message: 'Mobile number verified successfully', data });
 });

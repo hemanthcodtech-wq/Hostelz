@@ -1652,7 +1652,6 @@ export async function standaloneDemoAdapter(config) {
     const available = scopedBeds.filter((b) => b.status === 'AVAILABLE').length;
     const blocked = scopedBeds.filter((b) => ['BLOCKED', 'MAINTENANCE'].includes(b.status)).length;
     const subRev = db.subscriptions.reduce((s, x) => s + (x.amountPaise || 349900), 0);
-    const comRev = db.commissions.reduce((s, c) => s + c.netCommissionPaise, 0);
 
     const recentClients = db.organizations.map((org) => {
       const ownerUser = sanitizeUser(db.users.find((u) => u._id === org.ownerUser));
@@ -1694,12 +1693,12 @@ export async function standaloneDemoAdapter(config) {
         bookingConversionRate: 78,
         platformOccupancyPercent: totalBeds ? Math.round((occupied / totalBeds) * 100) : 0,
         subscriptionRevenuePaise: subRev,
-        commissionRevenuePaise: comRev,
-        monthlyPlatformRevenuePaise: subRev + comRev,
-        outstandingCommissionsPaise: db.commissions.filter((c) => c.status !== 'SETTLED').reduce((s, c) => s + c.netCommissionPaise, 0),
+        commissionRevenuePaise: 0,
+        monthlyPlatformRevenuePaise: subRev,
+        outstandingCommissionsPaise: 0,
         pendingSettlementsCount: db.settlements.filter((s) => s.status === 'PENDING').length,
-        pendingRefundsCount: db.refunds.filter((r) => r.status === 'REQUESTED').length,
-        refundsTotalPaise: db.refunds.reduce((s, r) => s + r.amountPaise, 0),
+        pendingRefundsCount: 0,
+        refundsTotalPaise: 0,
       },
       bedBreakdown: {
         AVAILABLE: available,
@@ -1712,10 +1711,10 @@ export async function standaloneDemoAdapter(config) {
       },
       charts: {
         revenueSeries: [
-          { month: 'Sep', subscriptionRupees: 14000, commissionRupees: 9500 },
-          { month: 'Oct', subscriptionRupees: 17500, commissionRupees: 12000 },
-          { month: 'Nov', subscriptionRupees: 21000, commissionRupees: 15400 },
-          { month: 'Dec', subscriptionRupees: Math.round(subRev / 100), commissionRupees: Math.round(comRev / 100) },
+          { month: 'Sep', subscriptionRupees: 14000, commissionRupees: 0 },
+          { month: 'Oct', subscriptionRupees: 17500, commissionRupees: 0 },
+          { month: 'Nov', subscriptionRupees: 21000, commissionRupees: 0 },
+          { month: 'Dec', subscriptionRupees: Math.round(subRev / 100), commissionRupees: 0 },
         ],
         userCohorts: [
           { name: 'Customers', count: db.users.filter((u) => u.roles.includes('CUSTOMER')).length, fill: '#007F80' },
@@ -1744,10 +1743,10 @@ export async function standaloneDemoAdapter(config) {
         moderation: null,
       },
       planBreakdown: [
-        { tier: 'Free', count: 0 },
-        { tier: 'Basic', count: db.subscriptions.filter((s) => s.status === 'ACTIVE').length },
-        { tier: 'Premium', count: 0 },
-        { tier: 'Diamond', count: 0 },
+        { tier: 'Start', count: 0 },
+        { tier: 'Plus', count: db.subscriptions.filter((s) => s.status === 'ACTIVE').length },
+        { tier: 'Pro', count: 0 },
+        { tier: 'Elite', count: 0 },
       ],
       expectedMonthlyRevenuePaise: subRev,
       paidOwnersCount: db.subscriptions.filter((s) => s.status === 'ACTIVE').length,
@@ -1829,16 +1828,11 @@ export async function standaloneDemoAdapter(config) {
 
   if (method === 'GET' && path === '/admin/finance') {
     const subRev = db.subscriptions.reduce((s, x) => s + (x.amountPaise || 0), 0);
-    const comRev = db.commissions.reduce((s, c) => s + (c.netCommissionPaise || 0), 0);
     const ownerRentTotal = db.payments.filter((p) => p.purpose === 'RENT_INVOICE').reduce((s, p) => s + (p.amountPaise || 0), 0);
-    const pendingComms = db.commissions.filter((c) => c.status !== 'SETTLED').reduce((s, c) => s + c.netCommissionPaise, 0);
-    const completedSettlements = db.settlements.filter((s) => s.status === 'SETTLED').reduce((s, x) => s + x.amountPaise, 0);
-    const refundTotal = db.refunds.reduce((s, r) => s + (r.amountPaise || 0), 0);
 
     const ownerBreakdown = db.organizations.map((org) => {
       const sub = db.subscriptions.find((s) => s.organization === org._id);
       const subPaid = sub?.amountPaise || 0;
-      const orgComms = db.commissions.filter((c) => c.organization === org._id).reduce((s, c) => s + c.netCommissionPaise, 0);
       return {
         _id: org._id,
         organizationId: org._id,
@@ -1847,8 +1841,8 @@ export async function standaloneDemoAdapter(config) {
         propertiesCount: db.properties.filter((p) => p.organization === org._id).length,
         planLabel: sub ? (db.plans.find((p) => p._id === sub.plan)?.name || 'Trial') : 'Trial',
         subscriptionPaise: subPaid,
-        commissionPaise: orgComms,
-        totalPlatformRevenuePaise: subPaid + orgComms,
+        commissionPaise: 0,
+        totalPlatformRevenuePaise: subPaid,
         autopayStatus: sub?.status === 'GRACE_PERIOD' ? 'FAILED' : sub?.autoRenew === false ? 'MISSING' : 'SET_UP',
         status: org.status,
       };
@@ -1856,31 +1850,31 @@ export async function standaloneDemoAdapter(config) {
 
     return ok(config, {
       summary: {
-        totalPlatformRevenuePaise: subRev + comRev,
+        totalPlatformRevenuePaise: subRev,
         subscriptionRevenuePaise: subRev,
-        commissionRevenuePaise: comRev,
+        commissionRevenuePaise: 0,
         committedMonthlyPaise: subRev,
-        pendingCommissionsPaise: pendingComms,
-        completedCollectionsPaise: completedSettlements + subRev,
-        refundAdjustmentsPaise: refundTotal,
+        pendingCommissionsPaise: 0,
+        completedCollectionsPaise: subRev,
+        refundAdjustmentsPaise: 0,
         ownerCollectedRentNotePaise: ownerRentTotal,
         paidOwnersCount: db.subscriptions.filter((s) => s.status === 'ACTIVE').length,
         autopayActiveCount: db.subscriptions.filter((s) => s.status === 'ACTIVE' && s.autoRenew !== false).length,
         autopayFailedCount: db.subscriptions.filter((s) => s.status === 'GRACE_PERIOD').length,
       },
       planMix: [
-        { tier: 'Free', count: 0, monthlyPaise: 0 },
-        { tier: 'Basic', count: db.subscriptions.length, monthlyPaise: subRev },
-        { tier: 'Premium', count: 0, monthlyPaise: 0 },
-        { tier: 'Diamond', count: 0, monthlyPaise: 0 },
+        { tier: 'Start', count: 0, monthlyPaise: 0 },
+        { tier: 'Plus', count: db.subscriptions.length, monthlyPaise: subRev },
+        { tier: 'Pro', count: 0, monthlyPaise: 0 },
+        { tier: 'Elite', count: 0, monthlyPaise: 0 },
       ],
       needsAttention: [],
       cities: Array.from(new Set(db.properties.map((p) => p.city).filter(Boolean))),
       series: [
-        { period: 'Sep', subscriptionRupees: 14000, commissionRupees: 9500 },
-        { period: 'Oct', subscriptionRupees: 17500, commissionRupees: 12000 },
-        { period: 'Nov', subscriptionRupees: 21000, commissionRupees: 15400 },
-        { period: 'Dec', subscriptionRupees: Math.round(subRev / 100), commissionRupees: Math.round(comRev / 100) },
+        { period: 'Sep', subscriptionRupees: 14000, commissionRupees: 0 },
+        { period: 'Oct', subscriptionRupees: 17500, commissionRupees: 0 },
+        { period: 'Nov', subscriptionRupees: 21000, commissionRupees: 0 },
+        { period: 'Dec', subscriptionRupees: Math.round(subRev / 100), commissionRupees: 0 },
       ],
       ownerBreakdown,
     });

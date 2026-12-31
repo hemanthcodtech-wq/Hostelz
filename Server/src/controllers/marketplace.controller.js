@@ -1,4 +1,5 @@
 import Offer from '../models/Offer.js';
+import Amenity from '../models/Amenity.js';
 import Coupon from '../models/Coupon.js';
 import Review from '../models/Review.js';
 import Booking from '../models/Booking.js';
@@ -8,9 +9,15 @@ import {
   getMarketplaceHomeData,
   getPublicPropertyDetails,
   listSavedProperties,
+  revealPropertyContactAndLogLead,
   searchMarketplaceProperties,
   toggleSavedProperty,
 } from '../services/property.service.js';
+import {
+  getPublicContentPageBySlug,
+  listPublicContentPages,
+} from '../services/admin.service.js';
+import logger from '../utils/logger.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { badRequest, notFound } from '../utils/ApiError.js';
 import { BOOKING_STATUS } from '../constants/index.js';
@@ -46,20 +53,56 @@ export const listSavedPropertiesCtrl = asyncHandler(async (req, res) => {
   return sendResponse(res, { data: { properties } });
 });
 
+export const revealPropertyContactCtrl = asyncHandler(async (req, res) => {
+  const data = await revealPropertyContactAndLogLead(
+    req.user._id,
+    req.params.propertyId,
+    req.body?.action || 'PHONE_REVEAL'
+  );
+  return sendResponse(res, { message: 'Contact details unlocked', data });
+});
+
 export const listPublicOffersAndCouponsCtrl = asyncHandler(async (req, res) => {
   const now = new Date();
-  const [offers, coupons] = await Promise.all([
-    Offer.find({ isActive: true, validFrom: { $lte: now }, validUntil: { $gte: now } }).lean(),
-    Coupon.find({ isActive: true, validFrom: { $lte: now }, validUntil: { $gte: now } })
-      .select('code discountType discountValue maxDiscountPaise minBookingAmountPaise newUsersOnly validUntil')
-      .lean(),
-  ]);
-  return sendResponse(res, { data: { offers, coupons } });
+  const offers = await Offer.find({
+    scope: 'ORGANIZATION',
+    isActive: true,
+    validFrom: { $lte: now },
+    validUntil: { $gte: now },
+  }).lean();
+  return sendResponse(res, { data: { offers, coupons: [] } });
+});
+
+export const listPublicContentPagesCtrl = asyncHandler(async (req, res) => {
+  const data = await listPublicContentPages();
+  return sendResponse(res, { data });
+});
+
+export const getPublicContentPageCtrl = asyncHandler(async (req, res) => {
+  const page = await getPublicContentPageBySlug(req.params.slug);
+  return sendResponse(res, { data: { page } });
+});
+
+export const reportClientErrorCtrl = asyncHandler(async (req, res) => {
+  logger.error('Client UI error', {
+    path: String(req.body?.path || '').slice(0, 200),
+    message: String(req.body?.message || '').slice(0, 500),
+    stack: String(req.body?.stack || '').slice(0, 1500),
+    userId: req.user?._id ? String(req.user._id) : null,
+  });
+  return sendResponse(res, { statusCode: 202, data: { logged: true } });
 });
 
 export const listPublicPlansCtrl = asyncHandler(async (req, res) => {
   const plans = await SubscriptionPlan.find({ isActive: true }).sort({ displayOrder: 1 }).lean();
   return sendResponse(res, { data: { plans } });
+});
+
+export const listPublicAmenitiesCtrl = asyncHandler(async (req, res) => {
+  const amenities = await Amenity.find({ isActive: { $ne: false } })
+    .sort({ category: 1, name: 1 })
+    .lean();
+  return sendResponse(res, { data: { amenities } });
 });
 
 export const createReviewCtrl = asyncHandler(async (req, res) => {

@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, ChevronRight, LogIn, LogOut, X } from 'lucide-react';
 import HostelzzzLogo from '../common/HostelzzzLogo';
+import { getInitials } from '../../utils/format';
 
 /**
  * Reusable Customer-style Slide-out Drawer used by Customer, Owner, and Super Admin portals.
@@ -81,7 +82,7 @@ export default function PortalDrawer({
                       <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
                     ) : (
                       <span className="font-heading text-xl font-bold text-white">
-                        {user.fullName?.slice(0, 2).toUpperCase()}
+                        {getInitials(user.fullName, 'HZ')}
                       </span>
                     )}
                   </div>

@@ -6,13 +6,13 @@ import {
   BedDouble,
   Bell,
   Building2,
-  Calculator,
   CreditCard,
   FileBarChart,
   FileText,
   Headphones,
   Home,
   Image,
+  IndianRupee,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -22,7 +22,6 @@ import {
   Menu,
   MessageSquareWarning,
   ReceiptText,
-  RefreshCcw,
   Settings,
   ShieldCheck,
   Star,
@@ -41,6 +40,7 @@ import { adminService } from '../services/admin.service';
 import PortalTopHeader from '../components/common/PortalTopHeader';
 import PortalWaveFooter from '../components/common/PortalWaveFooter';
 import PortalSidebarPanel from '../components/navigation/PortalSidebarPanel';
+import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import SuperAdminStitchDrawer from '../components/navigation/SuperAdminStitchDrawer';
 import {
   AdminConfirmDialog,
@@ -53,7 +53,7 @@ const ADMIN_SECTIONS = [
     items: [
       { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, color: 'text-[#008B80]', exact: true },
       { to: '/admin/leads', label: 'Owner leads & onboarding', icon: UserPlus, color: 'text-[#008B80]', badgeKey: 'openLeads' },
-      { to: '/admin/offers', label: 'Platform offers & promotions', icon: Tag, color: 'text-[#008B80]' },
+      { to: '/admin/offers', label: 'Owner offers', icon: Tag, color: 'text-[#008B80]' },
       { to: '/admin/banners', label: 'Banners & featured listings', icon: Image, color: 'text-[#008B80]' },
     ],
   },
@@ -63,7 +63,6 @@ const ADMIN_SECTIONS = [
       { to: '/admin/owners', label: 'Owners', icon: Building2, color: 'text-[#008B80]', badgeKey: 'ownerKycPending' },
       { to: '/admin/customers', label: 'Customers & residents', icon: Users, color: 'text-[#008B80]' },
       { to: '/admin/residents', label: 'Active residents', icon: Users, color: 'text-[#008B80]' },
-      { to: '/admin/brands', label: 'Brands', icon: Layers, color: 'text-[#008B80]' },
     ],
   },
   {
@@ -73,19 +72,16 @@ const ADMIN_SECTIONS = [
       { to: '/admin/verifications', label: 'Verification queue', icon: BadgeCheck, color: 'text-[#008B80]', badgeKey: 'propertiesToVerify' },
       { to: '/admin/bookings', label: 'Bookings & holds', icon: ListChecks, color: 'text-[#008B80]' },
       { to: '/admin/inventory', label: 'Bed inventory', icon: BedDouble, color: 'text-[#008B80]' },
-      { to: '/admin/refunds', label: 'Refund tracking', icon: RefreshCcw, color: 'text-[#008B80]', badgeKey: 'pendingRefunds' },
     ],
   },
   {
     title: 'Billing',
     items: [
       { to: '/admin/finance', label: 'Platform finance', icon: Landmark, color: 'text-[#008B80]' },
+      { to: '/admin/expenses', label: 'Expenses & profit', icon: IndianRupee, color: 'text-[#008B80]' },
       { to: '/admin/subscriptions', label: 'Owner subscriptions', icon: CreditCard, color: 'text-[#008B80]', badgeKey: 'autopayFailed' },
       { to: '/admin/transactions', label: 'Subscription payments', icon: ReceiptText, color: 'text-[#008B80]' },
       { to: '/admin/plans', label: 'Plans & pricing', icon: CreditCard, color: 'text-[#008B80]' },
-      { to: '/admin/commission-settings', label: 'Commission settings', icon: Calculator, color: 'text-[#008B80]' },
-      { to: '/admin/commissions', label: 'Commissions', icon: Landmark, color: 'text-[#008B80]' },
-      { to: '/admin/settlements', label: 'Settlements', icon: Landmark, color: 'text-[#008B80]' },
     ],
   },
   {
@@ -127,13 +123,10 @@ function resolveAdminMobileTitle(pathname) {
   if (pathname.startsWith('/admin/customers') || pathname.startsWith('/admin/residents')) return 'Customers & residents';
   if (pathname.startsWith('/admin/bookings')) return 'Bookings';
   if (pathname.startsWith('/admin/finance')) return 'Finance';
+  if (pathname.startsWith('/admin/expenses')) return 'Expenses & profit';
   if (pathname.startsWith('/admin/plans')) return 'Plans & pricing';
   if (pathname.startsWith('/admin/subscriptions')) return 'Subscriptions';
-  if (pathname.startsWith('/admin/commission-settings')) return 'Commission rules';
-  if (pathname.startsWith('/admin/commissions')) return 'Commissions';
-  if (pathname.startsWith('/admin/settlements')) return 'Settlements';
   if (pathname.startsWith('/admin/transactions')) return 'Payments';
-  if (pathname.startsWith('/admin/refunds')) return 'Refunds';
   if (pathname.startsWith('/admin/leads')) return 'Owner leads';
   if (pathname.startsWith('/admin/offers')) return 'Offers';
   if (pathname.startsWith('/admin/banners')) return 'Banners';
@@ -179,12 +172,10 @@ const ADMIN_BOTTOM_TABS = [
     icon: Landmark,
     match: (p) =>
       p.startsWith('/admin/finance') ||
+      p.startsWith('/admin/expenses') ||
       p.startsWith('/admin/plans') ||
       p.startsWith('/admin/subscriptions') ||
-      p.startsWith('/admin/commission') ||
-      p.startsWith('/admin/settlements') ||
-      p.startsWith('/admin/transactions') ||
-      p.startsWith('/admin/refunds'),
+      p.startsWith('/admin/transactions'),
   },
   {
     to: '/admin/settings',
@@ -376,6 +367,7 @@ export default function SuperAdminLayout() {
         ]}
         rightSlot={
           <>
+            <LanguageSwitcher theme="dark" compact />
             <Link
               to="/"
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#153D32] border border-[#31574B] hover:bg-[#003732] text-xs font-semibold text-white transition"
@@ -427,7 +419,7 @@ export default function SuperAdminLayout() {
 
       {/* Desktop Branded Wavy Forest-Teal Footer */}
       <PortalWaveFooter
-        description="Hostelzzz Central Platform Administration for marketplace governance, subscription plan enforcement, first-month commissions & audit telemetry."
+        description="Hostelzzz Central Platform Administration for marketplace governance, owner subscription plans, platform expenses & audit telemetry."
         columns={[
           {
             heading: 'Marketplace Governance',
@@ -439,12 +431,12 @@ export default function SuperAdminLayout() {
             ],
           },
           {
-            heading: 'Plans & Commissions',
+            heading: 'Plans & Finance',
             links: [
               { to: '/admin/plans', label: 'Subscription Plans' },
-              { to: '/admin/commissions', label: 'Commission Ledger' },
-              { to: '/admin/settlements', label: 'Owner Settlements' },
-              { to: '/admin/refunds', label: 'Refund Moderation' },
+              { to: '/admin/finance', label: 'Platform Finance' },
+              { to: '/admin/expenses', label: 'Expenses & Profit' },
+              { to: '/admin/subscriptions', label: 'Owner Subscriptions' },
             ],
           },
           {
@@ -562,7 +554,7 @@ export default function SuperAdminLayout() {
         className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pointer-events-none"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-2 py-1.5 shadow-lg flex items-center justify-between gap-1">
+        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-1.5 py-1.5 shadow-lg flex items-center justify-between gap-0.5">
           {ADMIN_BOTTOM_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = tab.match(location.pathname);
@@ -573,7 +565,7 @@ export default function SuperAdminLayout() {
                   key={tab.to}
                   to={tab.to}
                   aria-current="page"
-                  className="inline-flex items-center justify-center gap-1.5 min-w-[92px] px-3.5 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-xs transition-all shrink-0"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-[11px] transition-all shrink-0 whitespace-nowrap"
                 >
                   <Icon className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                   <span className="leading-none">{tab.label}</span>
@@ -590,7 +582,7 @@ export default function SuperAdminLayout() {
               <NavLink
                 key={tab.to}
                 to={tab.to}
-                className="relative flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
+                className="relative flex-1 flex flex-col items-center justify-center py-1 px-0.5 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
               >
                 <span className="relative inline-flex items-center justify-center">
                   <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
@@ -600,7 +592,7 @@ export default function SuperAdminLayout() {
                     </span>
                   )}
                 </span>
-                <span className="text-[10px] font-medium leading-tight mt-0.5 truncate max-w-full">
+                <span className="text-[9.5px] font-medium leading-tight tracking-tight mt-0.5 whitespace-nowrap">
                   {tab.label}
                 </span>
               </NavLink>

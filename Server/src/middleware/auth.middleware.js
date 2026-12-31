@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import Stay from '../models/Stay.js';
 import { verifyAccessToken } from '../utils/security.js';
 import { forbidden, unauthorized } from '../utils/ApiError.js';
+import { getEffectivePropertySubscription } from './subscription.middleware.js';
 
 export async function requireAuth(req, res, next) {
   try {
@@ -104,4 +105,33 @@ export async function requireActiveStay(req, res, next) {
   } catch (err) {
     return next(err);
   }
+}
+
+export function requireStayFeature(featureKey = 'myStay') {
+  return async (req, _res, next) => {
+    try {
+      if (!req.activeStay) {
+        return next(
+          forbidden(
+            'Active residency at a property is required to access My Stay features',
+            'ACTIVE_STAY_REQUIRED'
+          )
+        );
+      }
+      const propertyId = req.activeStay.property?._id || req.activeStay.property;
+      const sub = await getEffectivePropertySubscription(req.activeStay.organization, propertyId);
+      if (!sub?.plan?.entitlements?.[featureKey]) {
+        return next(
+          forbidden(
+            'My Stay features are available only for hostels on the Elite plan. Your stay records remain safe.',
+            'ELITE_PLAN_REQUIRED'
+          )
+        );
+      }
+      req.staySubscription = sub;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
 }

@@ -6,6 +6,7 @@ import Bed from '../models/Bed.js';
 import BedAllocation from '../models/BedAllocation.js';
 import Property from '../models/Property.js';
 import { syncPropertyBedCounts } from '../repositories/property.repository.js';
+import { summarizeBedCounts } from '../utils/bedCounts.js';
 import { BED_STATUS } from '../constants/index.js';
 import { badRequest, conflict, notFound } from '../utils/ApiError.js';
 import { emitToInventory } from '../config/socket.js';
@@ -27,7 +28,21 @@ export async function getPropertyInventoryTree(organizationId, propertyId) {
       .lean(),
   ]);
 
-  return { property, buildings, floors, rooms, beds, allocations };
+  const bedCounts = summarizeBedCounts(beds, property);
+  return {
+    property: {
+      ...property,
+      bedCounts,
+      totalBedsCount: bedCounts.total,
+      availableBedsCount: bedCounts.vacant,
+    },
+    bedCounts,
+    buildings,
+    floors,
+    rooms,
+    beds,
+    allocations,
+  };
 }
 
 export async function createBuilding(organizationId, propertyId, payload) {
@@ -139,6 +154,164 @@ export async function createRoomWithBeds(organizationId, propertyId, payload) {
 
   emitToInventory(propertyId, 'inventory:updated', { propertyId });
   return { room: createdRoom, beds: createdBeds };
+}
+
+export async function bulkCreateRoomsWithBeds(organizationId, propertyId, payload) {
+  const property = await Property.findOne({ _id: propertyId, organization: organizationId });
+  if (!property) throw notFound('Property not found');
+
+  const startNum = Number(payload.startNumber);
+  const endNum = Number(payload.endNumber);
+  if (!Number.isInteger(startNum) || !Number.isInteger(endNum) || endNum < startNum) {
+    throw badRequest('End room number must be greater than or equal to start room number');
+  }
+  const roomCount = endNum - startNum + 1;
+  if (roomCount > 100) {
+    throw badRequest('Bulk room creation supports up to 100 rooms at a time');
+  }
+
+  const prefix = String(payload.roomPrefix || '').trim();
+  const roomNumbers = [];
+  for (let n = startNum; n <= endNum; n += 1) {
+    roomNumbers.push(`${prefix}${n}`);
+  }
+
+  const existingRooms = await Room.find({
+    property: propertyId,
+    roomNumber: { $in: roomNumbers },
+  })
+    .select('roomNumber')
+    .lean();
+  if (existingRooms.length > 0) {
+    throw conflict(
+      `Rooms already exist: ${existingRooms.map((r) => r.roomNumber).join(', ')}`,
+      'DUPLICATE_ROOMS'
+    );
+  }
+
+  let floor = null;
+  if (payload.floorId) {
+    floor = await Floor.findOne({
+      _id: payload.floorId,
+      organization: organizationId,
+      property: propertyId,
+    });
+    if (!floor) throw notFound('Floor not found in property');
+  } else {
+    let building = null;
+    if (payload.buildingId) {
+      building = await Building.findOne({
+        _id: payload.buildingId,
+        organization: organizationId,
+        property: propertyId,
+      });
+    }
+    if (!building) {
+      const bName = String(payload.buildingName || 'Main Block').trim();
+      const bCode = String(payload.buildingCode || 'MAIN').trim().toUpperCase();
+      building =
+        (await Building.findOne({ organization: organizationId, property: propertyId, code: bCode })) ||
+        (await Building.create({
+          organization: organizationId,
+          property: propertyId,
+          name: bName,
+          code: bCode,
+          totalFloors: Math.max(1, Number(payload.floorNumber || 1)),
+        }));
+    }
+    const fNum = Number(payload.floorNumber ?? 1);
+    const fLabel = String(payload.floorLabel || `Floor ${fNum}`).trim();
+    floor =
+      (await Floor.findOne({
+        organization: organizationId,
+        property: propertyId,
+        building: building._id,
+        floorNumber: fNum,
+      })) ||
+      (await Floor.create({
+        organization: organizationId,
+        property: propertyId,
+        building: building._id,
+        floorNumber: fNum,
+        label: fLabel,
+        genderRestricted: 'ALL',
+      }));
+  }
+
+  const capacity = Number(payload.capacity);
+  const baseRentPaise = Math.round(Number(payload.baseRentPaise));
+  const depositPaise = Math.round(Number(payload.depositPaise ?? baseRentPaise));
+
+  const session = await mongoose.startSession();
+  let createdRooms = [];
+  let createdBeds = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const roomDocs = roomNumbers.map((rn) => ({
+        organization: organizationId,
+        property: propertyId,
+        building: floor.building,
+        floor: floor._id,
+        roomNumber: rn,
+        sharingType: payload.sharingType,
+        capacity,
+        baseRentPaise,
+        depositPaise,
+        isAc: payload.isAc ?? true,
+        hasAttachedBath: payload.hasAttachedBath ?? true,
+        hasBalcony: payload.hasBalcony ?? false,
+        amenities: payload.amenities || [],
+      }));
+
+      createdRooms = await Room.insertMany(roomDocs, { session });
+
+      const bedDocs = [];
+      for (const room of createdRooms) {
+        for (let i = 1; i <= capacity; i += 1) {
+          const suffix = i <= 26 ? String.fromCharCode(64 + i) : `${i}`;
+          bedDocs.push({
+            organization: organizationId,
+            property: propertyId,
+            building: floor.building,
+            floor: floor._id,
+            room: room._id,
+            bedNumber: `${room.roomNumber}-${suffix}`,
+            bedLabel: `Bed ${suffix}`,
+            monthlyRentPaise: baseRentPaise,
+            depositPaise,
+            status: BED_STATUS.AVAILABLE,
+            position: {
+              row: Math.floor((i - 1) / 2),
+              col: (i - 1) % 2,
+              isWindowSide: i % 2 === 1,
+              bunkPosition: payload.sharingType === 'SINGLE' ? 'SINGLE' : i % 2 === 1 ? 'LOWER' : 'UPPER',
+            },
+          });
+        }
+      }
+
+      createdBeds = await Bed.insertMany(bedDocs, { session });
+
+      await Property.findByIdAndUpdate(
+        propertyId,
+        { $addToSet: { sharingTypes: payload.sharingType } },
+        { session }
+      );
+
+      await syncPropertyBedCounts(propertyId, session);
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  emitToInventory(propertyId, 'inventory:updated', { propertyId });
+  return {
+    createdRoomsCount: createdRooms.length,
+    createdBedsCount: createdBeds.length,
+    rooms: createdRooms,
+    beds: createdBeds,
+  };
 }
 
 export async function updateRoomDetails(organizationId, roomId, updates = {}) {

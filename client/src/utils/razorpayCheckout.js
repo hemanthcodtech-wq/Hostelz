@@ -85,3 +85,39 @@ export async function openRazorpayCheckout({
   rzp.open();
   return rzp;
 }
+
+export async function openRazorpaySubscriptionCheckout({
+  keyId,
+  razorpaySubscriptionId,
+  name = 'Hostelzzz',
+  description = 'Per-hostel plan AutoPay',
+  prefill = {},
+  onVerify,
+  onFailure,
+  onDismiss,
+}) {
+  const Razorpay = await loadRazorpaySdk();
+  const rzp = new Razorpay({
+    key: keyId,
+    subscription_id: razorpaySubscriptionId,
+    name,
+    description,
+    prefill,
+    theme: { color: '#06281F' },
+    handler: async (response) => {
+      await onVerify?.(response);
+    },
+    modal: {
+      ondismiss: () => {
+        onDismiss?.();
+      },
+    },
+  });
+
+  rzp.on('payment.failed', (resp) => {
+    onFailure?.(resp?.error?.description || 'AutoPay authorization failed');
+  });
+
+  rzp.open();
+  return rzp;
+}

@@ -20,6 +20,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { residentService } from '../../services/resident.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import { getErrorMessage } from '../../utils/format';
@@ -52,6 +53,7 @@ const MEAL_META = {
 };
 
 export default function FoodRsvpPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -73,10 +75,39 @@ export default function FoodRsvpPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  if (q.isLoading) {
+  if (q.isLoading || stayQ.isLoading) {
     return (
       <div className="max-w-4xl mx-auto p-4">
         <PageSkeleton rows={4} />
+      </div>
+    );
+  }
+
+  const isEliteLocked =
+    stayQ.data?.activeStayDetails?.eliteEnabled === false ||
+    q.error?.response?.data?.code === 'ELITE_PLAN_REQUIRED';
+
+  if (isEliteLocked) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-10">
+        <div className="bg-white border border-[#DEE5E1] rounded-3xl p-8 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="font-heading text-xl font-semibold text-[#06281F]">
+            Food menu &amp; RSVP requires Elite
+          </h1>
+          <p className="text-sm text-[#52655F] max-w-md mx-auto">
+            {stayQ.data?.activeStayDetails?.myStayLockedMessage ||
+              'Daily food menus and meal RSVP are available only for hostels on the Elite plan.'}
+          </p>
+          <Link
+            to="/my-stay"
+            className="inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-[#006A62] text-white text-sm font-semibold hover:bg-[#06281F] transition"
+          >
+            Back to My Stay
+          </Link>
+        </div>
       </div>
     );
   }
@@ -131,14 +162,14 @@ export default function FoodRsvpPage() {
           <div className="flex items-center justify-between gap-4 pt-1">
             <div className="space-y-1.5 min-w-0 flex-1">
               <span className="text-[11px] font-medium uppercase tracking-wider text-[#02D8B4] block">
-                MADE FRESH. MADE FOR YOU.
+                {t('stay.foodEyebrow')}
               </span>
               <h2 className="font-headline text-2xl sm:text-3xl font-semibold text-white leading-tight">
-                Good food.
-                <span className="block sm:inline sm:ml-2 text-[#02D8B4]">Better days.</span>
+                {t('stay.goodFood')}{' '}
+                <span className="block sm:inline text-[#02D8B4]">{t('stay.betterDays')}</span>
               </h2>
               <p className="text-xs sm:text-sm text-[#ABCEC0] max-w-md">
-                Plan your meals and help the kitchen reduce food waste before cutoff.
+                {t('stay.foodSubtitle')}
               </p>
             </div>
 

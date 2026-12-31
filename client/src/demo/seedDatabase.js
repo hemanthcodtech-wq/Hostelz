@@ -1236,15 +1236,9 @@ export function createInitialStandaloneDb() {
     { _id: 'exp-3', organization: 'org-deccan', property: 'prop-staybuddy', category: 'Internet', title: 'ACT Fibernet 1 Gbps Leased Line', amountPaise: 399900, paymentMethod: 'UPI', expenseDate: iso(-9), createdAt: iso(-9) },
   ];
 
-  const offers = [
-    { _id: 'off-1', title: 'New User Offer', subtitle: 'Get up to ₹1,000 OFF on your first booking', badgeText: 'FIRST1000', discountType: 'FLAT_PAISE', discountValue: 100000, minRentPaise: 500000, isActive: true, createdAt: iso(-30) },
-    { _id: 'off-2', title: 'Long Stay Saver', subtitle: 'Flat ₹500 OFF on stays of 3+ months', badgeText: 'STAYLONG500', discountType: 'FLAT_PAISE', discountValue: 50000, minRentPaise: 700000, isActive: true, createdAt: iso(-20) },
-  ];
+  const offers = [];
 
-  const coupons = [
-    { _id: 'cpn-1', code: 'FIRST1000', discountType: 'FLAT_PAISE', discountValue: 100000, isActive: true, createdAt: iso(-30) },
-    { _id: 'cpn-2', code: 'STAYLONG500', discountType: 'FLAT_PAISE', discountValue: 50000, isActive: true, createdAt: iso(-20) },
-  ];
+  const coupons = [];
 
   const banners = [
     { _id: 'ban-1', placement: 'HOME_HERO', title: 'Find Your Next Stay with', highlightText: 'Hostelzzz', subtitle: 'Hostels • PGs • Co-Livings', imageUrl: '/images/room-lakeview.jpg', ctaUrl: '/explore', isActive: true, createdAt: iso(-30) },
@@ -1292,32 +1286,7 @@ export function createInitialStandaloneDb() {
     },
   ];
 
-  const commissions = [
-    {
-      _id: 'com-1',
-      commissionNumber: 'COM-2026-1001',
-      organization: 'org-deccan',
-      property: 'prop-lakeview',
-      booking: 'bkg-ravi-1',
-      baseAmountPaise: 750000,
-      commissionRatePercent: 15,
-      netCommissionPaise: 112500,
-      status: 'ACCRUED',
-      createdAt: iso(-10),
-    },
-    {
-      _id: 'com-2',
-      commissionNumber: 'COM-2026-2001',
-      organization: 'org-deccan',
-      property: 'prop-lakeview',
-      booking: 'bkg-aarav-1',
-      baseAmountPaise: 750000,
-      commissionRatePercent: 15,
-      netCommissionPaise: 112500,
-      status: 'INVOICED',
-      createdAt: iso(-6),
-    },
-  ];
+  const commissions = [];
 
   const settlements = [
     { _id: 'stl-1', settlementNumber: 'STL-2026-001', organization: 'org-deccan', amountPaise: 112500, status: 'PENDING', createdAt: iso(-3) },
@@ -1373,7 +1342,6 @@ export function createInitialStandaloneDb() {
     { _id: 'aud-1', action: 'BOOKING_CHECKED_IN', category: 'APPROVAL', resourceType: 'Booking', description: 'Checked in Aarav Mehta to Lakeview Hostel Bed B-206', actorEmail: 'owner@deccanstays.in', status: 'RECORDED', createdAt: iso(-6) },
     { _id: 'aud-2', action: 'PROPERTY_SUBMITTED', category: 'APPROVAL', resourceType: 'Property', description: 'Submitted Banjara Executive Co-Live for verification', actorEmail: 'owner@deccanstays.in', status: 'RECORDED', createdAt: iso(-4) },
     { _id: 'aud-3', action: 'ADMIN_LOGIN_SUCCESS', category: 'LOGIN', resourceType: 'Session', description: 'Super Admin authenticated via dashboard portal', actorEmail: 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: iso(-1) },
-    { _id: 'aud-4', action: 'COMMISSION_RULE_UPDATED', category: 'COMMISSION', resourceType: 'PlatformSetting', description: 'First-month rent marketplace commission set to 15%', actorEmail: 'superadmin@hostelzzz.in', status: 'RECORDED', createdAt: iso(-8) },
   ];
 
   const ownerLeads = [
@@ -1409,7 +1377,7 @@ export function createInitialStandaloneDb() {
     { _id: 'role-onb', code: 'PLATFORM_ONBOARDING', label: 'Onboarding Executive', description: 'Owner verification docs & property readiness', financialAccess: false, restrictResidentPii: true, permissions: { view: true, create: true, edit: true, delete: false, approve: true }, activeUsersCount: 1, isSystem: true },
     { _id: 'role-ops', code: 'PLATFORM_OPERATIONS', label: 'Operations Executive', description: 'Properties, rooms & marketplace booking operations', financialAccess: false, restrictResidentPii: true, permissions: { view: true, create: false, edit: true, delete: false, approve: true }, activeUsersCount: 0, isSystem: true },
     { _id: 'role-sup', code: 'PLATFORM_SUPPORT', label: 'Support Executive', description: 'Customer & owner complaints and ticket resolution', financialAccess: false, restrictResidentPii: true, permissions: { view: true, create: false, edit: true, delete: false, approve: false }, activeUsersCount: 1, isSystem: true },
-    { _id: 'role-fin', code: 'PLATFORM_FINANCE', label: 'Finance Executive', description: 'Payments, commissions, refunds & settlements', financialAccess: true, restrictResidentPii: true, permissions: { view: true, create: true, edit: true, delete: false, approve: true }, activeUsersCount: 0, isSystem: true },
+    { _id: 'role-fin', code: 'PLATFORM_FINANCE', label: 'Finance Executive', description: 'Owner plans, billing, and platform expenses', financialAccess: true, restrictResidentPii: true, permissions: { view: true, create: true, edit: true, delete: false, approve: true }, activeUsersCount: 0, isSystem: true },
   ];
 
   const ownerStaffRoles = [
@@ -1423,12 +1391,7 @@ export function createInitialStandaloneDb() {
   ];
 
   const platformSettings = [
-    { _id: 'set-1', key: 'commission_rate_percent', value: 15, category: 'COMMISSION', description: 'First-month eligible rent marketplace commission %' },
-    { _id: 'set-2', key: 'commission_trigger', value: 'RESIDENT_CHECKED_IN', category: 'COMMISSION', description: 'Event triggering commission accrual' },
-    { _id: 'set-3', key: 'recurring_rent_commission_exempt', value: true, category: 'COMMISSION', description: 'Exempt recurring monthly rent from commission' },
-    { _id: 'set-4', key: 'commission_refund_auto_reverse', value: true, category: 'COMMISSION', description: 'Adjust commission automatically on approved booking cancellation/refund' },
-    { _id: 'set-5', key: 'booking_hold_minutes', value: 15, category: 'BOOKING', description: 'Temporary inventory hold duration (mins)' },
-    { _id: 'set-6', key: 'new_user_offer_paise', value: 100000, category: 'GENERAL', description: 'First-booking promo cap in paise' },
+    { _id: 'set-5', key: 'booking_hold_minutes', value: 180, category: 'BOOKING', description: 'Instant bed hold duration (mins, 8 AM–9 PM IST)' },
     { _id: 'set-7', key: 'platform_brand_name', value: 'Hostelzzz', category: 'BRANDING', description: 'Marketplace & portal display name' },
     { _id: 'set-8', key: 'support_email', value: 'support@hostelzzz.in', category: 'BRANDING', description: 'Official resident & partner support desk email' },
   ];

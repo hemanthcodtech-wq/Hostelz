@@ -23,7 +23,7 @@ export const appEnv = {
   razorpayKeyId: import.meta.env.VITE_RAZORPAY_KEY_ID || '',
   googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
   mapsApiKey: import.meta.env.VITE_MAPS_API_KEY || '',
-  defaultCity: import.meta.env.VITE_DEFAULT_CITY || 'Hyderabad',
+  defaultCity: import.meta.env.VITE_DEFAULT_CITY || 'Visakhapatnam',
   defaultCurrency: import.meta.env.VITE_DEFAULT_CURRENCY || 'INR',
   defaultLanguage: import.meta.env.VITE_DEFAULT_LANGUAGE || 'en',
 };

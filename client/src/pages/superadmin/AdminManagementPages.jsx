@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Download, ExternalLink, Eye, FileText, MapPin, Plus, Search, ShieldCheck, X } from 'lucide-react';
+import { Check, Clock, Download, ExternalLink, Eye, FileText, Loader2, MapPin, Plus, Search, ShieldAlert, ShieldCheck, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminService } from '../../services/admin.service';
+import { getProtectedAssetUrl, uploadMediaFile } from '../../services/upload.service';
 import { PageSkeleton } from '../../components/common/StateFeedback';
 import {
   AdminConfirmDialog,
@@ -16,13 +17,13 @@ import { formatDateIN, formatINR, getErrorMessage, getInitials, maskEmail } from
 import AdminGovernanceModal from './AdminGovernanceModals';
 
 const VERIFICATION_CHECKLIST = [
-  'Owner identity matches',
-  'Ownership/lease document valid',
-  'Address matches map pin',
-  'Photos match the property',
-  'Licences uploaded and not expired',
-  'Rent and amenities look genuine',
-  'Site visit or video call done (optional)',
+  'Property photos match listing',
+  'Ownership or lease proof verified',
+  'Owner ID proof verified',
+  'Address and map pin verified',
+  'Hostel mobile OTP verified',
+  'Bed counts and sharing rents verified',
+  'Site visit completed',
 ];
 
 const INFO_REASONS = [
@@ -44,12 +45,16 @@ export function AdminVerificationsPage() {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState('properties');
   const [checkState, setCheckState] = useState({});
+  const [visitState, setVisitState] = useState({});
+  const [approveTarget, setApproveTarget] = useState(null);
   const [docSheet, setDocSheet] = useState(null);
+  const [docLoading, setDocLoading] = useState(false);
   const [docExpiry, setDocExpiry] = useState('');
   const [actionSheet, setActionSheet] = useState(null);
   const [actionReason, setActionReason] = useState(INFO_REASONS[0]);
   const [actionMessage, setActionMessage] = useState('');
   const [kycSheetOrg, setKycSheetOrg] = useState(null);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   const q = useQuery({
     queryKey: ['admin', 'verifications'],
@@ -59,6 +64,12 @@ export function AdminVerificationsPage() {
   const ownersQ = useQuery({
     queryKey: ['admin', 'resource', 'owners'],
     queryFn: () => adminService.listResource('owners'),
+  });
+
+  const complianceQ = useQuery({
+    queryKey: ['admin', 'compliance-audit'],
+    queryFn: adminService.getLiveComplianceAudit,
+    enabled: auditOpen,
   });
 
   const decideMut = useMutation({
@@ -71,9 +82,11 @@ export function AdminVerificationsPage() {
             ? 'Information request sent to owner'
             : 'Verification rejected';
       toast.success(label);
+      setApproveTarget(null);
       setActionSheet(null);
       setActionMessage('');
       queryClient.invalidateQueries({ queryKey: ['admin', 'verifications'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'resource', 'properties'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -97,22 +110,87 @@ export function AdminVerificationsPage() {
   const resubmittedQueue = items.filter((v) => v.status === 'INFO_REQUESTED');
   const kycQueue = (ownersQ.data?.items || []).filter((o) => o.verificationStatus === 'PENDING');
 
-  const toggleCheck = (verId, label) => {
+  const toggleCheck = (verId, label, baseList = []) => {
     setCheckState((prev) => {
-      const current = new Set(prev[verId] || []);
+      const current = new Set(prev[verId] || baseList);
       if (current.has(label)) current.delete(label);
       else current.add(label);
       return { ...prev, [verId]: Array.from(current) };
     });
   };
 
+  const getVisit = (v) =>
+    visitState[v._id] || {
+      inspectorName: v.visitInspectorName || '',
+      visitDate: v.visitDate ? new Date(v.visitDate).toISOString().slice(0, 10) : '',
+      visitPhotos: Array.isArray(v.visitPhotos) ? v.visitPhotos : [],
+    };
+
+  const patchVisit = (v, patch) => {
+    setVisitState((prev) => ({
+      ...prev,
+      [v._id]: { ...getVisit(v), ...patch },
+    }));
+  };
+
+  const handleOpenDoc = async (doc, propertyName) => {
+    setDocExpiry('');
+    setDocSheet({
+      docType: doc.docType || 'Evidence document',
+      url: doc.url || '',
+      isPrivate: Boolean(doc.assetId),
+      propertyName: propertyName || 'Property',
+    });
+    if (doc.assetId) {
+      setDocLoading(true);
+      try {
+        const signedUrl = await getProtectedAssetUrl(doc.assetId);
+        setDocSheet((prev) => (prev ? { ...prev, url: signedUrl } : prev));
+      } catch (err) {
+        toast.error(getErrorMessage(err, 'Could not load expiring link for this document.'));
+      } finally {
+        setDocLoading(false);
+      }
+    }
+  };
+
+  const handleUploadVisitPhoto = async (v, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const uploaded = await uploadMediaFile(file, {
+        folder: 'properties',
+        propertyId: v.property?._id || null,
+      });
+      const cur = getVisit(v);
+      patchVisit(v, {
+        visitPhotos: [
+          ...cur.visitPhotos,
+          { url: uploaded.url, key: uploaded.key || '', caption: 'Site visit photo' },
+        ],
+      });
+      toast.success('Site visit photo uploaded.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to upload visit photo.'));
+    }
+  };
+
   const renderPropertyCard = (v) => {
     const waitingDays = getWaitingDays(v.createdAt);
     const checked = checkState[v._id] || v.checklist || [];
-    const evidenceDocs =
-      Array.isArray(v.documents) && v.documents.length > 0
-        ? v.documents
-        : [{ docType: 'Submitted listing package', url: v.property?.images?.[0]?.url || '' }];
+    const visit = getVisit(v);
+    const evidenceDocs = Array.isArray(v.documents) ? v.documents : [];
+    const isAlreadyLive = Boolean(v.property?.isVerified && v.property?.isPublished);
+    const serverChecks = v.approvalReadiness?.checks || {};
+    const liveGates = [
+      { key: 'kyc', label: 'Owner KYC approved', ok: Boolean(serverChecks.ownerKycApproved ?? v.organization?.verificationStatus === 'VERIFIED') },
+      { key: 'photos', label: `At least 4 real photos (${serverChecks.realPhotosCount ?? (v.property?.images?.length || 0)}/4)`, ok: Boolean(serverChecks.hasMin4RealPhotos) },
+      { key: 'otp', label: 'Hostel mobile OTP verified', ok: Boolean(serverChecks.mobileVerified ?? v.property?.mobileVerified) },
+      { key: 'beds', label: `Beds entered (${serverChecks.totalBeds ?? v.property?.totalBedsCount ?? 0})`, ok: Boolean(serverChecks.hasBeds) },
+      { key: 'checklist', label: `Checklist complete (${checked.length}/${VERIFICATION_CHECKLIST.length})`, ok: checked.length >= VERIFICATION_CHECKLIST.length },
+    ];
+    const allGatesPass = liveGates.every((g) => g.ok);
     const mapsQuery = encodeURIComponent(
       v.property?.addressLine || `${v.property?.locality || ''}, ${v.property?.city || ''}`
     );
@@ -142,7 +220,7 @@ export function AdminVerificationsPage() {
               />
             ) : (
               <div className="w-16 h-16 rounded-lg bg-[#E6F7F2] text-[#006A62] flex items-center justify-center font-heading font-semibold text-sm shrink-0">
-                {(v.property?.name || 'PR').slice(0, 2).toUpperCase()}
+                {getInitials(v.property?.name, 'PR')}
               </div>
             )}
             <div className="min-w-0 flex-1 space-y-1">
@@ -187,20 +265,86 @@ export function AdminVerificationsPage() {
               <button
                 key={`${v._id}-doc-${idx}`}
                 type="button"
-                onClick={() => {
-                  setDocExpiry('');
-                  setDocSheet({
-                    docType: doc.docType || 'Evidence document',
-                    url: doc.url || '',
-                    propertyName: v.property?.name || 'Property',
-                  });
-                }}
+                onClick={() => handleOpenDoc(doc, v.property?.name)}
                 className="min-h-[40px] px-3 rounded-full bg-[#F8FAF9] border border-[#DEE5E1] hover:border-[#006A62] inline-flex items-center gap-1.5 text-xs font-medium text-[#06281F] shrink-0 cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5 text-[#008B80]" />
                 {doc.docType || `Document ${idx + 1}`}
+                {doc.assetId && <span className="text-[10px] text-[#006A62]">(Private)</span>}
               </button>
             ))}
+            {evidenceDocs.length === 0 && (
+              <span className="text-xs text-[#79510E]">No evidence documents uploaded yet.</span>
+            )}
+          </div>
+        </div>
+
+        {/* 5-Gate Approval Readiness Strip */}
+        <div
+          className={`rounded-xl border p-3.5 flex flex-col gap-2 ${
+            allGatesPass
+              ? 'bg-[#E6F7F2] border-[#D2E7DF]'
+              : 'bg-[#FFF4DB] border-amber-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#06281F]">
+              {isAlreadyLive
+                ? 'Already live on marketplace'
+                : allGatesPass
+                  ? 'All approval checks passed'
+                  : 'Approval locked — complete missing checks'}
+            </span>
+            <span className="font-medium text-[#06281F] tabular-nums">
+              {liveGates.filter((g) => g.ok).length}/5 gates
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+            {liveGates.map((g) => (
+              <span
+                key={g.key}
+                className={`inline-flex items-center gap-1.5 ${
+                  g.ok ? 'text-[#006A62]' : 'text-[#79510E] font-medium'
+                }`}
+              >
+                {g.ok ? <Check className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
+                {g.label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Site Visit Record */}
+        <div className="rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] p-3.5 space-y-2.5 text-xs">
+          <div className="font-semibold text-[#06281F]">Site visit details</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              placeholder="Inspector name"
+              value={visit.inspectorName}
+              onChange={(e) => patchVisit(v, { inspectorName: e.target.value })}
+              className="min-h-[38px] px-3 rounded-lg border border-[#DEE5E1] bg-white text-xs"
+            />
+            <input
+              type="date"
+              value={visit.visitDate}
+              onChange={(e) => patchVisit(v, { visitDate: e.target.value })}
+              className="min-h-[38px] px-3 rounded-lg border border-[#DEE5E1] bg-white text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="min-h-[34px] px-3 rounded-lg border border-[#D2E7DF] bg-white text-[#006A62] font-medium inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#E6F7F2]">
+              <Upload className="w-3.5 h-3.5" />
+              Add visit photo
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => handleUploadVisitPhoto(v, e)}
+                className="hidden"
+              />
+            </label>
+            <span className="text-[11px] text-[#52655F] tabular-nums">
+              {visit.visitPhotos.length} visit photo{visit.visitPhotos.length === 1 ? '' : 's'} attached
+            </span>
           </div>
         </div>
 
@@ -223,7 +367,7 @@ export function AdminVerificationsPage() {
                   <input
                     type="checkbox"
                     checked={isChecked}
-                    onChange={() => toggleCheck(v._id, item)}
+                    onChange={() => toggleCheck(v._id, item, v.checklist || [])}
                     className="w-4 h-4 accent-[#006A62] rounded"
                   />
                   <span>{item}</span>
@@ -251,26 +395,38 @@ export function AdminVerificationsPage() {
 
         {/* Action Buttons */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-          <button
-            type="button"
-            disabled={decideMut.isPending}
-            onClick={() =>
-              decideMut.mutate({
-                id: v._id,
-                payload: { decision: 'APPROVE', checklist: checked },
-              })
-            }
-            className="min-h-[44px] px-3 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-          >
-            <Check className="w-4 h-4" /> Approve &amp; publish
-          </button>
+          {!isAlreadyLive && (
+            <button
+              type="button"
+              disabled={decideMut.isPending || !allGatesPass}
+              title={!allGatesPass ? 'Complete all 5 gates to unlock approval' : 'Publish to marketplace'}
+              onClick={() =>
+                setApproveTarget({
+                  id: v._id,
+                  propertyName: v.property?.name || 'Property',
+                  checklist: checked,
+                  visitInspectorName: visit.inspectorName,
+                  visitDate: visit.visitDate,
+                  visitPhotos: visit.visitPhotos,
+                })
+              }
+              className="min-h-[44px] px-3 rounded-lg bg-[#006A62] hover:bg-[#005142] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Check className="w-4 h-4" /> Approve &amp; publish
+            </button>
+          )}
           <button
             type="button"
             disabled={decideMut.isPending}
             onClick={() => {
               setActionReason(INFO_REASONS[0]);
               setActionMessage('');
-              setActionSheet({ id: v._id, mode: 'REQUEST_INFO', propertyName: v.property?.name || 'Property', checklist: checked });
+              setActionSheet({
+                id: v._id,
+                mode: 'REQUEST_INFO',
+                propertyName: v.property?.name || 'Property',
+                checklist: checked,
+              });
             }}
             className="min-h-[44px] px-3 rounded-lg bg-[#E6F7F2] border border-[#D2E7DF] text-[#006A62] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-[#006A62]"
           >
@@ -282,7 +438,12 @@ export function AdminVerificationsPage() {
             onClick={() => {
               setActionReason(INFO_REASONS[0]);
               setActionMessage('');
-              setActionSheet({ id: v._id, mode: 'REJECT', propertyName: v.property?.name || 'Property', checklist: checked });
+              setActionSheet({
+                id: v._id,
+                mode: 'REJECT',
+                propertyName: v.property?.name || 'Property',
+                checklist: checked,
+              });
             }}
             className="min-h-[44px] px-3 rounded-lg bg-[#FCEDEA] border border-[#FCEDEA] text-[#B42318] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
           >
@@ -295,13 +456,23 @@ export function AdminVerificationsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="hidden md:block">
-        <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
-          Verification queue
-        </h1>
-        <p className="text-xs text-[#52655F] mt-0.5">
-          Review property evidence, owner KYC documents, and re-submitted requests.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="hidden md:block">
+          <h1 className="font-heading text-2xl font-semibold text-[#06281F]">
+            Verification queue
+          </h1>
+          <p className="text-xs text-[#52655F] mt-0.5">
+            Review property evidence, owner KYC documents, and re-submitted requests.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAuditOpen(true)}
+          className="min-h-[40px] px-3.5 rounded-full bg-white border border-[#DEE5E1] hover:border-[#006A62] text-xs font-medium text-[#06281F] inline-flex items-center gap-1.5 cursor-pointer ml-auto"
+        >
+          <ShieldAlert className="w-3.5 h-3.5 text-[#79510E]" />
+          Live compliance audit (read-only)
+        </button>
       </div>
 
       <AdminSegmentedTabs
@@ -400,37 +571,138 @@ export function AdminVerificationsPage() {
         open={Boolean(docSheet)}
         onClose={() => setDocSheet(null)}
         title={docSheet?.docType || 'Document preview'}
-        subtitle={`Signed preview · Watermarked for ${user?.fullName || 'Super Admin'}`}
+        subtitle={`Expiring private link (5 min) · Watermarked for ${user?.fullName || 'Super Admin'}`}
         maxWidth="max-w-md"
       >
-        <div className="flex flex-col gap-4">
-          {docSheet?.url ? (
-            <div className="relative rounded-xl overflow-hidden border border-[#DEE5E1] bg-[#F8FAF9]">
-              <img
-                src={docSheet.url}
-                alt={docSheet.docType}
-                className="w-full max-h-72 object-contain"
-              />
-              <div className="px-3 py-2 bg-[#06281F]/80 text-[#C4DDD6] text-[11px] text-center">
-                {user?.fullName || 'Super Admin'} · {new Date().toLocaleDateString('en-IN')}
+        {docSheet && (
+          <div className="flex flex-col gap-4">
+            {docLoading ? (
+              <div className="p-8 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] flex items-center justify-center gap-2 text-xs text-[#52655F]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#006A62]" />
+                Generating expiring signed link...
               </div>
-            </div>
-          ) : (
-            <div className="p-6 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-xs text-[#52655F] text-center">
-              Document file is attached in the verification submission ({docSheet?.propertyName}).
-            </div>
-          )}
+            ) : docSheet.url ? (
+              <div className="relative rounded-xl overflow-hidden border border-[#DEE5E1] bg-[#F8FAF9]">
+                <img
+                  src={docSheet.url}
+                  alt={docSheet.docType}
+                  className="w-full max-h-72 object-contain"
+                />
+                <div className="px-3 py-2 bg-[#06281F]/80 text-[#C4DDD6] text-[11px] flex items-center justify-between gap-2">
+                  <span>{user?.fullName || 'Super Admin'} · {new Date().toLocaleDateString('en-IN')}</span>
+                  <a
+                    href={docSheet.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline text-[#02D8B4] shrink-0"
+                  >
+                    Open in new tab
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="p-6 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-xs text-[#52655F] text-center">
+                Document file is attached in the verification submission ({docSheet.propertyName}).
+              </div>
+            )}
 
-          <label className="flex flex-col gap-1.5 text-xs">
-            <span className="font-medium text-[#06281F]">Document expiry date (optional)</span>
-            <input
-              type="date"
-              value={docExpiry}
-              onChange={(e) => setDocExpiry(e.target.value)}
-              className="min-h-[44px] rounded-lg border border-[#DEE5E1] px-3 text-sm text-[#06281F]"
-            />
-          </label>
-        </div>
+            <label className="flex flex-col gap-1.5 text-xs">
+              <span className="font-medium text-[#06281F]">Document expiry date (optional)</span>
+              <input
+                type="date"
+                value={docExpiry}
+                onChange={(e) => setDocExpiry(e.target.value)}
+                className="min-h-[44px] rounded-lg border border-[#DEE5E1] px-3 text-sm text-[#06281F]"
+              />
+            </label>
+          </div>
+        )}
+      </AdminSheet>
+
+      {/* Approve Confirmation Dialog */}
+      <AdminConfirmDialog
+        open={Boolean(approveTarget)}
+        onClose={() => setApproveTarget(null)}
+        title={`Publish ${approveTarget?.propertyName || 'property'}?`}
+        message={`Are you sure you want to publish ${approveTarget?.propertyName || 'this property'} live on the Hostelzzz marketplace?`}
+        confirmLabel="Approve & publish"
+        loading={decideMut.isPending}
+        onConfirm={() => {
+          if (!approveTarget) return;
+          decideMut.mutate({
+            id: approveTarget.id,
+            payload: {
+              decision: 'APPROVE',
+              checklist: approveTarget.checklist,
+              visitInspectorName: approveTarget.visitInspectorName || undefined,
+              visitDate: approveTarget.visitDate || undefined,
+              visitPhotos: approveTarget.visitPhotos || [],
+            },
+          });
+        }}
+      />
+
+      {/* Read-Only Live Compliance Audit Sheet */}
+      <AdminSheet
+        open={auditOpen}
+        onClose={() => setAuditOpen(false)}
+        title="Live properties compliance audit"
+        subtitle="Read-only check · never unpublishes existing live hostels"
+        maxWidth="max-w-lg"
+      >
+        {auditOpen && (
+          <div className="space-y-3 text-xs">
+            {complianceQ.isLoading ? (
+              <div className="py-6 text-center text-[#52655F]">Scanning live listings...</div>
+            ) : complianceQ.data ? (
+              <>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="p-2.5 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1]">
+                    <div className="font-heading text-lg font-semibold text-[#06281F] tabular-nums">
+                      {complianceQ.data.totalLive}
+                    </div>
+                    <div className="text-[#52655F]">Total live</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF]">
+                    <div className="font-heading text-lg font-semibold text-[#006A62] tabular-nums">
+                      {complianceQ.data.compliantCount}
+                    </div>
+                    <div className="text-[#006A62]">Compliant</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#FFF4DB] border border-amber-200">
+                    <div className="font-heading text-lg font-semibold text-[#79510E] tabular-nums">
+                      {complianceQ.data.failingCount}
+                    </div>
+                    <div className="text-[#79510E]">Needs follow-up</div>
+                  </div>
+                </div>
+                {(complianceQ.data.failingProperties || []).length > 0 ? (
+                  <div className="space-y-2 max-h-72 overflow-y-auto">
+                    {complianceQ.data.failingProperties.map((fp) => (
+                      <div
+                        key={fp.propertyId}
+                        className="p-3 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] space-y-1"
+                      >
+                        <div className="font-semibold text-[#06281F]">
+                          {fp.name} <span className="font-normal text-[#52655F]">· {fp.city}</span>
+                        </div>
+                        <div className="text-[11px] text-[#79510E]">
+                          {(fp.blockers || []).join(' · ')}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-[#E6F7F2] text-[#006A62] font-medium text-center">
+                    Every live hostel meets all compliance checks.
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="py-4 text-center text-[#B42318]">Could not run compliance audit.</div>
+            )}
+          </div>
+        )}
       </AdminSheet>
 
       {/* Request Info / Reject Sheet */}
@@ -441,59 +713,68 @@ export function AdminVerificationsPage() {
         subtitle={actionSheet?.propertyName || ''}
         maxWidth="max-w-md"
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!actionSheet) return;
-            decideMut.mutate({
-              id: actionSheet.id,
-              payload: {
-                decision: actionSheet.mode,
-                reason: actionReason,
-                rejectionReason: actionMessage ? `${actionReason}: ${actionMessage}` : actionReason,
-                message: actionMessage,
-                checklist: actionSheet.checklist,
-              },
-            });
-          }}
-          className="flex flex-col gap-4"
-        >
-          <label className="flex flex-col gap-1.5 text-xs">
-            <span className="font-medium text-[#06281F]">Reason</span>
-            <select
-              value={actionReason}
-              onChange={(e) => setActionReason(e.target.value)}
-              className="min-h-[44px] rounded-lg border border-[#DEE5E1] px-3 text-sm text-[#06281F] bg-white"
-            >
-              {INFO_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1.5 text-xs">
-            <span className="font-medium text-[#06281F]">Message to owner</span>
-            <textarea
-              rows={3}
-              value={actionMessage}
-              onChange={(e) => setActionMessage(e.target.value)}
-              placeholder="Explain what needs to be updated or re-uploaded"
-              className="rounded-lg border border-[#DEE5E1] px-3 py-2.5 text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={decideMut.isPending}
-            className={`min-h-[44px] rounded-lg text-sm font-semibold text-white cursor-pointer disabled:opacity-60 ${
-              actionSheet?.mode === 'REJECT' ? 'bg-[#B42318]' : 'bg-[#006A62] hover:bg-[#005142]'
-            }`}
+        {actionSheet && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!actionReason.trim() || (actionReason === 'Other' && !actionMessage.trim())) {
+                toast.error('Please enter a reason before submitting.');
+                return;
+              }
+              decideMut.mutate({
+                id: actionSheet.id,
+                payload: {
+                  decision: actionSheet.mode,
+                  reason: actionReason,
+                  rejectionReason: actionMessage ? `${actionReason}: ${actionMessage}` : actionReason,
+                  message: actionMessage,
+                  checklist: actionSheet.checklist,
+                },
+              });
+            }}
+            className="flex flex-col gap-4"
           >
-            {actionSheet?.mode === 'REJECT' ? 'Confirm rejection' : 'Send request'}
-          </button>
-        </form>
+            <label className="flex flex-col gap-1.5 text-xs">
+              <span className="font-medium text-[#06281F]">Reason *</span>
+              <select
+                required
+                value={actionReason}
+                onChange={(e) => setActionReason(e.target.value)}
+                className="min-h-[44px] rounded-lg border border-[#DEE5E1] px-3 text-sm text-[#06281F] bg-white"
+              >
+                {INFO_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs">
+              <span className="font-medium text-[#06281F]">
+                Message to owner {actionReason === 'Other' ? '*' : '(recommended)'}
+              </span>
+              <textarea
+                rows={3}
+                required={actionReason === 'Other'}
+                value={actionMessage}
+                onChange={(e) => setActionMessage(e.target.value)}
+                placeholder="Explain what needs to be updated or re-uploaded"
+                className="rounded-lg border border-[#DEE5E1] px-3 py-2.5 text-sm text-[#06281F] focus:outline-none focus:border-[#006A62]"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={decideMut.isPending}
+              className={`min-h-[44px] rounded-lg text-sm font-semibold text-white cursor-pointer disabled:opacity-60 ${
+                actionSheet.mode === 'REJECT' ? 'bg-[#B42318]' : 'bg-[#006A62] hover:bg-[#005142]'
+              }`}
+            >
+              {actionSheet.mode === 'REJECT' ? 'Confirm rejection' : 'Send request'}
+            </button>
+          </form>
+        )}
       </AdminSheet>
 
       {/* Owner KYC Review Sheet */}
@@ -678,7 +959,10 @@ export function AdminTeamPage() {
         message="At least one active super admin is always required."
         confirmLabel="Confirm"
         destructive={statusTarget?.status === 'ACTIVE'}
-        onConfirm={() => updateMut.mutate({ id: statusTarget._id, payload: { status: statusTarget.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } })}
+        onConfirm={() => {
+          if (!statusTarget) return;
+          updateMut.mutate({ id: statusTarget._id, payload: { status: statusTarget.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } });
+        }}
       />
     </div>
   );
@@ -804,6 +1088,124 @@ export function AdminAuditLogsPage() {
   );
 }
 
+const SETTING_META = {
+  booking_hold_minutes: {
+    label: 'Hold time',
+    unit: 'hours',
+    type: 'hours_from_minutes',
+    helper: 'How long a bed stays held for a customer (stored internally in minutes).',
+  },
+  hold_rehold_cooldown_hours: {
+    label: 'Re-hold cooldown',
+    unit: 'hours',
+    type: 'number',
+    helper: 'Wait time before a customer can place a new hold after one expires or is cancelled.',
+  },
+  plan_free_period_months: {
+    label: 'Free period on paid plans',
+    unit: 'months',
+    type: 'number',
+    helper: 'Calendar months free for a newly subscribed hostel before billing begins.',
+  },
+  plan_autopay_required: {
+    label: 'Require AutoPay mandate',
+    type: 'boolean',
+    helper: 'Whether owners must set up AutoPay before their free period activates.',
+  },
+  allow_owner_contact_before_booking: {
+    label: 'Allow owner contact before hold',
+    type: 'boolean',
+    helper: 'Lets logged-in customers call or get directions to a hostel before holding a bed.',
+  },
+  max_upload_size_mb: {
+    label: 'Max upload size',
+    unit: 'MB',
+    type: 'number',
+    helper: 'Maximum file size allowed for hostel photos and private verification documents.',
+  },
+};
+
+function getSettingMeta(setting) {
+  if (!setting) return { label: '', type: 'text', unit: '', helper: '' };
+  if (SETTING_META[setting.key]) return SETTING_META[setting.key];
+  if (setting.key?.endsWith('_paise')) {
+    const base = setting.key.replace(/_paise$/, '').replace(/_/g, ' ');
+    return {
+      label: base.charAt(0).toUpperCase() + base.slice(1),
+      unit: '₹',
+      type: 'rupees_from_paise',
+      helper: setting.description || 'Amount displayed in rupees and stored safely in paise.',
+    };
+  }
+  if (typeof setting.value === 'boolean') {
+    const base = setting.key.replace(/_/g, ' ');
+    return {
+      label: base.charAt(0).toUpperCase() + base.slice(1),
+      type: 'boolean',
+      helper: setting.description || '',
+    };
+  }
+  const base = (setting.key || '').replace(/_/g, ' ');
+  return {
+    label: base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Setting',
+    type: 'text',
+    unit: '',
+    helper: setting.description || '',
+  };
+}
+
+function formatSettingDisplay(setting) {
+  const meta = getSettingMeta(setting);
+  if (meta.type === 'hours_from_minutes') {
+    const hrs = Number(setting.value || 0) / 60;
+    return `${Number.isInteger(hrs) ? hrs : hrs.toFixed(1)} hours`;
+  }
+  if (meta.type === 'rupees_from_paise') {
+    return formatINR(Number(setting.value || 0));
+  }
+  if (meta.type === 'boolean') {
+    return setting.value ? 'Yes' : 'No';
+  }
+  if (meta.unit) {
+    return `${setting.value} ${meta.unit}`;
+  }
+  if (typeof setting.value === 'object') {
+    return `${Array.isArray(setting.value) ? setting.value.length : 'Obj'} items`;
+  }
+  return String(setting.value);
+}
+
+function toDraftValue(setting) {
+  const meta = getSettingMeta(setting);
+  if (meta.type === 'hours_from_minutes') {
+    return String(Math.round((Number(setting.value || 0) / 60) * 100) / 100);
+  }
+  if (meta.type === 'rupees_from_paise') {
+    return String(Math.round((Number(setting.value || 0) / 100) * 100) / 100);
+  }
+  if (meta.type === 'boolean') {
+    return setting.value ? 'true' : 'false';
+  }
+  return typeof setting.value === 'object' ? JSON.stringify(setting.value) : String(setting.value);
+}
+
+function fromDraftValue(setting, draftValue) {
+  const meta = getSettingMeta(setting);
+  if (meta.type === 'hours_from_minutes') {
+    return Math.max(0, Math.round(Number(draftValue || 0) * 60));
+  }
+  if (meta.type === 'rupees_from_paise') {
+    return Math.max(0, Math.round(Number(draftValue || 0) * 100));
+  }
+  if (meta.type === 'boolean') {
+    return draftValue === 'true' || draftValue === true;
+  }
+  if (draftValue === 'true') return true;
+  if (draftValue === 'false') return false;
+  if (draftValue !== '' && !Number.isNaN(Number(draftValue))) return Number(draftValue);
+  return draftValue;
+}
+
 export function AdminSettingsPage() {
   const queryClient = useQueryClient();
   const q = useQuery({
@@ -835,7 +1237,8 @@ export function AdminSettingsPage() {
   const filtered = allItems.filter((s) => {
     if (!search.trim()) return true;
     const needle = search.toLowerCase();
-    return [s.key, s.description, s.category, String(s.value)].some((v) => String(v || '').toLowerCase().includes(needle));
+    const meta = getSettingMeta(s);
+    return [s.key, meta.label, meta.helper, s.description, s.category, String(s.value)].some((v) => String(v || '').toLowerCase().includes(needle));
   });
 
   const grouped = filtered.reduce((acc, s) => {
@@ -846,6 +1249,7 @@ export function AdminSettingsPage() {
   }, {});
 
   const parseVal = (raw) => (raw === 'true' ? true : raw === 'false' ? false : raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw);
+  const editMeta = getSettingMeta(editItem);
 
   return (
     <div className="space-y-4">
@@ -854,7 +1258,7 @@ export function AdminSettingsPage() {
           <h1 className="font-heading text-2xl font-semibold text-[#06281F] flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[#006A62]" /> Platform settings
           </h1>
-          <p className="text-xs text-[#52655F] mt-0.5">Reservations, cancellations, billing, privacy, and general platform rules.</p>
+          <p className="text-xs text-[#52655F] mt-0.5">Plain-English rules for hold durations, free plan periods, AutoPay, privacy, and operations.</p>
         </div>
         <button type="button" onClick={() => setAddOpen(true)} className="ml-auto min-h-[40px] px-4 rounded-full bg-[#006A62] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
           <Plus className="w-4 h-4" /> Add setting
@@ -874,34 +1278,81 @@ export function AdminSettingsPage() {
               <span className="text-[11px] text-[#52655F] tabular-nums">{list.length}</span>
             </div>
             <div className="divide-y divide-[#DEE5E1]">
-              {list.map((s) => (
-                <button
-                  key={s._id}
-                  type="button"
-                  onClick={() => setEditItem({ ...s, draftValue: typeof s.value === 'object' ? JSON.stringify(s.value) : String(s.value) })}
-                  className="w-full text-left px-4 py-3.5 hover:bg-[#F8FAF9] flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="font-mono text-xs font-semibold text-[#06281F] truncate">{s.key}</div>
-                    {s.description && <div className="text-xs text-[#52655F] truncate mt-0.5">{s.description}</div>}
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold shrink-0 max-w-[160px] truncate">
-                    {typeof s.value === 'object' ? `${Array.isArray(s.value) ? s.value.length : 'Obj'} items` : String(s.value)}
-                  </span>
-                </button>
-              ))}
+              {list.map((s) => {
+                const meta = getSettingMeta(s);
+                return (
+                  <button
+                    key={s._id}
+                    type="button"
+                    onClick={() => setEditItem({ ...s, draftValue: toDraftValue(s) })}
+                    className="w-full text-left px-4 py-3.5 hover:bg-[#F8FAF9] flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#06281F] truncate">{meta.label}</div>
+                      {(meta.helper || s.description) && (
+                        <div className="text-xs text-[#52655F] truncate mt-0.5">{meta.helper || s.description}</div>
+                      )}
+                      <div className="font-mono text-[10px] text-[#7A8F88] truncate mt-0.5">{s.key}</div>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-[#E6F7F2] text-[#006A62] text-xs font-semibold shrink-0 max-w-[180px] truncate">
+                      {formatSettingDisplay(s)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </section>
         ))}
       </div>
 
-      <AdminSheet open={Boolean(editItem)} onClose={() => setEditItem(null)} title="Edit setting" subtitle={editItem?.key || ''} maxWidth="max-w-md">
+      <AdminSheet open={Boolean(editItem)} onClose={() => setEditItem(null)} title={editMeta.label || 'Edit setting'} subtitle={editItem?.key || ''} maxWidth="max-w-md">
         {editItem && (
-          <form onSubmit={(e) => { e.preventDefault(); saveMut.mutate({ key: editItem.key, value: parseVal(editItem.draftValue), category: editItem.category || 'GENERAL', description: editItem.description || '' }); }} className="flex flex-col gap-3 text-xs">
-            <label className="block">
-              <span className="font-medium text-[#06281F]">New value</span>
-              <input required value={editItem.draftValue} onChange={(e) => setEditItem({ ...editItem, draftValue: e.target.value })} className="mt-1 w-full min-h-[44px] px-3 rounded-lg border border-[#DEE5E1] text-sm" />
-            </label>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveMut.mutate({
+                key: editItem.key,
+                value: fromDraftValue(editItem, editItem.draftValue),
+                category: editItem.category || 'GENERAL',
+                description: editItem.description || editMeta.helper || '',
+              });
+            }}
+            className="flex flex-col gap-3 text-xs"
+          >
+            {editMeta.helper && <p className="text-[#52655F] leading-relaxed">{editMeta.helper}</p>}
+            {editMeta.type === 'boolean' ? (
+              <div className="flex gap-2">
+                {[{ label: 'Yes', val: 'true' }, { label: 'No', val: 'false' }].map((opt) => (
+                  <button
+                    key={opt.val}
+                    type="button"
+                    onClick={() => setEditItem({ ...editItem, draftValue: opt.val })}
+                    className={`flex-1 min-h-[44px] rounded-xl text-sm font-semibold border cursor-pointer ${
+                      editItem.draftValue === opt.val
+                        ? 'bg-[#006A62] text-white border-[#006A62]'
+                        : 'bg-white text-[#06281F] border-[#DEE5E1]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <label className="block">
+                <span className="font-medium text-[#06281F]">
+                  New value{editMeta.unit ? ` (${editMeta.unit})` : ''}
+                </span>
+                <input
+                  required
+                  type={editMeta.type === 'hours_from_minutes' || editMeta.type === 'rupees_from_paise' || editMeta.type === 'number' ? 'number' : 'text'}
+                  step={editMeta.type === 'hours_from_minutes' || editMeta.type === 'rupees_from_paise' ? 'any' : undefined}
+                  min={editMeta.type === 'hours_from_minutes' || editMeta.type === 'rupees_from_paise' || editMeta.type === 'number' ? 0 : undefined}
+                  value={editItem.draftValue}
+                  onChange={(e) => setEditItem({ ...editItem, draftValue: e.target.value })}
+                  className="mt-1 w-full min-h-[44px] px-3 rounded-lg border border-[#DEE5E1] text-sm"
+                />
+              </label>
+            )}
             <button type="submit" disabled={saveMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
               Save &amp; audit
             </button>
@@ -914,7 +1365,7 @@ export function AdminSettingsPage() {
           <input required placeholder="Setting key (snake_case)" value={newKey} onChange={(e) => setNewKey(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] font-mono" />
           <input required placeholder="Value" value={newValue} onChange={(e) => setNewValue(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1]" />
           <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="min-h-[42px] px-3 rounded-lg border border-[#DEE5E1] bg-white">
-            {['GENERAL', 'BOOKING', 'COMMISSION', 'PAYMENT', 'FOOD', 'PRIVACY'].map((c) => <option key={c} value={c}>{c}</option>)}
+            {['GENERAL', 'BOOKING', 'SUBSCRIPTION', 'PAYMENT', 'FOOD', 'PRIVACY'].map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <button type="submit" disabled={saveMut.isPending} className="min-h-[44px] rounded-lg bg-[#006A62] text-white text-sm font-semibold cursor-pointer">
             Save setting
@@ -1089,7 +1540,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
   const describeRow = (r) => {
     if (resource === 'customers') {
       return {
-        avatar: (r.fullName || 'US').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.fullName, 'US'),
         primary: r.fullName || 'Customer',
         primarySub: `Referral: ${r.referralCode || 'HZUSER'}`,
         secondary: r.email || '—',
@@ -1101,7 +1552,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     }
     if (resource === 'owners') {
       return {
-        avatar: (r.name || 'CL').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.name, 'CL'),
         primary: r.name || 'Client Org',
         primarySub: r.legalName || r.city || 'Owner Organization',
         secondary: r.ownerUser?.fullName || 'Owner Contact',
@@ -1114,7 +1565,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     if (resource === 'residents') {
       const name = r.resident?.fullName || r.fullName || 'Resident';
       return {
-        avatar: name.slice(0, 2).toUpperCase(),
+        avatar: getInitials(name, 'RS'),
         primary: name,
         primarySub: r.stayNumber || r.residentCode || 'RESIDENT',
         secondary: r.property?.name || 'Property',
@@ -1126,7 +1577,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     }
     if (resource === 'properties') {
       return {
-        avatar: (r.name || 'PR').slice(0, 2).toUpperCase(),
+        avatar: getInitials(r.name, 'PR'),
         primary: r.name,
         primarySub: `${r.locality || ''}, ${r.city || ''} • ${r.propertyType || 'HOSTEL'}`,
         secondary: r.organization?.name || 'Owner Org',
@@ -1139,7 +1590,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
     if (resource === 'bookings') {
       const guest = r.residentDetails?.fullName || r.customer?.fullName || 'Guest';
       return {
-        avatar: guest.slice(0, 2).toUpperCase(),
+        avatar: getInitials(guest, 'BK'),
         primary: r.bookingNumber || r._id,
         primarySub: `${guest} • ${r.residentDetails?.phone || ''}`,
         secondary: r.property?.name || 'Property',
@@ -1181,7 +1632,7 @@ export function AdminResourceExplorerPage({ resource, title }) {
       r.pricing?.monthlyRentPaise;
     const statusVal = r.status || r.verificationStatus || r.moderationStatus || (r.isActive ? 'ACTIVE' : 'RECORDED');
     return {
-      avatar: String(titleText || 'HZ').slice(0, 2).toUpperCase(),
+      avatar: getInitials(titleText, 'HZ'),
       primary: titleText,
       primarySub: r.code || r.category || r.billingCycle || r.actorEmail || '',
       secondary: subText || '—',

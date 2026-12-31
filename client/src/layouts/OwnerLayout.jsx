@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   AlertCircle,
   ArrowLeftRight,
-  BarChart3,
   BedDouble,
   Bell,
   Building2,
@@ -11,15 +10,14 @@ import {
   CalendarCheck2,
   Check,
   ChevronDown,
+  ChevronRight,
   CreditCard,
   FileSpreadsheet,
   Headphones,
   HelpCircle,
   Home,
   IndianRupee,
-  KeyRound,
   Landmark,
-  Layers,
   LayoutGrid,
   LogOut,
   Megaphone,
@@ -46,6 +44,7 @@ import { ownerService } from '../services/owner.service';
 import PortalTopHeader from '../components/common/PortalTopHeader';
 import PortalWaveFooter from '../components/common/PortalWaveFooter';
 import PortalSidebarPanel from '../components/navigation/PortalSidebarPanel';
+import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import OwnerStitchDrawer from '../components/navigation/OwnerStitchDrawer';
 import { OwnerConfirmDialog, OwnerSheet } from '../components/owner/OwnerStitchUI';
 
@@ -58,77 +57,74 @@ const OWNER_SECTIONS = [
       { to: '/owner/inventory', label: 'Rooms & beds', icon: BedDouble, color: 'text-[#008B80]' },
       {
         to: '/owner/bookings',
-        label: 'Booking requests',
+        label: 'Holds',
         icon: CalendarCheck2,
         color: 'text-[#008B80]',
+        feature: 'requestHold',
         badgeKey: 'pendingBookings',
       },
-      { to: '/owner/check-ins', label: 'Check-in desk', icon: UserCheck, color: 'text-[#008B80]' },
-      { to: '/owner/residents', label: 'Active residents', icon: Users, color: 'text-[#008B80]' },
+      { to: '/owner/check-ins', label: 'Check-in desk', icon: UserCheck, color: 'text-[#008B80]', feature: 'requestHold' },
+      { to: '/owner/residents', label: 'Active residents', icon: Users, color: 'text-[#008B80]', feature: 'residents' },
       {
         to: '/owner/checkouts',
         label: 'Checkout notices',
         icon: LogOut,
         color: 'text-[#008B80]',
+        feature: 'residents',
         badgeKey: 'upcomingCheckouts',
       },
-      { to: '/owner/brands', label: 'Brands', icon: Layers, color: 'text-[#008B80]' },
     ],
   },
   {
     title: 'Money',
     items: [
-      { to: '/owner/finance', label: 'Finance overview', icon: Landmark, color: 'text-[#008B80]' },
+      { to: '/owner/finance', label: 'Finance overview', icon: Landmark, color: 'text-[#008B80]', feature: 'rent' },
       {
         to: '/owner/rent',
         label: 'Rent & dues',
         icon: Wallet,
         color: 'text-[#008B80]',
+        feature: 'rent',
         badgeKey: 'overdueRent',
       },
-      { to: '/owner/dues', label: 'Pending dues', icon: AlertCircle, color: 'text-[#008B80]' },
-      { to: '/owner/deposits', label: 'Security deposits', icon: ShieldCheck, color: 'text-[#008B80]' },
-      { to: '/owner/payments', label: 'Payments history', icon: ReceiptText, color: 'text-[#008B80]' },
-      { to: '/owner/expenses', label: 'Expenses', icon: IndianRupee, color: 'text-[#008B80]' },
-      { to: '/owner/commissions', label: 'Commissions', icon: BarChart3, color: 'text-[#008B80]' },
+      { to: '/owner/dues', label: 'Pending dues', icon: AlertCircle, color: 'text-[#008B80]', feature: 'rent' },
+      { to: '/owner/deposits', label: 'Security deposits', icon: ShieldCheck, color: 'text-[#008B80]', feature: 'rent' },
+      { to: '/owner/payments', label: 'Payments history', icon: ReceiptText, color: 'text-[#008B80]', feature: 'rent' },
+      { to: '/owner/expenses', label: 'Expenses', icon: IndianRupee, color: 'text-[#008B80]', feature: 'expenses' },
     ],
   },
   {
     title: 'Resident experience',
-    sectionPill: 'Diamond',
+    sectionPill: 'Elite',
     items: [
-      { to: '/owner/food', label: 'Food menu & RSVP', icon: Utensils, color: 'text-[#008B80]' },
-      { to: '/owner/property-services', label: 'Wi-Fi & services', icon: Wifi, color: 'text-[#008B80]' },
-      { to: '/owner/announcements', label: 'Announcements', icon: Megaphone, color: 'text-[#008B80]' },
+      { to: '/owner/food', label: 'Food menu & RSVP', icon: Utensils, color: 'text-[#008B80]', feature: 'food' },
+      { to: '/owner/property-services', label: 'Wi-Fi & services', icon: Wifi, color: 'text-[#008B80]', feature: 'wifi' },
+      { to: '/owner/announcements', label: 'Announcements', icon: Megaphone, color: 'text-[#008B80]', feature: 'announcements' },
       {
         to: '/owner/complaints',
         label: 'Complaints & maintenance',
         icon: MessageSquareWarning,
         color: 'text-[#008B80]',
+        feature: 'complaints',
         badgeKey: 'openComplaints',
       },
-      { to: '/owner/community', label: 'Community chat', icon: MessageSquare, color: 'text-[#008B80]' },
+      { to: '/owner/community', label: 'Community chat', icon: MessageSquare, color: 'text-[#008B80]', feature: 'communityChannel' },
     ],
   },
   {
     title: 'Grow your listing',
     items: [
+      { to: '/owner/leads', label: 'Leads', icon: Users, color: 'text-[#008B80]', feature: 'leads' },
+      { to: '/owner/vacancy', label: 'Vacant beds', icon: TrendingUp, color: 'text-[#008B80]', feature: 'floorBedVacancy' },
       { to: '/owner/offers', label: 'Offers & promotions', icon: Tag, color: 'text-[#008B80]' },
-      { to: '/owner/vacancy', label: 'Vacant beds & leads', icon: TrendingUp, color: 'text-[#008B80]' },
-    ],
-  },
-  {
-    title: 'Team',
-    items: [
-      { to: '/owner/staff', label: 'Staff & attendance', icon: Users, color: 'text-[#008B80]' },
-      { to: '/owner/roles', label: 'Staff roles & access', icon: KeyRound, color: 'text-[#008B80]' },
     ],
   },
   {
     title: 'Account',
     items: [
+      { to: '/owner/notifications', label: 'Notifications', icon: Bell, color: 'text-[#008B80]' },
       { to: '/owner/subscription', label: 'Subscription plans', icon: CreditCard, color: 'text-[#008B80]' },
-      { to: '/owner/reports', label: 'Reports & downloads', icon: FileSpreadsheet, color: 'text-[#008B80]' },
+      { to: '/owner/reports', label: 'Reports & downloads', icon: FileSpreadsheet, color: 'text-[#008B80]', feature: 'reports' },
       { to: '/owner/settings', label: 'Settings', icon: Settings, color: 'text-[#008B80]' },
       { to: '/help', label: 'Help & support', icon: HelpCircle, color: 'text-[#008B80]' },
     ],
@@ -145,7 +141,9 @@ function resolveOwnerMobileTitle(pathname) {
   ) {
     return 'Beds';
   }
-  if (pathname.startsWith('/owner/bookings')) return 'Bookings';
+  if (pathname.startsWith('/owner/leads')) return 'Leads';
+  if (pathname.startsWith('/owner/notifications')) return 'Notifications';
+  if (pathname.startsWith('/owner/bookings')) return 'Holds';
   if (pathname.startsWith('/owner/check-ins')) return 'Check-in desk';
   if (pathname.startsWith('/owner/checkouts')) return 'Checkouts';
   if (pathname.startsWith('/owner/residents')) return 'Residents';
@@ -165,7 +163,7 @@ function resolveOwnerMobileTitle(pathname) {
   if (pathname.startsWith('/owner/roles')) return 'Roles & access';
   if (pathname.startsWith('/owner/offers')) return 'Offers';
   if (pathname.startsWith('/owner/reports')) return 'Reports';
-  if (pathname.startsWith('/owner/subscription') || pathname.startsWith('/owner/commissions')) return 'Plans';
+  if (pathname.startsWith('/owner/subscription')) return 'Plans';
   if (pathname.startsWith('/owner/settings')) return 'Settings';
   return 'Home';
 }
@@ -272,10 +270,18 @@ export default function OwnerLayout() {
   });
 
   const subQuery = useQuery({
-    queryKey: ['owner', 'subscription', activeOrganizationId],
-    queryFn: ownerService.getSubscriptionAndCommissions,
+    queryKey: ['owner', 'subscription', activeOrganizationId, activePropertyId],
+    queryFn: () => ownerService.getSubscriptionAndCommissions(activePropertyId),
     enabled: Boolean(activeOrganizationId),
     staleTime: 60000,
+    retry: false,
+  });
+
+  const notifQuery = useQuery({
+    queryKey: ['owner', 'notifications', activeOrganizationId, 'ALL'],
+    queryFn: () => ownerService.listNotifications({ type: 'ALL' }),
+    enabled: Boolean(activeOrganizationId),
+    staleTime: 30000,
     retry: false,
   });
 
@@ -298,7 +304,7 @@ export default function OwnerLayout() {
     user?.roles?.some((r) => r === 'SUPER_ADMIN' || r.startsWith('PLATFORM_'));
 
   const summary = dashQuery.data?.summary || {};
-  const unreadAlerts = (summary.pendingBookings ?? 0) + (summary.openComplaints ?? 0);
+  const unreadAlerts = notifQuery.data?.unreadCount ?? 0;
 
   const badges = {
     ...(summary.pendingBookings > 0
@@ -316,14 +322,46 @@ export default function OwnerLayout() {
   };
 
   const activeSub = subQuery.data?.currentSubscription;
+  const activeEntitlements = activeSub?.plan?.entitlements || null;
+  const nextPlanCode = activeSub?.nextPlanCode || null;
+  const filteredOwnerSections = OWNER_SECTIONS.map((sec) => ({
+    ...sec,
+    items: sec.items.filter((item) => {
+      if (!item.feature) return true;
+      if (!activeEntitlements) return true;
+      return Boolean(activeEntitlements[item.feature]);
+    }),
+  })).filter((sec) => sec.items.length > 0);
+
   const subscriptionPlanName = activeSub?.plan?.name
     ? `${activeSub.plan.name} plan`
-    : 'Owner plan';
-  const subscriptionMeta = activeSub?.currentPeriodEnd
-    ? `${activeSub.status === 'TRIAL' ? 'Trial until' : 'Active until'} ${new Date(
-        activeSub.currentPeriodEnd
-      ).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
-    : 'Manage plan limits & billing';
+    : 'Start plan';
+  const subscriptionMeta = activeSub?.freePeriodEndsAt
+    ? `Free until ${new Date(activeSub.freePeriodEndsAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
+    : activeSub?.currentPeriodEnd
+      ? `${activeSub.status === 'TRIAL' ? 'Trial until' : 'Active until'} ${new Date(
+          activeSub.currentPeriodEnd
+        ).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
+      : 'Free forever · Upgrade anytime';
+
+  const upgradeBanner = nextPlanCode ? (
+    <Link
+      to="/owner/subscription"
+      className="block rounded-2xl bg-[#06281F] text-white p-3.5 hover:opacity-95 transition"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#02D8B4]">
+            Unlock more tools
+          </div>
+          <div className="font-heading text-sm font-semibold truncate">
+            Upgrade to {nextPlanCode.charAt(0) + nextPlanCode.slice(1).toLowerCase()}
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-[#02D8B4] shrink-0" />
+      </div>
+    </Link>
+  ) : null;
 
   const activeOrgObj = memberships.find(
     (m) => (m.organization?._id || m.organization) === activeOrganizationId
@@ -408,19 +446,22 @@ export default function OwnerLayout() {
             </h1>
           </div>
 
-          <Link
-            to={(summary.pendingBookings ?? 0) > 0 ? '/owner/bookings' : '/owner/complaints'}
-            aria-label={unreadAlerts > 0 ? 'Notifications, unread alerts available' : 'Notifications'}
-            className="relative w-11 h-11 rounded-full bg-[#153D32] border border-[#31574B] inline-flex items-center justify-center text-white hover:opacity-90 transition-opacity shrink-0"
-          >
-            <Bell className="w-5 h-5" strokeWidth={2} />
-            {unreadAlerts > 0 && (
-              <span
-                className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#02D8B4]"
-                aria-hidden="true"
-              />
-            )}
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <LanguageSwitcher theme="dark" compact />
+            <Link
+              to="/owner/notifications"
+              aria-label={unreadAlerts > 0 ? 'Notifications, unread alerts available' : 'Notifications'}
+              className="relative w-11 h-11 rounded-full bg-[#153D32] border border-[#31574B] inline-flex items-center justify-center text-white hover:opacity-90 transition-opacity shrink-0"
+            >
+              <Bell className="w-5 h-5" strokeWidth={2} />
+              {unreadAlerts > 0 && (
+                <span
+                  className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#02D8B4]"
+                  aria-hidden="true"
+                />
+              )}
+            </Link>
+          </div>
         </div>
 
         {/* Row 2: Greeting + Date pill (Dashboard only per OW-DASH-01) */}
@@ -484,8 +525,8 @@ export default function OwnerLayout() {
           { to: '/owner/dashboard', label: 'Dashboard', exact: true },
           { to: '/owner/properties', label: 'Properties' },
           { to: '/owner/inventory', label: 'Beds' },
-          { to: '/owner/bookings', label: 'Bookings' },
-          { to: '/owner/rent', label: 'Rent' },
+          { to: '/owner/bookings', label: 'Holds' },
+          { to: '/owner/leads', label: 'Leads' },
         ]}
         rightSlot={
           <>
@@ -518,7 +559,7 @@ export default function OwnerLayout() {
         profileTo="/owner/settings"
         profileSublabel="Owner Portal"
         loginTo="/owner/login"
-        notificationsTo="/owner/complaints"
+        notificationsTo="/owner/notifications"
         unreadCount={unreadAlerts}
       />
 
@@ -536,7 +577,8 @@ export default function OwnerLayout() {
             { label: 'Total Beds', value: totalBeds, color: 'text-[#008B80]' },
           ]}
           portalSwitches={desktopPortalSwitches}
-          sections={OWNER_SECTIONS}
+          extraBanner={upgradeBanner}
+          sections={filteredOwnerSections}
           onLogout={() => setDesktopLogoutOpen(true)}
         />
 
@@ -555,7 +597,7 @@ export default function OwnerLayout() {
               { to: '/owner/dashboard', label: 'Analytics Dashboard' },
               { to: '/owner/properties', label: 'Properties & Policies' },
               { to: '/owner/inventory', label: 'Rooms & Bed Inventory' },
-              { to: '/owner/bookings', label: 'Bookings & Residents' },
+              { to: '/owner/bookings', label: 'Holds & Residents' },
             ],
           },
           {
@@ -571,7 +613,7 @@ export default function OwnerLayout() {
             heading: 'Ecosystem & Support',
             links: [
               { to: '/', label: 'Customer Marketplace' },
-              { to: '/owner/offers', label: 'Offers & Coupons' },
+              { to: '/owner/offers', label: 'Hostel Offers' },
               { to: '/help', label: 'Owner Help & FAQ' },
               { to: '/terms', label: 'Terms & Privacy' },
             ],
@@ -592,9 +634,10 @@ export default function OwnerLayout() {
         onSelectProperty={setActivePropertyId}
         subscriptionPlanName={subscriptionPlanName}
         subscriptionMeta={subscriptionMeta}
+        nextPlanCode={nextPlanCode}
         badges={badges}
         portalSwitches={drawerPortalSwitches}
-        sections={OWNER_SECTIONS}
+        sections={filteredOwnerSections}
         onLogout={handleLogout}
       />
 
@@ -703,7 +746,7 @@ export default function OwnerLayout() {
         className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pointer-events-none"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-2 py-1.5 shadow-lg flex items-center justify-between gap-1">
+        <div className="pointer-events-auto max-w-md mx-auto bg-[#06281F] border border-[#16362C] rounded-full px-1.5 py-1.5 shadow-lg flex items-center justify-between gap-0.5">
           {OWNER_BOTTOM_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = tab.match(location.pathname);
@@ -714,7 +757,7 @@ export default function OwnerLayout() {
                   key={tab.to}
                   to={tab.to}
                   aria-current="page"
-                  className="inline-flex items-center justify-center gap-1.5 min-w-[92px] px-3.5 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-xs transition-all shrink-0"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-full bg-[#02D8B4] text-[#06281F] font-heading font-semibold text-[11px] transition-all shrink-0 whitespace-nowrap"
                 >
                   <Icon className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                   <span className="leading-none">{tab.label}</span>
@@ -726,10 +769,10 @@ export default function OwnerLayout() {
               <NavLink
                 key={tab.to}
                 to={tab.to}
-                className="flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
+                className="flex-1 flex flex-col items-center justify-center py-1 px-0.5 rounded-full text-white/85 hover:text-[#02D8B4] hover:bg-[#02D8B4]/10 transition-colors min-w-0"
               >
                 <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-                <span className="text-[10px] font-medium leading-tight mt-0.5 truncate max-w-full">
+                <span className="text-[9.5px] font-medium leading-tight tracking-tight mt-0.5 whitespace-nowrap">
                   {tab.label}
                 </span>
               </NavLink>

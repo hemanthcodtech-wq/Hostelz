@@ -11,6 +11,11 @@ export const ownerService = {
   listProperties: async () => (await api.get('/owner/properties')).data.data,
   createProperty: async (payload) => (await api.post('/owner/properties', payload)).data.data,
   updateProperty: async (id, payload) => (await api.patch(`/owner/properties/${id}`, payload)).data.data,
+  deleteProperty: async (id) => (await api.delete(`/owner/properties/${id}`)).data.data,
+  requestPropertyMobileOtp: async (id, phone) =>
+    (await api.post(`/owner/properties/${id}/verify-mobile/request`, { phone })).data.data,
+  confirmPropertyMobileOtp: async (id, payload) =>
+    (await api.post(`/owner/properties/${id}/verify-mobile/confirm`, payload)).data.data,
   updatePropertyServices: async (id, payload) =>
     (await api.patch(`/owner/properties/${id}/services`, payload)).data.data,
   submitVerification: async (id, payload) => (await api.post(`/owner/properties/${id}/verify`, payload)).data.data,
@@ -18,6 +23,7 @@ export const ownerService = {
   createBuilding: async (propertyId, payload) => (await api.post(`/buildings/${propertyId}`, payload)).data.data,
   createFloor: async (propertyId, payload) => (await api.post(`/floors/${propertyId}`, payload)).data.data,
   createRoom: async (propertyId, payload) => (await api.post(`/rooms/${propertyId}`, payload)).data.data,
+  bulkCreateRooms: async (propertyId, payload) => (await api.post(`/rooms/${propertyId}/bulk`, payload)).data.data,
   updateRoom: async (roomId, payload) => (await api.patch(`/rooms/${roomId}`, payload)).data.data,
   updateBed: async (bedId, payload) => (await api.patch(`/beds/${bedId}`, payload)).data.data,
   listBookings: async (params) => (await api.get('/owner/bookings', { params })).data.data,
@@ -45,6 +51,10 @@ export const ownerService = {
   getCommunityOverview: async () => (await api.get('/owner/community')).data.data,
   postCommunityAnnouncement: async (payload) =>
     (await api.post('/owner/community/message', payload)).data.data,
+  togglePinCommunityMessage: async (messageId, isPinned) =>
+    (await api.patch(`/owner/community/messages/${messageId}/pin`, { isPinned })).data.data,
+  removeCommunityMessage: async (messageId) =>
+    (await api.delete(`/owner/community/messages/${messageId}`)).data.data,
   decideCommunityReport: async (reportId, payload) =>
     (await api.patch(`/owner/community/reports/${reportId}`, payload)).data.data,
   getFoodDashboard: async (date) => (await api.get('/owner/food', { params: date ? { date } : {} })).data.data,
@@ -78,8 +88,21 @@ export const ownerService = {
   getSettings: async (propertyId) =>
     (await api.get('/owner/settings', { params: propertyId ? { propertyId } : {} })).data.data,
   updateSettings: async (payload) => (await api.patch('/owner/settings', payload)).data.data,
-  getSubscriptionAndCommissions: async () => (await api.get('/subscriptions')).data.data,
+  getSubscriptionAndCommissions: async (propertyId) =>
+    (await api.get('/subscriptions', { params: propertyId ? { propertyId } : {} })).data.data,
   changeSubscriptionPlan: async (payload) => (await api.post('/subscriptions/change', payload)).data.data,
+  verifySubscriptionAutoPay: async (subscriptionId, payload) =>
+    (await api.post(`/subscriptions/${subscriptionId}/verify-autopay`, payload)).data.data,
+  cancelSubscriptionAutoPay: async (subscriptionId) =>
+    (await api.post(`/subscriptions/${subscriptionId}/cancel-autopay`)).data.data,
+  listLeads: async (params) => (await api.get('/owner/leads', { params })).data.data,
+  updateLead: async (leadId, payload) => (await api.patch(`/owner/leads/${leadId}`, payload)).data.data,
+  listNotifications: async (params) => (await api.get('/owner/notifications', { params })).data.data,
+  markNotificationRead: async (id) => (await api.patch(`/owner/notifications/${id}/read`)).data.data,
+  listHolds: async (params) => (await api.get('/owner/holds', { params })).data.data,
+  cancelHold: async (holdId, payload) => (await api.post(`/owner/holds/${holdId}/cancel`, payload)).data.data,
+  extendHold: async (holdId, payload) => (await api.post(`/owner/holds/${holdId}/extend`, payload)).data.data,
+  markHoldJoined: async (holdId) => (await api.post(`/owner/holds/${holdId}/mark-joined`)).data.data,
   getExportUrl: (reportType, format = 'csv', extraQuery = '') =>
     appEnv.standaloneDemo
       ? buildStandaloneCsvUrl('owner', reportType)

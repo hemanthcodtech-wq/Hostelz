@@ -49,18 +49,48 @@ export const ROLE_PERMISSIONS = {
     'admin:bookings',
     'admin:plans',
     'admin:subscriptions',
-    'admin:commissions',
-    'admin:settlements',
+    'admin:expenses',
     'admin:catalog',
+    'admin:content',
     'admin:support',
+    'admin:moderation',
     'admin:reports',
     'admin:audit',
+    'admin:leads',
   ],
   [ROLES.PLATFORM_SALES]: ['admin:overview', 'admin:owners', 'admin:leads', 'admin:plans'],
-  [ROLES.PLATFORM_ONBOARDING]: ['admin:overview', 'admin:owners', 'admin:properties', 'admin:verifications'],
-  [ROLES.PLATFORM_OPERATIONS]: ['admin:overview', 'admin:properties', 'admin:verifications', 'admin:bookings', 'admin:reviews', 'admin:support'],
-  [ROLES.PLATFORM_SUPPORT]: ['admin:overview', 'admin:bookings', 'admin:support', 'admin:reviews', 'admin:customers'],
-  [ROLES.PLATFORM_FINANCE]: ['admin:overview', 'admin:subscriptions', 'admin:commissions', 'admin:settlements', 'admin:transactions', 'admin:refunds', 'admin:reports'],
+  [ROLES.PLATFORM_ONBOARDING]: [
+    'admin:overview',
+    'admin:owners',
+    'admin:properties',
+    'admin:verifications',
+    'admin:leads',
+  ],
+  [ROLES.PLATFORM_OPERATIONS]: [
+    'admin:overview',
+    'admin:properties',
+    'admin:verifications',
+    'admin:bookings',
+    'admin:reviews',
+    'admin:support',
+    'admin:moderation',
+  ],
+  [ROLES.PLATFORM_SUPPORT]: [
+    'admin:overview',
+    'admin:bookings',
+    'admin:support',
+    'admin:reviews',
+    'admin:customers',
+    'admin:moderation',
+  ],
+  [ROLES.PLATFORM_FINANCE]: [
+    'admin:overview',
+    'admin:plans',
+    'admin:subscriptions',
+    'admin:expenses',
+    'admin:transactions',
+    'admin:reports',
+  ],
 
   [ROLES.OWNER]: ['owner:*'],
   [ROLES.PROPERTY_MANAGER]: [
@@ -156,7 +186,17 @@ export const EXPENSE_CATEGORIES = [
 ];
 
 export const PROPERTY_TYPES = ['HOSTEL', 'PG', 'CO_LIVING', 'LONG_STAY'];
+export const ALLOWED_NEW_PROPERTY_TYPES = ['HOSTEL', 'PG', 'CO_LIVING'];
 export const GENDER_ELIGIBILITY = ['BOYS', 'GIRLS', 'UNISEX'];
-export const SHARING_TYPES = ['SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD', 'MULTI'];
+export const SHARING_TYPES = ['SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD', 'FIVE', 'SIX', 'EIGHT_PLUS', 'MULTI'];
 export const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'SNACKS', 'DINNER'];
 export const RSVP_STATUS = ['YES', 'NO', 'MAYBE'];
+export const REQUIRED_VERIFICATION_CHECKLIST = Object.freeze([
+  'Property photos match listing',
+  'Ownership or lease proof verified',
+  'Owner ID proof verified',
+  'Address and map pin verified',
+  'Hostel mobile OTP verified',
+  'Bed counts and sharing rents verified',
+  'Site visit completed',
+]);

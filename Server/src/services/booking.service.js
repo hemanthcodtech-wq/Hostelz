@@ -24,6 +24,7 @@ import { syncPropertyBedCounts } from '../repositories/property.repository.js';
 import { emitToInventory, emitToOrganization, emitToUser } from '../config/socket.js';
 import { notifyUser, notifyUsers } from './notification.service.js';
 import { recordAudit } from './audit.service.js';
+import { getEffectivePropertySubscription } from '../middleware/subscription.middleware.js';
 
 async function computeCouponDiscount({ couponCode, userId, propertyId, organizationId, basePaise, session }) {
   if (!couponCode) return { discountPaise: 0, coupon: null };
@@ -97,7 +98,7 @@ export async function createBookingRequest(user, payload, req) {
   }
 
   const platformConfig = await getPlatformConfigMap();
-  const holdMinutes = platformConfig.bookingHoldMinutes || 15;
+  const holdMinutes = platformConfig.bookingHoldMinutes || 180;
   const now = new Date();
   const holdExpiresAt = new Date(now.getTime() + holdMinutes * 60 * 1000);
 
@@ -711,47 +712,25 @@ export async function checkInBookingToActiveStay({ organizationId, bookingId, ac
       { session }
     );
 
-    // Marketplace commission on first-month rent ONLY (never recurring monthly rent)
-    if (booking.source === 'MARKETPLACE') {
-      const existingComm = await Commission.findOne({ booking: booking._id }).session(session);
-      if (!existingComm) {
-        const rate = platformConfig.commissionRatePercent;
-        const basePaise = booking.pricing.monthlyRentPaise;
-        const commPaise = Math.round((basePaise * rate) / 100);
-        await Commission.create(
-          [
-            {
-              commissionNumber: generateReference('COM'),
-              organization: organizationId,
-              property: booking.property,
-              booking: booking._id,
-              stay: stay._id,
-              attributionSource: 'MARKETPLACE',
-              commissionTrigger: platformConfig.commissionTrigger,
-              baseAmountPaise: basePaise,
-              commissionRatePercent: rate,
-              commissionAmountPaise: commPaise,
-              netCommissionPaise: commPaise,
-              isRecurringRentExempt: platformConfig.commissionRecurringExempt,
-              status: 'PENDING',
-            },
-          ],
-          { session }
-        );
-      }
-    }
+    // Stage 3 / Prompt 9: Marketplace commission calculations are discontinued.
+    // Historical Commission documents are preserved for reference only.
 
     await syncPropertyBedCounts(booking.property, session);
   });
   await session.endSession();
+
+  const staySub = await getEffectivePropertySubscription(organizationId, stayDoc.property);
+  const myStayActivated = Boolean(staySub?.plan?.entitlements?.myStay);
 
   await notifyUser({
     userId: stayDoc.user,
     organizationId,
     propertyId: stayDoc.property,
     type: 'BOOKING',
-    title: 'Welcome! My Stay Activated',
-    message: `You are checked in (${stayDoc.stayNumber}). Open My Stay to view Wi-Fi credentials, food menu, and rent details.`,
+    title: myStayActivated ? 'Welcome! My Stay Activated' : 'Check-In Confirmed',
+    message: myStayActivated
+      ? `You are checked in (${stayDoc.stayNumber}). Open My Stay to view Wi-Fi credentials, food menu, and community updates.`
+      : `You are checked in (${stayDoc.stayNumber}). View your stay summary anytime in My Stay.`,
     actionUrl: '/my-stay',
   });
 
@@ -768,7 +747,7 @@ export async function checkInBookingToActiveStay({ organizationId, bookingId, ac
     resourceId: stayDoc._id,
   });
 
-  return { stay: stayDoc, resident: residentDoc };
+  return { stay: stayDoc, resident: residentDoc, myStayActivated };
 }
 
 export async function releaseExpiredBookingHolds() {
@@ -782,6 +761,7 @@ export async function releaseExpiredBookingHolds() {
 
   let releasedCount = 0;
   for (const hold of expiredHolds) {
+    let didExpire = false;
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -798,13 +778,55 @@ export async function releaseExpiredBookingHolds() {
           { $set: { status: BED_STATUS.AVAILABLE, currentBooking: null, holdExpiresAt: null } },
           { session }
         );
-        await BookingHold.findByIdAndUpdate(hold._id, { $set: { status: 'EXPIRED' } }, { session });
+        const holdUpdated = await BookingHold.findOneAndUpdate(
+          { _id: hold._id, status: 'ACTIVE' },
+          { $set: { status: 'EXPIRED' } },
+          { session }
+        );
         await InventoryLock.updateMany({ booking: hold.booking, active: true }, { $set: { active: false } }, { session });
         await syncPropertyBedCounts(hold.property, session);
-        releasedCount += 1;
+        if (holdUpdated) {
+          didExpire = true;
+          releasedCount += 1;
+        }
       });
     } finally {
       await session.endSession();
+    }
+
+    if (didExpire) {
+      await notifyUser({
+        userId: hold.user,
+        organizationId: hold.organization,
+        propertyId: hold.property,
+        type: 'HOLD',
+        title: 'Your Bed Hold Expired',
+        message: `Your hold ${hold.holdNumber || ''} has expired and the bed is vacant again.`,
+        actionUrl: '/bookings',
+        metadata: { holdId: String(hold._id) },
+      });
+
+      const ownerMembers = await OrganizationMembership.find({
+        organization: hold.organization,
+        status: 'ACTIVE',
+        role: { $in: [ROLES.OWNER, ROLES.PROPERTY_MANAGER, ROLES.WARDEN] },
+      })
+        .select('user')
+        .lean();
+      await notifyUsers(
+        ownerMembers.map((m) => m.user),
+        {
+          organizationId: hold.organization,
+          propertyId: hold.property,
+          type: 'HOLD',
+          title: 'Bed Hold Expired',
+          message: `Hold ${hold.holdNumber || ''} expired. The bed is now available again.`,
+          actionUrl: '/owner/bookings',
+          metadata: { holdId: String(hold._id) },
+        }
+      );
+
+      emitToInventory(String(hold.property), 'inventory:updated', { propertyId: String(hold.property) });
     }
   }
 

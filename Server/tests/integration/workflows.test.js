@@ -26,14 +26,31 @@ import Commission from '../../src/models/Commission.js';
 import { finalizeCapturedPayment } from '../../src/services/payment.service.js';
 import { releaseExpiredBookingHolds } from '../../src/services/booking.service.js';
 import { hashToken } from '../../src/utils/security.js';
+import { REQUIRED_VERIFICATION_CHECKLIST } from '../../src/constants/index.js';
 
 let replSet;
 
 async function loginAs(identifier, password, portal) {
-  const res = await request(app)
+  let res = await request(app)
     .post('/api/v1/auth/login')
     .send({ identifier, password, portal });
   expect(res.status).toBe(200);
+  if (res.body.data?.mfaRequired) {
+    const cleanId = identifier.toLowerCase();
+    const otpDoc = await OtpVerification.findOne({
+      identifier: cleanId,
+      purpose: 'ADMIN_MFA',
+      verifiedAt: null,
+    }).sort({ createdAt: -1 });
+    expect(otpDoc).toBeTruthy();
+    otpDoc.otpHash = hashToken(`${cleanId}:654321`);
+    await otpDoc.save();
+
+    res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier, password, portal, mfaCode: '654321' });
+    expect(res.status).toBe(200);
+  }
   return {
     token: res.body.data.accessToken,
     user: res.body.data.user,
@@ -340,7 +357,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     expect(cap1.payment.status).toBe('PAID');
     expect(cap2.payment._id.toString()).toBe(cap1.payment._id.toString());
 
-    // 4. Owner checks in resident -> creates Stay + first-month marketplace commission
+    // 4. Owner checks in resident -> creates Stay (no new marketplace commission accrued)
     const checkInRes = await request(app)
       .post(`/api/v1/owner/bookings/${bookingId}/check-in`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -349,9 +366,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     const stayId = checkInRes.body.data.stay._id;
 
     const commission = await Commission.findOne({ booking: bookingId });
-    expect(commission).toBeTruthy();
-    expect(commission.isRecurringRentExempt).toBe(true);
-    expect(commission.baseAmountPaise).toBe(availableBed.monthlyRentPaise);
+    expect(commission).toBeNull();
 
     // 5. Resident submits checkout notice & owner settles/releases bed
     const noticeRes = await request(app)
@@ -426,12 +441,18 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     expect(genRentRes.status).toBe(201);
     expect(genRentRes.body.data.createdCount).toBeGreaterThanOrEqual(1);
 
-    // Subscription entitlement enforcement: Starter plan disables customOffers
-    const starter = await SubscriptionPlan.findOne({ code: 'STARTER' });
+    // Subscription entitlement enforcement: Start plan blocks Leads while hostel offers stay allowed
+    const startPlan = await SubscriptionPlan.findOne({ code: 'START' });
     const org = await Organization.findOne({ slug: 'deccan-hospitality-group' });
-    await Subscription.updateMany({ organization: org._id }, { $set: { plan: starter._id } });
+    await Subscription.updateMany({ organization: org._id }, { $set: { plan: startPlan._id } });
 
-    const blockedOfferRes = await request(app)
+    const blockedLeadsRes = await request(app)
+      .get('/api/v1/owner/leads')
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(blockedLeadsRes.status).toBe(403);
+    expect(blockedLeadsRes.body.code).toBe('SUBSCRIPTION_ENTITLEMENT_REQUIRED');
+
+    const allowedOfferRes = await request(app)
       .post('/api/v1/owner/offers')
       .set('Authorization', `Bearer ${owner.token}`)
       .send({
@@ -441,8 +462,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
         validFrom: new Date().toISOString(),
         validUntil: new Date(Date.now() + 86400000).toISOString(),
       });
-    expect(blockedOfferRes.status).toBe(403);
-    expect(blockedOfferRes.body.code).toBe('SUBSCRIPTION_ENTITLEMENT_REQUIRED');
+    expect(allowedOfferRes.status).toBe(201);
   });
 
   it('supports Super Admin property verification approval and platform overview', async () => {
@@ -462,7 +482,7 @@ describe('Hostelzzz End-to-End API & Concurrency Integration Tests', () => {
     const approveVerif = await request(app)
       .post(`/api/v1/admin/verifications/${pending._id}/decide`)
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ decision: 'APPROVE' });
+      .send({ decision: 'APPROVE', checklist: [...REQUIRED_VERIFICATION_CHECKLIST] });
     expect(approveVerif.status).toBe(200);
     expect(approveVerif.body.data.property.isVerified).toBe(true);
     expect(approveVerif.body.data.property.isPublished).toBe(true);

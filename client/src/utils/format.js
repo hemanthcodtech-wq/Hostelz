@@ -23,11 +23,37 @@ export function formatDateIN(dateValue) {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+export function formatISTDateTime(dateValue) {
+  if (!dateValue) return '—';
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  })} IST`;
+}
+
+export function formatHoldCountdown(expiresAt, nowMs = Date.now()) {
+  if (!expiresAt) return '—';
+  const diff = new Date(expiresAt).getTime() - nowMs;
+  if (diff <= 0) return 'Expired';
+  const totalSec = Math.floor(diff / 1000);
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}h ${pad(mins)}m ${pad(secs)}s` : `${pad(mins)}m ${pad(secs)}s`;
+}
+
 export function cn(...classes) {
   return classes.filter(Boolean).join(' ');
 }
 
-export function resolveMediaUrl(url, fallback = '/images/room-lakeview.jpg') {
+export function resolveMediaUrl(url, fallback = '') {
   if (!url) return fallback;
   if (/^(https?:|data:|blob:)/i.test(url)) return url;
   if (url.startsWith('/api/') && /^https?:\/\//i.test(appEnv.apiBaseUrl)) {
@@ -40,8 +66,18 @@ export function resolveMediaUrl(url, fallback = '/images/room-lakeview.jpg') {
   return url;
 }
 
+export function isRealPropertyPhoto(url) {
+  const clean = String(url || '').trim();
+  if (!clean) return false;
+  if (clean.includes('/images/demo')) return false;
+  return true;
+}
+
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
   if (!error) return fallback;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'You appear to be offline. Please check your internet connection and try again.';
+  }
   if (error.response?.data?.message) {
     return error.response.data.message;
   }
@@ -49,7 +85,7 @@ export function getErrorMessage(error, fallback = 'Something went wrong. Please 
     return 'Request timed out — the server took too long to respond. Please check your connection and try again.';
   }
   if (error.code === 'ERR_NETWORK') {
-    return 'Cannot reach the server right now. Please check your connection or make sure the backend is running.';
+    return 'Unable to reach Hostelzzz right now. Please check your internet connection and try again.';
   }
   return error.message || fallback;
 }

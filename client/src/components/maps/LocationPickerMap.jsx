@@ -22,6 +22,7 @@ export default function LocationPickerMap({
   onCoordinatesChange,
   onPlaceSelected,
   height = 240,
+  hideCoordinates = false,
 }) {
   const { token, isLoading, defaultCenter } = useMapboxToken();
   const containerRef = useRef(null);
@@ -339,38 +340,45 @@ export default function LocationPickerMap({
               </button>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
-          <label className="block text-[11px]">
-            <span className="text-[#52655F] font-medium">Latitude</span>
-            <input
-              type="number"
-              step="any"
-              value={isValidCoords(coordinates) ? coordinates[1] : ''}
-              onChange={(e) => {
-                const nextLat = Number(e.target.value);
-                const curLng = isValidCoords(coordinates) ? Number(coordinates[0]) : DEFAULT_CENTER[0];
-                if (Number.isFinite(nextLat) && onCoordinatesChange) onCoordinatesChange([curLng, nextLat]);
-              }}
-              placeholder="17.4486"
-              className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
-            />
-          </label>
-          <label className="block text-[11px]">
-            <span className="text-[#52655F] font-medium">Longitude</span>
-            <input
-              type="number"
-              step="any"
-              value={isValidCoords(coordinates) ? coordinates[0] : ''}
-              onChange={(e) => {
-                const nextLng = Number(e.target.value);
-                const curLat = isValidCoords(coordinates) ? Number(coordinates[1]) : DEFAULT_CENTER[1];
-                if (Number.isFinite(nextLng) && onCoordinatesChange) onCoordinatesChange([nextLng, curLat]);
-              }}
-              placeholder="78.3827"
-              className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
-            />
-          </label>
-          </div>
+          {!hideCoordinates && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-[11px]">
+                <span className="text-[#52655F] font-medium">Latitude</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={isValidCoords(coordinates) ? coordinates[1] : ''}
+                  onChange={(e) => {
+                    const nextLat = Number(e.target.value);
+                    const curLng = isValidCoords(coordinates) ? Number(coordinates[0]) : DEFAULT_CENTER[0];
+                    if (Number.isFinite(nextLat) && onCoordinatesChange) onCoordinatesChange([curLng, nextLat]);
+                  }}
+                  placeholder="17.4486"
+                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                />
+              </label>
+              <label className="block text-[11px]">
+                <span className="text-[#52655F] font-medium">Longitude</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={isValidCoords(coordinates) ? coordinates[0] : ''}
+                  onChange={(e) => {
+                    const nextLng = Number(e.target.value);
+                    const curLat = isValidCoords(coordinates) ? Number(coordinates[1]) : DEFAULT_CENTER[1];
+                    if (Number.isFinite(nextLng) && onCoordinatesChange) onCoordinatesChange([nextLng, curLat]);
+                  }}
+                  placeholder="78.3827"
+                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                />
+              </label>
+            </div>
+          )}
+          {hideCoordinates && (
+            <p className="text-[11px] text-[#52655F]">
+              Search your area above or tap &ldquo;Use my GPS&rdquo; to set the entrance pin automatically.
+            </p>
+          )}
         </div>
       ) : (
         <div
@@ -383,9 +391,11 @@ export default function LocationPickerMap({
 
       <div className="flex items-center justify-between text-[11px] text-[#52655F]">
         <span>Click the map or drag the pin to set the exact entrance location.</span>
-        <span className="font-mono tabular-nums text-[#06281F]">
-          {initLat.toFixed(5)}, {initLng.toFixed(5)}
-        </span>
+        {!hideCoordinates && (
+          <span className="font-mono tabular-nums text-[#06281F]">
+            {initLat.toFixed(5)}, {initLng.toFixed(5)}
+          </span>
+        )}
       </div>
     </div>
   );
