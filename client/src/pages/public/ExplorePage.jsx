@@ -53,7 +53,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-heading font-semibold text-sm text-[#06281F]">{t('explore.priceRange')}</h3>
-            <p className="text-[11px] text-[#52655F]">Choose your preferred monthly rent.</p>
+            <p className="text-[11px] text-[#52655F]">{t('explore.chooseRentSub')}</p>
           </div>
           <button type="button" onClick={clearAllFilters} className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer">
             {t('explore.clearFilters')}
@@ -70,7 +70,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[11px] font-medium text-[#52655F] mb-1">Minimum rent</label>
+            <label className="block text-[11px] font-medium text-[#52655F] mb-1">{t('explore.minRent')}</label>
             <input
               type="number"
               placeholder="₹ 2,000"
@@ -80,7 +80,7 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-[#52655F] mb-1">Maximum rent</label>
+            <label className="block text-[11px] font-medium text-[#52655F] mb-1">{t('explore.maxRent')}</label>
             <input
               type="number"
               placeholder="₹ 12,000"
@@ -94,12 +94,12 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Accommodation Type */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Accommodation type</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.accommodationType')}</span>
         <div className="grid grid-cols-3 gap-2">
           {[
-            { key: 'HOSTEL', label: 'Hostels', icon: BedDouble },
-            { key: 'PG', label: 'PGs', icon: Building2 },
-            { key: 'CO_LIVING', label: 'Co-livings', icon: Users },
+            { key: 'HOSTEL', label: t('home.hostels'), icon: BedDouble },
+            { key: 'PG', label: t('home.pgs'), icon: Building2 },
+            { key: 'CO_LIVING', label: t('home.coLivings'), icon: Users },
           ].map((item) => {
             const Icon = item.icon;
             const active = filters.propertyType === item.key;
@@ -122,12 +122,12 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Who is the stay for? */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Who is the stay for?</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.whoIsStayFor')}</span>
         <div className="grid grid-cols-3 gap-2">
           {[
-            { key: 'BOYS', label: "Men's" },
-            { key: 'GIRLS', label: "Women's" },
-            { key: 'UNISEX', label: 'Co-ed' },
+            { key: 'BOYS', label: t('explore.mens') },
+            { key: 'GIRLS', label: t('explore.womens') },
+            { key: 'UNISEX', label: t('explore.coed') },
           ].map((g) => {
             const active = filters.genderEligibility === g.key;
             return (
@@ -148,13 +148,13 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Room Sharing (2x2 Grid) */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Room sharing</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.roomSharing')}</span>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { key: 'SINGLE', label: 'Private room', sub: '1 bed' },
-            { key: 'DOUBLE', label: '2 sharing', sub: 'Twin beds' },
-            { key: 'TRIPLE', label: '3 sharing', sub: 'Triple beds' },
-            { key: 'QUAD', label: '4+ sharing', sub: 'Shared stay' },
+            { key: 'SINGLE', label: t('home.privateRoom'), sub: t('home.oneBed') },
+            { key: 'DOUBLE', label: t('home.twoSharing'), sub: t('home.twinBeds') },
+            { key: 'TRIPLE', label: t('home.threeSharing'), sub: t('home.tripleBeds') },
+            { key: 'QUAD', label: t('home.fourSharing'), sub: t('home.dormitory') },
           ].map((s) => {
             const active = filters.sharingType === s.key;
             return (
@@ -176,15 +176,15 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
 
       {/* Food, AC, Bath & Amenities */}
       <div className="space-y-2">
-        <span className="block font-heading font-semibold text-xs text-[#06281F]">Preferences &amp; amenities</span>
+        <span className="block font-heading font-semibold text-xs text-[#06281F]">{t('explore.preferencesAmenities')}</span>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { key: 'hasFood', label: 'Food included', icon: Utensils },
-            { key: 'hasAc', label: 'AC rooms', icon: BedDouble },
-            { key: 'hasWifi', label: 'Wi-Fi', icon: Wifi },
-            { key: 'hasLaundry', label: 'Laundry', icon: WashingMachine },
+            { key: 'hasFood', label: t('explore.foodIncluded'), icon: Utensils },
+            { key: 'hasAc', label: t('explore.ac'), icon: BedDouble },
+            { key: 'hasWifi', label: t('explore.wifi'), icon: Wifi },
+            { key: 'hasLaundry', label: t('explore.laundry'), icon: WashingMachine },
             { key: 'hasCctv', label: 'CCTV', icon: Cctv },
-            { key: 'hasAttachedBath', label: 'Attached bath', icon: Building2 },
+            { key: 'hasAttachedBath', label: t('explore.attachedBath'), icon: Building2 },
           ].map((a) => {
             const Icon = a.icon;
             const active = filters[a.key] === 'true';
@@ -208,8 +208,8 @@ function FilterControls({ filters, updateFilter, clearAllFilters }) {
       {/* Verified properties only toggle */}
       <label className="flex items-center justify-between p-3 rounded-xl bg-[#E6F7F2] border border-[#D2E7DF] cursor-pointer">
         <div>
-          <div className="text-xs font-semibold text-[#06281F]">Verified properties only</div>
-          <div className="text-[11px] text-[#52655F]">Show properties verified by Hostelzzz</div>
+          <div className="text-xs font-semibold text-[#06281F]">{t('explore.verifiedOnly')}</div>
+          <div className="text-[11px] text-[#52655F]">{t('explore.verifiedOnlySub')}</div>
         </div>
         <input
           type="checkbox"
@@ -534,7 +534,7 @@ export default function ExplorePage() {
               <option value="rent_asc">{t('explore.sortRentAsc')}</option>
               <option value="rent_desc">{t('explore.sortRentDesc')}</option>
               <option value="rating">{t('explore.sortRating')}</option>
-              <option value="newest">Newest</option>
+              <option value="newest">{t('explore.sortNewest')}</option>
             </select>
           </label>
 
@@ -592,7 +592,7 @@ export default function ExplorePage() {
             <option value="rent_asc">{t('explore.sortRentAsc')}</option>
             <option value="rent_desc">{t('explore.sortRentDesc')}</option>
             <option value="rating">{t('explore.sortRating')}</option>
-            <option value="newest">Recently listed</option>
+            <option value="newest">{t('explore.sortNewest')}</option>
           </select>
 
           <button
@@ -626,7 +626,17 @@ export default function ExplorePage() {
                 }`}
               >
                 <Icon className={`w-4 h-4 ${active ? 'text-[#02D8B4]' : 'text-[#006A62]'}`} />
-                <span className="whitespace-nowrap">{tile.label}</span>
+                <span className="whitespace-nowrap">
+                  {tile.key === 'ALL'
+                    ? t('home.allStays')
+                    : tile.key === 'HOSTEL'
+                    ? t('home.hostels')
+                    : tile.key === 'PG'
+                    ? t('home.pgs')
+                    : tile.key === 'CO_LIVING'
+                    ? t('home.coLivings')
+                    : tile.label}
+                </span>
               </button>
             );
           })}
@@ -643,14 +653,16 @@ export default function ExplorePage() {
             <div className="flex items-end justify-between gap-2">
               <div>
                 <span className="text-[11px] font-medium uppercase tracking-wider text-[#006A62] block">
-                  DISCOVER YOUR NEXT HOME
+                  {t('explore.discoverEyebrow')}
                 </span>
                 <h2 className="font-heading text-xl font-semibold text-[#06281F]">
                   {hasRadius
-                    ? `Stays near ${locLabel || storedLocation?.shortLabel || defaultCity || 'your location'}`
+                    ? t('explore.staysNearLoc', {
+                        location: locLabel || storedLocation?.shortLabel || defaultCity || 'India',
+                      })
                     : hasGeoBounds
-                      ? 'Stays in this map area'
-                      : `Stays in ${filters.q || filters.city || 'India'}`}
+                      ? t('explore.staysInMapArea')
+                      : t('explore.staysInCity', { city: filters.q || filters.city || 'India' })}
                 </h2>
                 {hasRadius && (locFull || storedLocation?.fullAddress) && (
                   <p className="text-xs text-[#52655F] flex items-center gap-1.5 mt-0.5">
@@ -659,7 +671,9 @@ export default function ExplorePage() {
                   </p>
                 )}
                 <p className="text-xs text-[#52655F] tabular-nums">
-                  {meta.total === 1 ? '1 stay found' : `${meta.total} stays found`}
+                  {meta.total === 1
+                    ? t('explore.stayFound')
+                    : t('explore.staysFound', { count: meta.total })}
                 </p>
               </div>
               <button
@@ -667,7 +681,7 @@ export default function ExplorePage() {
                 onClick={clearAllFilters}
                 className="text-xs font-medium text-[#006A62] hover:underline cursor-pointer py-1 px-2"
               >
-                Reset all
+                {t('common.clearAll')}
               </button>
             </div>
 

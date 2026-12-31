@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { connectService } from '../../services/connect.service';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getOrCreateLocalKeyPair, isWebCryptoAvailable } from '../../utils/connectE2ee';
@@ -66,6 +67,7 @@ function PrivacySwitch({ id, label, description, checked, disabled, onToggle }) 
 }
 
 export default function ConnectNearbyPanel({ onOpenChat }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const myUserId = user?._id || user?.id || '';
@@ -261,14 +263,13 @@ export default function ConnectNearbyPanel({ onOpenChat }) {
         </div>
         <div className="space-y-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#006A62]">
-            Adults Only (18+)
+            {t('connect.adultsOnly')}
           </span>
           <h2 className="font-heading text-xl font-semibold text-[#06281F]">
-            Confirm you are 18 or older to use Connect
+            {t('connect.confirm18Title')}
           </h2>
           <p className="text-sm text-[#52655F] leading-relaxed max-w-lg">
-            Hostelzzz Connect lets verified adults discover people staying in the same rough area
-            (never exact coordinates). Discovery stays <strong>OFF</strong> until you switch it on.
+            {t('connect.confirm18Desc')}
           </p>
         </div>
 
@@ -279,7 +280,7 @@ export default function ConnectNearbyPanel({ onOpenChat }) {
             onChange={(e) => setAgeChecked(e.target.checked)}
             className="mt-0.5 accent-[#006A62]"
           />
-          <span>I confirm that I am 18 years of age or older and agree to follow Connect community safety guidelines.</span>
+          <span>{t('connect.confirm18Checkbox')}</span>
         </label>
 
         <button
@@ -288,7 +289,7 @@ export default function ConnectNearbyPanel({ onOpenChat }) {
           onClick={() => ageMut.mutate()}
           className="min-h-11 px-5 rounded-full bg-[#006A62] hover:bg-[#06281F] text-white text-sm font-semibold transition cursor-pointer disabled:opacity-50"
         >
-          {ageMut.isPending ? 'Confirming...' : 'Confirm 18+ & open Connect'}
+          {ageMut.isPending ? t('connect.confirming') : t('connect.confirm18Btn')}
         </button>
       </section>
     );
