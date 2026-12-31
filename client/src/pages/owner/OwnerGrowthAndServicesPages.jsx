@@ -1920,7 +1920,6 @@ const PURPOSE_LABELS = {
   BOOKING_ADVANCE: 'Booking advance',
   SECURITY_DEPOSIT: 'Security deposit',
   SUBSCRIPTION: 'Subscription',
-  COMMISSION: 'Commission',
   OTHER: 'Other',
 };
 

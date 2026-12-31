@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminService } from '../../services/admin.service';
-import { formatDateIN, formatINR } from '../../utils/format';
+import { formatDateIN, formatINR, isRealPropertyPhoto, resolveMediaUrl } from '../../utils/format';
 
 export default function AdminGovernanceModal({ resource, record, onClose }) {
   const queryClient = useQueryClient();
@@ -212,9 +212,9 @@ export default function AdminGovernanceModal({ resource, record, onClose }) {
                   </div>
                 </div>
                 <div className="p-3 rounded-xl border border-slate-200">
-                  <div className="text-[#64748B]">Commissions</div>
+                  <div className="text-[#64748B]">KYC Status</div>
                   <div className="font-heading font-extrabold text-base text-[#006A62]">
-                    {formatINR((orgQ.data?.commissions || []).reduce((a, c) => a + (c.netCommissionPaise || 0), 0))}
+                    {record.verificationStatus || 'PENDING'}
                   </div>
                 </div>
               </div>
@@ -303,9 +303,9 @@ export default function AdminGovernanceModal({ resource, record, onClose }) {
           {resource === 'properties' && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {record.images?.[0]?.url && !String(record.images[0].url).includes('/images/room-lakeview.jpg') ? (
+                {isRealPropertyPhoto(record.images?.[0]?.url) ? (
                   <img
-                    src={record.images[0].url}
+                    src={resolveMediaUrl(record.images[0].url, '')}
                     alt={record.name}
                     className="w-full h-44 object-cover rounded-2xl border border-slate-200"
                   />

@@ -342,14 +342,9 @@ export function AdminOwnersPage() {
                 </div>
               </div>
               <div className="p-3 rounded-xl border border-[#DEE5E1]">
-                <div className="text-[#52655F]">Commissions</div>
-                <div className="font-heading text-base font-bold text-[#06281F] tabular-nums">
-                  {formatINR(
-                    (detailQ.data?.commissions || []).reduce(
-                      (a, c) => a + (c.netCommissionPaise || 0),
-                      0
-                    )
-                  )}
+                <div className="text-[#52655F]">KYC status</div>
+                <div className="font-heading text-base font-bold text-[#06281F]">
+                  {detailQ.data?.organization?.verificationStatus || inspectOrg.verificationStatus || 'PENDING'}
                 </div>
               </div>
             </div>
