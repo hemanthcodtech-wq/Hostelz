@@ -3,20 +3,30 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Lock, ShieldCheck, Users } from 'lucide-react';
 import { residentService } from '../../services/resident.service';
+import { connectService } from '../../services/connect.service';
 import HostelChannelPanel from '../../components/resident/HostelChannelPanel';
 import ConnectNearbyPanel from '../../components/connect/ConnectNearbyPanel';
+import ConnectChatsPanel from '../../components/connect/ConnectChatsPanel';
 
 export default function CommunityPage() {
   const [activeTab, setActiveTab] = useState('NEARBY');
+  const [pendingPeerUserId, setPendingPeerUserId] = useState(null);
 
   const stayQuery = useQuery({
     queryKey: ['my-stay'],
     queryFn: residentService.getMyStay,
   });
 
+  const reqBadgeQuery = useQuery({
+    queryKey: ['connect', 'requests'],
+    queryFn: connectService.listRequests,
+    retry: false,
+  });
+
   const activeStay = stayQuery.data?.activeStayDetails || null;
   const hostelName = activeStay?.property?.name || '';
   const isEliteHostel = Boolean(activeStay && activeStay.eliteEnabled !== false);
+  const incomingCount = reqBadgeQuery.data?.incoming?.length || 0;
 
   return (
     <div className="bg-[#F4F8F6] min-h-full pb-24">
@@ -30,8 +40,8 @@ export default function CommunityPage() {
               <h1 className="font-heading text-2xl font-semibold mt-0.5">Connect</h1>
               <p className="text-xs text-[#ABCEC0] mt-1">
                 {isEliteHostel
-                  ? `Discover nearby adults (18+) and chat in your ${hostelName} channel.`
-                  : 'Discover verified adults (18+) nearby with rough distances and privacy controls.'}
+                  ? `Discover nearby adults (18+), chat privately, and join your ${hostelName} channel.`
+                  : 'Discover verified adults (18+) nearby, send requests, and chat safely.'}
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#16362C] border border-[#2D4D42] px-3 py-1 text-[11px] text-[#02D8B4] shrink-0">
@@ -41,9 +51,13 @@ export default function CommunityPage() {
         </header>
 
         <div className="px-4 md:px-0 space-y-5">
-          <div className="flex items-center gap-2" role="tablist" aria-label="Connect sections">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Connect sections">
             {[
               { key: 'NEARBY', label: 'Nearby People' },
+              {
+                key: 'CHATS',
+                label: incomingCount > 0 ? `Requests & Chats (${incomingCount})` : 'Requests & Chats',
+              },
               { key: 'CHANNEL', label: 'Hostel Channel' },
             ].map((tab) => (
               <button
@@ -52,7 +66,7 @@ export default function CommunityPage() {
                 role="tab"
                 aria-selected={activeTab === tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`min-h-10 px-4 rounded-full text-xs font-medium border transition cursor-pointer ${
+                className={`min-h-10 px-4 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                   activeTab === tab.key
                     ? 'bg-[#06281F] text-white border-[#06281F]'
                     : 'bg-white text-[#06281F] border-[#DEE5E1] hover:bg-[#F3FFF9]'
@@ -64,7 +78,17 @@ export default function CommunityPage() {
           </div>
 
           {activeTab === 'NEARBY' ? (
-            <ConnectNearbyPanel />
+            <ConnectNearbyPanel
+              onOpenChat={(peerUserId) => {
+                setPendingPeerUserId(peerUserId);
+                setActiveTab('CHATS');
+              }}
+            />
+          ) : activeTab === 'CHATS' ? (
+            <ConnectChatsPanel
+              initialPeerUserId={pendingPeerUserId}
+              onConsumedInitialPeer={() => setPendingPeerUserId(null)}
+            />
           ) : !activeStay ? (
             <section className="bg-white border border-[#DEE5E1] rounded-3xl p-8 text-center flex flex-col items-center gap-3">
               <span className="w-14 h-14 rounded-2xl bg-[#E6F7F2] text-[#006A62] flex items-center justify-center">

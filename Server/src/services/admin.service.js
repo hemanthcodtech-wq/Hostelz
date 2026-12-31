@@ -10,6 +10,9 @@ import Resident from '../models/Resident.js';
 import Bed from '../models/Bed.js';
 import Message from '../models/Message.js';
 import MessageReport from '../models/MessageReport.js';
+import ConnectReport from '../models/ConnectReport.js';
+import ConnectMessage from '../models/ConnectMessage.js';
+import ConnectProfile from '../models/ConnectProfile.js';
 import Notification from '../models/Notification.js';
 import Session from '../models/Session.js';
 import RentInvoice from '../models/RentInvoice.js';
@@ -1353,15 +1356,23 @@ export async function updateAdminTeamMember(memberId, payload, actorId, req) {
 }
 
 export async function listAdminModerationReports() {
-  const reports = await MessageReport.find({})
-    .populate({ path: 'message', select: 'body sender isHiddenByModeration createdAt', populate: { path: 'sender', select: 'fullName email status' } })
-    .populate('property', 'name city')
-    .populate('reportedBy', 'fullName email')
-    .sort({ createdAt: -1 })
-    .lean();
+  const [hostelReports, connectReports] = await Promise.all([
+    MessageReport.find({})
+      .populate({ path: 'message', select: 'body sender isHiddenByModeration createdAt', populate: { path: 'sender', select: 'fullName email status' } })
+      .populate('property', 'name city')
+      .populate('reportedBy', 'fullName email')
+      .sort({ createdAt: -1 })
+      .lean(),
+    ConnectReport.find({})
+      .populate('reportedUser', 'fullName email status')
+      .populate('reportedBy', 'fullName email')
+      .sort({ createdAt: -1 })
+      .lean(),
+  ]);
 
-  return reports.map((r) => ({
+  const normalizedHostel = hostelReports.map((r) => ({
     ...r,
+    source: 'HOSTEL_CHANNEL',
     category: 'Community report',
     reportedUser: r.message?.sender?._id || null,
     reportedUserName: r.message?.sender?.fullName || 'Resident',
@@ -1369,10 +1380,30 @@ export async function listAdminModerationReports() {
     propertyName: r.property?.name || 'Property',
     reporterName: r.reportedBy?.fullName || 'Resident',
   }));
+
+  const normalizedConnect = connectReports.map((r) => ({
+    ...r,
+    source: 'CONNECT',
+    category: `Connect ${String(r.targetType || 'USER').toLowerCase()} report`,
+    reportedUser: r.reportedUser?._id || r.reportedUser || null,
+    reportedUserName: r.reportedUser?.fullName || 'Connect user',
+    reportedMessageBody: r.reportedExcerpt || '',
+    propertyName: 'Hostelzzz Connect',
+    reporterName: r.reportedBy?.fullName || 'Member',
+  }));
+
+  return [...normalizedHostel, ...normalizedConnect].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 }
 
 export async function decideAdminModerationReport(reportId, payload, actorId, req) {
-  const rep = await MessageReport.findById(reportId).populate('message');
+  let rep = await MessageReport.findById(reportId).populate('message');
+  let isConnect = false;
+  if (!rep) {
+    rep = await ConnectReport.findById(reportId);
+    isConnect = Boolean(rep);
+  }
   if (!rep) throw notFound('Moderation report not found');
 
   rep.status = payload.status || 'REVIEWED';
@@ -1380,19 +1411,46 @@ export async function decideAdminModerationReport(reportId, payload, actorId, re
   rep.actionNotes = payload.actionNotes || '';
   await rep.save();
 
+  const targetUserId = isConnect ? rep.reportedUser : rep.message?.sender;
+
   if (payload.removeMessage && rep.message) {
-    await Message.findByIdAndUpdate(rep.message._id, { $set: { isHiddenByModeration: true } });
+    if (isConnect) {
+      await ConnectMessage.findByIdAndUpdate(rep.message, { $set: { isHiddenByModeration: true } });
+    } else {
+      await Message.findByIdAndUpdate(rep.message._id, { $set: { isHiddenByModeration: true } });
+    }
   }
-  if (payload.suspendAccount && rep.message?.sender) {
-    await User.findByIdAndUpdate(rep.message.sender, { $set: { status: 'SUSPENDED' } });
+
+  if ((payload.warnUser || rep.status === 'REVIEWED') && targetUserId && !payload.suspendAccount) {
+    await notifyUser({
+      userId: targetUserId,
+      propertyId: isConnect ? null : rep.property,
+      type: 'COMMUNITY',
+      title: 'Safety Warning from Hostelzzz',
+      message:
+        payload.actionNotes ||
+        'A report regarding your community activity was reviewed. Please follow community guidelines.',
+      actionUrl: isConnect ? '/connect' : '/my-stay/community',
+    });
+  }
+
+  if (payload.suspendAccount && targetUserId) {
+    await Promise.all([
+      User.findByIdAndUpdate(targetUserId, { $set: { status: 'SUSPENDED' } }),
+      Session.updateMany({ user: targetUserId, revokedAt: null }, { $set: { revokedAt: new Date() } }),
+      ConnectProfile.findOneAndUpdate(
+        { user: targetUserId },
+        { $set: { discoveryEnabled: false } }
+      ),
+    ]);
   }
 
   await recordAudit({
     req,
     actorId,
-    propertyId: rep.property,
-    action: 'ADMIN_MODERATE_COMMUNITY',
-    resourceType: 'MessageReport',
+    propertyId: isConnect ? null : rep.property,
+    action: isConnect ? 'ADMIN_MODERATE_CONNECT' : 'ADMIN_MODERATE_COMMUNITY',
+    resourceType: isConnect ? 'ConnectReport' : 'MessageReport',
     resourceId: rep._id,
     changes: payload,
   });

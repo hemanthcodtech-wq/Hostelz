@@ -1,20 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Ban,
   Building2,
   Eye,
   EyeOff,
+  Flag,
   MapPin,
+  MessageCircle,
   Navigation,
   Plus,
   Search,
   ShieldCheck,
   Trash2,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { connectService } from '../../services/connect.service';
+import { useAuthStore } from '../../store/useAuthStore';
+import { getOrCreateLocalKeyPair, isWebCryptoAvailable } from '../../utils/connectE2ee';
 import { getErrorMessage } from '../../utils/format';
 
 const SUGGESTED_INTERESTS = [
@@ -59,8 +65,10 @@ function PrivacySwitch({ id, label, description, checked, disabled, onToggle }) 
   );
 }
 
-export default function ConnectNearbyPanel() {
+export default function ConnectNearbyPanel({ onOpenChat }) {
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const myUserId = user?._id || user?.id || '';
   const [ageChecked, setAgeChecked] = useState(false);
   const [radiusKm, setRadiusKm] = useState(10);
   const [interestFilter, setInterestFilter] = useState('');
@@ -69,6 +77,8 @@ export default function ConnectNearbyPanel() {
   const [customInterest, setCustomInterest] = useState('');
   const [draftBio, setDraftBio] = useState(null);
   const [draftInterests, setDraftInterests] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [reportReason, setReportReason] = useState('Harassment or unwanted behavior');
 
   const profileQuery = useQuery({
     queryKey: ['connect', 'profile'],
@@ -78,6 +88,26 @@ export default function ConnectNearbyPanel() {
   const profile = profileQuery.data?.profile || null;
   const areaPresets = useMemo(() => profileQuery.data?.areaPresets || [], [profileQuery.data?.areaPresets]);
   const isAdult = Boolean(profile?.ageConfirmed18Plus);
+
+  useEffect(() => {
+    if (!isAdult || !myUserId || !isWebCryptoAvailable()) return;
+    if (profile?.hasE2eeKey) return;
+    let cancelled = false;
+    getOrCreateLocalKeyPair(myUserId)
+      .then((pair) => {
+        if (cancelled) return null;
+        return connectService.registerPublicKey(pair.publicKeyJwk);
+      })
+      .then(() => {
+        if (!cancelled) queryClient.invalidateQueries({ queryKey: ['connect', 'profile'] });
+      })
+      .catch(() => {
+        // Silent fallback; chats panel handles retry if needed
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdult, myUserId, profile?.hasE2eeKey, queryClient]);
 
   const nearbyQuery = useQuery({
     queryKey: ['connect', 'nearby', radiusKm, interestFilter],
@@ -92,7 +122,65 @@ export default function ConnectNearbyPanel() {
   const refreshConnect = () => {
     queryClient.invalidateQueries({ queryKey: ['connect', 'profile'] });
     queryClient.invalidateQueries({ queryKey: ['connect', 'nearby'] });
+    queryClient.invalidateQueries({ queryKey: ['connect', 'requests'] });
+    queryClient.invalidateQueries({ queryKey: ['connect', 'chats'] });
   };
+
+  const sendReqMut = useMutation({
+    mutationFn: (toUserId) => connectService.sendRequest({ toUserId }),
+    onSuccess: () => {
+      toast.success('Connect request sent');
+      refreshConnect();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const cancelReqMut = useMutation({
+    mutationFn: connectService.cancelRequest,
+    onSuccess: () => {
+      toast.success('Request cancelled');
+      refreshConnect();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const acceptReqMut = useMutation({
+    mutationFn: connectService.acceptRequest,
+    onSuccess: () => {
+      toast.success('Connection accepted!');
+      refreshConnect();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const declineReqMut = useMutation({
+    mutationFn: connectService.declineRequest,
+    onSuccess: () => {
+      toast.success('Request declined');
+      refreshConnect();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const blockMut = useMutation({
+    mutationFn: (targetUserId) => connectService.blockUser({ targetUserId }),
+    onSuccess: () => {
+      toast.success('User blocked across Connect');
+      refreshConnect();
+      queryClient.invalidateQueries({ queryKey: ['connect', 'blocks'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const reportMut = useMutation({
+    mutationFn: connectService.reportEntity,
+    onSuccess: () => {
+      setReportTarget(null);
+      setReportReason('Harassment or unwanted behavior');
+      toast.success('Report sent to the safety team');
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
 
   const ageMut = useMutation({
     mutationFn: connectService.confirmAge,
@@ -599,14 +687,135 @@ export default function ConnectNearbyPanel() {
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-[#DEE5E1] text-[11px] text-[#52655F]">
-                  Connection requests &amp; private chat arrive next in Part B.
+                <div className="pt-2 border-t border-[#DEE5E1] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {person.connectionStatus === 'ACCEPTED' ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenChat?.(person.userId)}
+                        className="min-h-8 px-3 rounded-full bg-[#06281F] text-[#02D8B4] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" /> Message
+                      </button>
+                    ) : person.connectionStatus === 'PENDING_SENT' ? (
+                      <button
+                        type="button"
+                        disabled={cancelReqMut.isPending}
+                        onClick={() => cancelReqMut.mutate(person.requestId)}
+                        className="min-h-8 px-3 rounded-full bg-[#FFF4DB] text-[#79510E] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Cancel request
+                      </button>
+                    ) : person.connectionStatus === 'PENDING_RECEIVED' ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={acceptReqMut.isPending}
+                          onClick={() => acceptReqMut.mutate(person.requestId)}
+                          className="min-h-8 px-3 rounded-full bg-[#006A62] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          disabled={declineReqMut.isPending}
+                          onClick={() => declineReqMut.mutate(person.requestId)}
+                          className="min-h-8 px-3 rounded-full border border-[#DEE5E1] text-[#06281F] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          Decline
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={sendReqMut.isPending}
+                        onClick={() => sendReqMut.mutate(person.userId)}
+                        className="min-h-8 px-3 rounded-full bg-[#006A62] hover:bg-[#06281F] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" /> Connect
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setReportTarget(person)}
+                      aria-label={`Report ${person.fullName}`}
+                      className="min-h-8 px-2 rounded-full text-[11px] text-[#52655F] hover:text-[#B42318] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Flag className="w-3 h-3" /> Report
+                    </button>
+                    <button
+                      type="button"
+                      disabled={blockMut.isPending}
+                      onClick={() => blockMut.mutate(person.userId)}
+                      aria-label={`Block ${person.fullName}`}
+                      className="min-h-8 px-2 rounded-full text-[11px] text-[#52655F] hover:text-[#B42318] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Ban className="w-3 h-3" /> Block
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
           </div>
         )}
       </section>
+
+      {/* Report Modal */}
+      {reportTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              reportMut.mutate({
+                targetType: 'USER',
+                reportedUserId: reportTarget.userId,
+                reason: reportReason,
+              });
+            }}
+            className="bg-white rounded-3xl border border-[#DEE5E1] w-full max-w-md p-5 space-y-3 text-xs"
+          >
+            <h3 className="font-heading text-base font-semibold text-[#06281F]">
+              Report {reportTarget.fullName}
+            </h3>
+            <p className="text-[#52655F]">
+              Reports go directly to the Hostelzzz moderation team. Your identity is kept private.
+            </p>
+            <select
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="w-full min-h-10 rounded-xl border border-[#DEE5E1] px-3 bg-white text-xs"
+            >
+              <option value="Harassment or unwanted behavior">Harassment or unwanted behavior</option>
+              <option value="Spam or scam account">Spam or scam account</option>
+              <option value="Fake profile or impersonation">Fake profile or impersonation</option>
+              <option value="Inappropriate content">Inappropriate content</option>
+            </select>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setReportTarget(null)}
+                className="min-h-9 px-3.5 rounded-full border border-[#DEE5E1] text-[#06281F] font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={reportMut.isPending}
+                className="min-h-9 px-4 rounded-full bg-[#B42318] text-white font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Submit report
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Location Permission Explanation Modal */}
       {locationModalOpen && (

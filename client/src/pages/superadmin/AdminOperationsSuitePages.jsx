@@ -113,7 +113,7 @@ export function AdminCommunityModerationPage() {
                 <button type="button" onClick={() => actMut.mutate({ id: rep._id, payload: { status: 'ACTION_TAKEN', removeMessage: true } })} className="min-h-[38px] px-3 rounded-lg bg-[#006A62] text-white font-semibold cursor-pointer">
                   Remove message
                 </button>
-                <button type="button" onClick={() => actMut.mutate({ id: rep._id, payload: { status: 'REVIEWED', actionNotes: 'Warning issued' } })} className="min-h-[38px] px-3 rounded-lg bg-[#FFF4DB] text-[#79510E] font-semibold cursor-pointer">
+                <button type="button" onClick={() => actMut.mutate({ id: rep._id, payload: { status: 'REVIEWED', warnUser: true, actionNotes: 'Warning issued' } })} className="min-h-[38px] px-3 rounded-lg bg-[#FFF4DB] text-[#79510E] font-semibold cursor-pointer">
                   Warn user
                 </button>
                 <button type="button" onClick={() => setConfirmSuspend(rep)} className="min-h-[38px] px-3 rounded-lg bg-[#B42318] text-white font-semibold inline-flex items-center gap-1 cursor-pointer">
