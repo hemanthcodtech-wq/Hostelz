@@ -50,11 +50,11 @@ api.interceptors.request.use(async (config) => {
 });
 
 api.interceptors.response.use(
-  (response) => {
+  async (response) => {
     if (isNativeApp()) {
       const refreshToken = response?.data?.data?.refreshToken;
       if (refreshToken) {
-        saveStoredRefreshToken(refreshToken);
+        await saveStoredRefreshToken(refreshToken);
       }
     }
     return response;
@@ -92,10 +92,10 @@ api.interceptors.response.use(
               {},
               { withCredentials: true, timeout: 15000, headers: nativeRefreshHeaders }
             )
-            .then((res) => {
+            .then(async (res) => {
               const payload = res.data?.data;
               if (payload?.refreshToken && isNativeApp()) {
-                saveStoredRefreshToken(payload.refreshToken);
+                await saveStoredRefreshToken(payload.refreshToken);
               }
               if (payload?.accessToken) {
                 useAuthStore.getState().setAuth({
@@ -104,13 +104,13 @@ api.interceptors.response.use(
                   accessToken: payload.accessToken,
                 });
               } else {
-                clearStoredRefreshToken();
+                await clearStoredRefreshToken();
                 useAuthStore.getState().clearAuth();
               }
               return payload?.accessToken;
             })
-            .catch((refreshErr) => {
-              clearStoredRefreshToken();
+            .catch(async (refreshErr) => {
+              await clearStoredRefreshToken();
               useAuthStore.getState().clearAuth();
               throw refreshErr;
             })

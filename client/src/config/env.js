@@ -26,4 +26,5 @@ export const appEnv = {
   defaultCity: import.meta.env.VITE_DEFAULT_CITY || 'Visakhapatnam',
   defaultCurrency: import.meta.env.VITE_DEFAULT_CURRENCY || 'INR',
   defaultLanguage: import.meta.env.VITE_DEFAULT_LANGUAGE || 'en',
+  nativePushEnabled: import.meta.env.VITE_NATIVE_PUSH_ENABLED === 'true',
 };

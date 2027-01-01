@@ -78,7 +78,8 @@ The app already requests OS notification permission and registers device tokens 
 - **Android (Firebase Cloud Messaging):**
   1. Create a Firebase project → add Android app with package name `in.hostelzzz.app`.
   2. Download `google-services.json` and place it in `client/android/app/google-services.json` (gitignored).
-  3. Run `npm run cap:sync`.
+  3. Set `VITE_NATIVE_PUSH_ENABLED=true` in `client/.env.mobile` (kept `false` before Firebase is added so `PushNotifications.register()` never crashes Android).
+  4. Run `npm run cap:sync`.
 - **iOS (APNs via Firebase):**
   1. Enable **Push Notifications** capability in Xcode.
   2. Upload your APNs `.p8` key to Firebase Cloud Messaging.

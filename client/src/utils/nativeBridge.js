@@ -5,6 +5,7 @@ import { Preferences } from '@capacitor/preferences';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { appEnv } from '../config/env';
 
 const REFRESH_TOKEN_KEY = 'hz_native_refresh_token';
 const PUSH_TOKEN_KEY = 'hz_native_push_token';
@@ -109,7 +110,7 @@ export function initNativeShell({ navigate } = {}) {
 }
 
 export async function registerNativePushNotifications(authService, navigate) {
-  if (!isNativeApp()) return () => {};
+  if (!isNativeApp() || !appEnv.nativePushEnabled) return () => {};
 
   const listeners = [];
   const platform = getNativePlatform();
