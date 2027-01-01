@@ -2,6 +2,12 @@ import axios from 'axios';
 import { appEnv } from '../config/env';
 import { standaloneDemoAdapter } from '../demo/standaloneApiAdapter';
 import { useAuthStore } from '../store/useAuthStore';
+import {
+  clearStoredRefreshToken,
+  getStoredRefreshToken,
+  isNativeApp,
+  saveStoredRefreshToken,
+} from '../utils/nativeBridge';
 
 const api = axios.create({
   baseURL: appEnv.apiBaseUrl,
@@ -15,7 +21,7 @@ const api = axios.create({
 
 let refreshPromise = null;
 
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
   const { accessToken, activeOrganizationId, activePropertyId } = useAuthStore.getState();
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
@@ -26,11 +32,33 @@ api.interceptors.request.use((config) => {
   if (activePropertyId) {
     config.headers['X-Property-Id'] = activePropertyId;
   }
+  if (isNativeApp()) {
+    config.headers['X-Native-Client'] = '1';
+    const url = String(config.url || '');
+    if (
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/session') ||
+      url.includes('/auth/logout')
+    ) {
+      const storedRefresh = await getStoredRefreshToken();
+      if (storedRefresh) {
+        config.headers['X-Refresh-Token'] = storedRefresh;
+      }
+    }
+  }
   return config;
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (isNativeApp()) {
+      const refreshToken = response?.data?.data?.refreshToken;
+      if (refreshToken) {
+        saveStoredRefreshToken(refreshToken);
+      }
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     const status = error.response?.status;
@@ -50,14 +78,25 @@ api.interceptors.response.use(
       originalRequest._retry = true;
       try {
         if (!refreshPromise) {
+          const nativeRefreshHeaders = {};
+          if (isNativeApp()) {
+            nativeRefreshHeaders['X-Native-Client'] = '1';
+            const storedRefresh = await getStoredRefreshToken();
+            if (storedRefresh) {
+              nativeRefreshHeaders['X-Refresh-Token'] = storedRefresh;
+            }
+          }
           refreshPromise = axios
             .post(
               `${appEnv.apiBaseUrl}/auth/refresh`,
               {},
-              { withCredentials: true, timeout: 15000 }
+              { withCredentials: true, timeout: 15000, headers: nativeRefreshHeaders }
             )
             .then((res) => {
               const payload = res.data?.data;
+              if (payload?.refreshToken && isNativeApp()) {
+                saveStoredRefreshToken(payload.refreshToken);
+              }
               if (payload?.accessToken) {
                 useAuthStore.getState().setAuth({
                   user: payload.user,
@@ -65,11 +104,13 @@ api.interceptors.response.use(
                   accessToken: payload.accessToken,
                 });
               } else {
+                clearStoredRefreshToken();
                 useAuthStore.getState().clearAuth();
               }
               return payload?.accessToken;
             })
             .catch((refreshErr) => {
+              clearStoredRefreshToken();
               useAuthStore.getState().clearAuth();
               throw refreshErr;
             })

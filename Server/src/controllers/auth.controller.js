@@ -69,13 +69,35 @@ function clearRefreshCookie(res, req) {
   res.clearCookie('hz_refresh_token', getRefreshCookieOptions(req));
 }
 
+function isNativeClientRequest(req) {
+  return String(req?.get?.('x-native-client') || '').trim() === '1';
+}
+
+function readPresentedRefreshToken(req) {
+  return (
+    req.cookies?.hz_refresh_token ||
+    req.get?.('x-refresh-token') ||
+    req.body?.refreshToken ||
+    ''
+  );
+}
+
+function buildRefreshField(req, refreshToken) {
+  return isNativeClientRequest(req) && refreshToken ? { refreshToken } : {};
+}
+
 export const registerCustomerCtrl = asyncHandler(async (req, res) => {
   const result = await registerCustomer(req.body, req);
   setRefreshCookie(res, result.refreshToken, req);
   return sendResponse(res, {
     statusCode: 201,
     message: 'Account registered successfully',
-    data: { user: result.user, memberships: result.memberships, accessToken: result.accessToken },
+    data: {
+      user: result.user,
+      memberships: result.memberships,
+      accessToken: result.accessToken,
+      ...buildRefreshField(req, result.refreshToken),
+    },
   });
 });
 
@@ -85,7 +107,12 @@ export const registerOwnerCtrl = asyncHandler(async (req, res) => {
   return sendResponse(res, {
     statusCode: 201,
     message: 'Owner organization created successfully',
-    data: { user: result.user, memberships: result.memberships, accessToken: result.accessToken },
+    data: {
+      user: result.user,
+      memberships: result.memberships,
+      accessToken: result.accessToken,
+      ...buildRefreshField(req, result.refreshToken),
+    },
   });
 });
 
@@ -111,22 +138,32 @@ export const loginCtrl = asyncHandler(async (req, res) => {
   setRefreshCookie(res, result.refreshToken, req);
   return sendResponse(res, {
     message: 'Logged in successfully',
-    data: { user: result.user, memberships: result.memberships, accessToken: result.accessToken },
+    data: {
+      user: result.user,
+      memberships: result.memberships,
+      accessToken: result.accessToken,
+      ...buildRefreshField(req, result.refreshToken),
+    },
   });
 });
 
 export const refreshCtrl = asyncHandler(async (req, res) => {
-  const token = req.cookies?.hz_refresh_token || req.body?.refreshToken;
+  const token = readPresentedRefreshToken(req);
   const result = await refreshSession(token, req);
   setRefreshCookie(res, result.refreshToken, req);
   return sendResponse(res, {
     message: 'Session refreshed',
-    data: { user: result.user, memberships: result.memberships, accessToken: result.accessToken },
+    data: {
+      user: result.user,
+      memberships: result.memberships,
+      accessToken: result.accessToken,
+      ...buildRefreshField(req, result.refreshToken),
+    },
   });
 });
 
 export const sessionCtrl = asyncHandler(async (req, res) => {
-  const token = req.cookies?.hz_refresh_token;
+  const token = readPresentedRefreshToken(req);
   if (!token) {
     return sendResponse(res, {
       message: 'No active session',
@@ -143,6 +180,7 @@ export const sessionCtrl = asyncHandler(async (req, res) => {
         user: result.user,
         memberships: result.memberships,
         accessToken: result.accessToken,
+        ...buildRefreshField(req, result.refreshToken),
       },
     });
   } catch {
@@ -155,7 +193,7 @@ export const sessionCtrl = asyncHandler(async (req, res) => {
 });
 
 export const logoutCtrl = asyncHandler(async (req, res) => {
-  const token = req.cookies?.hz_refresh_token;
+  const token = readPresentedRefreshToken(req);
   await logoutSession(token, req.user?._id, Boolean(req.body?.allDevices));
   clearRefreshCookie(res, req);
   return sendResponse(res, { message: 'Logged out successfully' });
@@ -187,6 +225,7 @@ export const verifyOtpCtrl = asyncHandler(async (req, res) => {
       user: result.user,
       memberships: result.memberships,
       accessToken: result.accessToken,
+      ...buildRefreshField(req, result.refreshToken),
     },
   });
 });

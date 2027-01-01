@@ -20,6 +20,8 @@ import {
 } from '../controllers/upload.controller.js';
 import {
   getPushConfigCtrl,
+  registerDevicePushTokenCtrl,
+  removeDevicePushTokenCtrl,
   subscribePushCtrl,
   testPushCtrl,
   unsubscribePushCtrl,
@@ -43,6 +45,8 @@ router.get('/push/config', getPushConfigCtrl);
 router.post('/push/subscribe', requireAuth, subscribePushCtrl);
 router.post('/push/unsubscribe', requireAuth, unsubscribePushCtrl);
 router.post('/push/test', requireAuth, testPushCtrl);
+router.post('/push/device-token', requireAuth, registerDevicePushTokenCtrl);
+router.delete('/push/device-token', requireAuth, removeDevicePushTokenCtrl);
 
 router.get('/support/tickets', requireAuth, listMySupportTicketsCtrl);
 router.post('/support/tickets', requireAuth, createSupportTicketCtrl);

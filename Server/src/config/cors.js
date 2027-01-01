@@ -5,9 +5,17 @@ function wildcardMatch(pattern, origin) {
   return new RegExp(`^${escaped}$`, 'i').test(origin);
 }
 
+const CAPACITOR_ORIGINS = new Set([
+  'capacitor://localhost',
+  'ionic://localhost',
+  'https://localhost',
+  'http://localhost',
+]);
+
 export function isOriginAllowed(origin) {
   if (!origin) return true;
   const normalized = origin.trim().replace(/\/+$/, '');
+  if (CAPACITOR_ORIGINS.has(normalized.toLowerCase())) return true;
 
   for (const allowed of env.corsOrigins) {
     if (allowed === normalized) return true;
@@ -38,7 +46,15 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Idempotency-Key', 'X-Organization-Id', 'X-Property-Id'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Idempotency-Key',
+    'X-Organization-Id',
+    'X-Property-Id',
+    'X-Native-Client',
+    'X-Refresh-Token',
+  ],
 };
 
 export default corsOptions;

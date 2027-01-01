@@ -1,5 +1,5 @@
 import { Component, useEffect, useState } from 'react';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClientProvider, useIsFetching } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster, toast } from 'sonner';
@@ -15,6 +15,12 @@ import { useRealtimeSync } from './hooks/useRealtimeSync';
 import SplashOnboarding from './components/common/SplashOnboarding';
 import ScrollToTop from './components/common/ScrollToTop';
 import InstallAppBanner from './components/pwa/InstallAppBanner';
+import {
+  getStoredRefreshToken,
+  initNativeShell,
+  isNativeApp,
+  registerNativePushNotifications,
+} from './utils/nativeBridge';
 
 function isChunkOrNetworkError(error) {
   const msg = String(error?.message || '');
@@ -192,6 +198,7 @@ const BYPASS_ONBOARDING_PATHS = [
 
 function AppShell() {
   const location = useLocation();
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -201,21 +208,43 @@ function AppShell() {
   useRealtimeSync();
 
   useEffect(() => {
+    if (!isNativeApp()) return undefined;
+    return initNativeShell({ navigate });
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!isNativeApp() || !user) return undefined;
+    let cleanup = null;
+    registerNativePushNotifications(authService, navigate).then((fn) => {
+      cleanup = fn;
+    });
+    return () => {
+      if (typeof cleanup === 'function') cleanup();
+    };
+  }, [user, navigate]);
+
+  useEffect(() => {
     if (appEnv.standaloneDemo) {
       return undefined;
     }
 
     let active = true;
-    if (localStorage.getItem('hz_has_session') !== '1') {
-      clearAuth();
-      return () => {
-        active = false;
-      };
-    }
+    const hasSessionFlag = localStorage.getItem('hz_has_session') === '1';
 
-    authService
-      .getSessionOnce()
-      .then((data) => {
+    const bootstrapSession = async () => {
+      if (!hasSessionFlag && isNativeApp()) {
+        const nativeToken = await getStoredRefreshToken();
+        if (!nativeToken) {
+          if (active) clearAuth();
+          return;
+        }
+      } else if (!hasSessionFlag) {
+        clearAuth();
+        return;
+      }
+
+      try {
+        const data = await authService.getSessionOnce();
         if (!active) return;
         if (data?.authenticated && data?.user) {
           setAuth({
@@ -226,10 +255,12 @@ function AppShell() {
         } else {
           clearAuth();
         }
-      })
-      .catch(() => {
+      } catch {
         if (active) clearAuth();
-      });
+      }
+    };
+
+    bootstrapSession();
 
     return () => {
       active = false;
@@ -237,7 +268,12 @@ function AppShell() {
   }, [setAuth, clearAuth]);
 
   useEffect(() => {
-    if (!import.meta.env.PROD || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    if (
+      isNativeApp() ||
+      !import.meta.env.PROD ||
+      typeof navigator === 'undefined' ||
+      !('serviceWorker' in navigator)
+    ) {
       return undefined;
     }
 
@@ -276,7 +312,7 @@ function AppShell() {
       <AppErrorBoundary>
         <AppRoutes />
       </AppErrorBoundary>
-      {!showOnboardingOverlay && <InstallAppBanner />}
+      {!showOnboardingOverlay && !isNativeApp() && <InstallAppBanner />}
     </>
   );
 }

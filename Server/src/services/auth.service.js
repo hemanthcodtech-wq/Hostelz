@@ -631,6 +631,41 @@ export async function requestOtp({ identifier, channel, purpose }) {
     throw badRequest('Please enter a valid 10-digit Indian mobile number', 'INVALID_PHONE');
   }
 
+  // Optional Play Store / App Store reviewer demo login (never exposes OTP, disabled unless env configured)
+  const reviewEmails = String(env.APP_STORE_REVIEW_EMAIL || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const reviewOtp = String(env.APP_STORE_REVIEW_OTP || '').trim();
+  if (
+    channel === 'EMAIL' &&
+    purpose === 'LOGIN' &&
+    reviewEmails.length > 0 &&
+    /^\d{6}$/.test(reviewOtp) &&
+    reviewEmails.includes(cleanIdentifier)
+  ) {
+    await OtpVerification.deleteMany({
+      identifier: cleanIdentifier,
+      purpose,
+      verifiedAt: null,
+    });
+    const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
+    await OtpVerification.create({
+      identifier: cleanIdentifier,
+      channel: 'EMAIL',
+      purpose,
+      otpHash: hashToken(`${cleanIdentifier}:${reviewOtp}`),
+      expiresAt,
+    });
+    logger.info('App Store / Play Store reviewer demo OTP prepared', { email: cleanIdentifier });
+    return {
+      sent: true,
+      channel: 'EMAIL',
+      expiresInMinutes: env.OTP_EXPIRY_MINUTES,
+      deliveryMode: 'review',
+    };
+  }
+
   if (channel === 'EMAIL' && !env.integrations.smtp && env.NODE_ENV === 'production') {
     throw serviceUnavailable('Email SMTP service is not configured on the server', 'SMTP_NOT_CONFIGURED');
   }

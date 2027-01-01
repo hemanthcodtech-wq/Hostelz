@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { appEnv } from '../../config/env';
 import { authService } from '../../services/auth.service';
 import { getErrorMessage } from '../../utils/format';
+import { isNativeApp } from '../../utils/nativeBridge';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -61,7 +62,7 @@ export default function PushNotificationCard({ compact = false }) {
     };
   }, [supported]);
 
-  if (!supported || !config.loaded) return null;
+  if (isNativeApp() || !supported || !config.loaded) return null;
 
   const handleEnable = async () => {
     if (!config.enabled && !appEnv.standaloneDemo) {

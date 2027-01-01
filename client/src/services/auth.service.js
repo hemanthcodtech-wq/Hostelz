@@ -1,4 +1,5 @@
 import api from './api';
+import { unregisterNativePushNotifications } from '../utils/nativeBridge';
 
 let sessionBootstrapPromise = null;
 
@@ -21,8 +22,10 @@ export const authService = {
     }
     return sessionBootstrapPromise;
   },
-  logout: async (allDevices = false) =>
-    (await api.post(allDevices ? '/auth/logout-all' : '/auth/logout')).data,
+  logout: async (allDevices = false) => {
+    await unregisterNativePushNotifications(authService).catch(() => {});
+    return (await api.post(allDevices ? '/auth/logout-all' : '/auth/logout')).data;
+  },
   listSessions: async () => (await api.get('/auth/sessions')).data.data,
   revokeSession: async (sessionId) => (await api.delete(`/auth/sessions/${sessionId}`)).data.data,
   logoutOtherSessions: async () => (await api.post('/auth/logout-others')).data.data,
@@ -49,6 +52,9 @@ export const authService = {
   subscribePush: async (subscription) => (await api.post('/push/subscribe', subscription)).data.data,
   unsubscribePush: async (endpoint = '') => (await api.post('/push/unsubscribe', { endpoint })).data.data,
   sendTestPush: async () => (await api.post('/push/test')).data.data,
+  registerDevicePushToken: async (payload) => (await api.post('/push/device-token', payload)).data.data,
+  removeDevicePushToken: async (token = '') =>
+    (await api.delete('/push/device-token', { data: { token } })).data.data,
   listSupportTickets: async () => (await api.get('/support/tickets')).data.data,
   createSupportTicket: async (payload) => (await api.post('/support/tickets', payload)).data.data,
   replySupportTicket: async (id, message) => (await api.post(`/support/tickets/${id}/reply`, { message })).data.data,

@@ -36,3 +36,15 @@ playwright-report/
 
 # Keys / Certificates
 hostelzzz-key.pem
+*.jks
+*.keystore
+
+# Mobile native builds & local configs
+client/android/local.properties
+client/android/build/
+client/android/app/build/
+client/android/.gradle/
+client/android/app/google-services.json
+client/ios/App/Pods/
+client/ios/App/build/
+client/ios/App/App/GoogleService-Info.plist

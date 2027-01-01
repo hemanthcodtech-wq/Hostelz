@@ -1,4 +1,5 @@
 import PushSubscription from '../models/PushSubscription.js';
+import DevicePushToken from '../models/DevicePushToken.js';
 import { getVapidPublicKey, isWebPushConfigured, sendWebPushToUser } from '../config/webPush.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { badRequest, serviceUnavailable } from '../utils/ApiError.js';
@@ -80,5 +81,56 @@ export const testPushCtrl = asyncHandler(async (req, res) => {
   return sendResponse(res, {
     message: result.sent > 0 ? 'Test notification sent!' : 'No active device subscription found.',
     data: result,
+  });
+});
+
+export const registerDevicePushTokenCtrl = asyncHandler(async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  const platform = String(req.body?.platform || '').trim().toLowerCase();
+  if (token.length < 16) {
+    throw badRequest('Valid native device push token is required', 'INVALID_DEVICE_TOKEN');
+  }
+  if (!['android', 'ios'].includes(platform)) {
+    throw badRequest('Platform must be android or ios', 'INVALID_PLATFORM');
+  }
+
+  const record = await DevicePushToken.findOneAndUpdate(
+    { token },
+    {
+      $set: {
+        user: req.user._id,
+        platform,
+        deviceName: String(req.body?.deviceName || req.get('user-agent') || '').slice(0, 160),
+        appVersion: String(req.body?.appVersion || '').slice(0, 40),
+        isActive: true,
+      },
+    },
+    { upsert: true, new: true }
+  ).lean();
+
+  return sendResponse(res, {
+    statusCode: 201,
+    message: 'Device registered for mobile push alerts',
+    data: { registered: true, id: record._id, platform: record.platform },
+  });
+});
+
+export const removeDevicePushTokenCtrl = asyncHandler(async (req, res) => {
+  const token = String(req.body?.token || req.query?.token || '').trim();
+  if (token) {
+    await DevicePushToken.updateMany(
+      { user: req.user._id, token },
+      { $set: { isActive: false } }
+    );
+  } else {
+    await DevicePushToken.updateMany(
+      { user: req.user._id },
+      { $set: { isActive: false } }
+    );
+  }
+
+  return sendResponse(res, {
+    message: 'Device unregistered from mobile push alerts',
+    data: { registered: false },
   });
 });

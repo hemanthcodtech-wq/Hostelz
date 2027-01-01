@@ -45,6 +45,7 @@ import {
   OwnerStatusBadge,
 } from '../../components/owner/OwnerStitchUI';
 import { openRazorpaySubscriptionCheckout } from '../../utils/razorpayCheckout';
+import { isNativeApp, openExternalUrl } from '../../utils/nativeBridge';
 
 const MEAL_META = {
   BREAKFAST: { label: 'Breakfast', icon: Sunrise, defaultStart: '07:30', defaultEnd: '09:30' },
@@ -1928,6 +1929,7 @@ export function OwnerSubscriptionPage() {
     AUTOPAY_BADGE_MAP[currentSubscription?.autoPayStatus || 'NOT_STARTED'] ||
     AUTOPAY_BADGE_MAP.NOT_STARTED;
   const isYearly = billingCycle === 'ANNUAL';
+  const isNativeCompanion = isNativeApp();
 
   return (
     <div className="flex flex-col gap-4 max-w-5xl">
@@ -2001,7 +2003,7 @@ export function OwnerSubscriptionPage() {
               <CheckCircle2 className="w-4 h-4 text-[#02D8B4] shrink-0" />
               {currentSubscription.autoRenew ? 'AutoPay active' : 'No auto-charge'} · {currentSubscription.billingCycle}
             </span>
-            {currentSubscription._id && currentSubscription.autoPayStatus === 'ACTIVE' && (
+            {currentSubscription._id && currentSubscription.autoPayStatus === 'ACTIVE' && !isNativeCompanion && (
               <button
                 type="button"
                 disabled={cancelAutoPayMut.isPending}
@@ -2050,6 +2052,25 @@ export function OwnerSubscriptionPage() {
           · Prices exclude GST
         </p>
       </section>
+
+      {/* Native Mobile Companion Billing Notice (0% Play Store / App Store fee) */}
+      {isNativeCompanion && (
+        <section className="bg-[#E6F7F2] border border-[#B8E5D7] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[#06281F] space-y-0.5 flex-1 min-w-[200px]">
+            <strong className="block text-sm font-semibold">Manage plan upgrades on hostelzzz.in</strong>
+            <span className="text-[#52655F]">
+              To avoid app store surcharges, owner plan billing and AutoPay setup are handled securely on our website.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => openExternalUrl('https://hostelzzz.in/owner/subscription')}
+            className="min-h-10 px-4 rounded-xl bg-[#06281F] text-white text-xs font-semibold cursor-pointer hover:opacity-95 shrink-0"
+          >
+            Open hostelzzz.in
+          </button>
+        </section>
+      )}
 
       {/* 4 Plans Grid */}
       <section aria-label="Available plans" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2128,6 +2149,14 @@ export function OwnerSubscriptionPage() {
                   className="w-full min-h-11 rounded-xl bg-[#F8FAF9] border border-[#DEE5E1] text-[#52655F] text-xs font-medium mt-1"
                 >
                   Current plan
+                </button>
+              ) : isNativeCompanion ? (
+                <button
+                  type="button"
+                  onClick={() => openExternalUrl('https://hostelzzz.in/owner/subscription')}
+                  className="w-full min-h-11 rounded-xl bg-[#06281F] hover:opacity-95 text-white text-xs font-medium mt-1 cursor-pointer transition-colors"
+                >
+                  Manage on hostelzzz.in
                 </button>
               ) : (
                 <button

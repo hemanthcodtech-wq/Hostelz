@@ -83,6 +83,10 @@ const envSchema = z.object({
 
   SUPER_ADMIN_EMAIL: z.string().optional().default(''),
   SUPER_ADMIN_PASSWORD: z.string().optional().default(''),
+
+  // Optional Play Store / App Store reviewer demo login (disabled unless both are set)
+  APP_STORE_REVIEW_EMAIL: z.string().optional().default('').transform((v) => v.trim().toLowerCase()),
+  APP_STORE_REVIEW_OTP: z.string().optional().default('').transform((v) => v.trim()),
 });
 
 export function validateEnv(overrides = {}) {

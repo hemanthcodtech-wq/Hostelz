@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Hostelzzz</string>
+    <string name="title_activity_main">Hostelzzz</string>
+    <string name="package_name">in.hostelzzz.app</string>
+    <string name="custom_url_scheme">in.hostelzzz.app</string>
+</resources>

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { appEnv } from '../config/env';
 import { queryClient } from '../config/queryClient';
 import { getInitialStandaloneSession } from '../demo/standaloneApiAdapter';
+import { clearStoredRefreshToken } from '../utils/nativeBridge';
 
 const initialDemo = appEnv.standaloneDemo ? getInitialStandaloneSession() : null;
 const savedDemoUserRaw =
@@ -77,6 +78,7 @@ export const useAuthStore = create((set) => ({
     localStorage.removeItem('hz_demo_custom_user');
     localStorage.removeItem('hz_demo_session_user_id');
     localStorage.removeItem('hz_demo_explicit_login');
+    clearStoredRefreshToken();
     queryClient.clear();
     set({
       user: null,
