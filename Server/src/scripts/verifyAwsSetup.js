@@ -6,6 +6,7 @@ import { verifyMailConnection } from '../config/mail.js';
 import { checkMapboxAccess } from '../config/maps.js';
 import { checkRazorpayAccess } from '../config/razorpay.js';
 import { checkSmsConfig } from '../config/sms.js';
+import { checkFcmConfig } from '../config/fcmPush.js';
 
 const results = [];
 
@@ -168,6 +169,16 @@ async function runPreflight() {
       'Web Push (PWA)',
       'VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY not set (optional; run npm run generate:vapid to enable live Web Push)'
     );
+  }
+
+  // 10. Firebase FCM (Android/iOS Background Push)
+  const fcmResult = checkFcmConfig();
+  if (fcmResult.ok) {
+    record('PASS', 'Firebase FCM Push', fcmResult.detail);
+  } else if (fcmResult.invalidConfig) {
+    record('FAIL', 'Firebase FCM Push', fcmResult.reason);
+  } else {
+    record('WARN', 'Firebase FCM Push', fcmResult.reason);
   }
 
   console.log('------------------------------------------------------------');

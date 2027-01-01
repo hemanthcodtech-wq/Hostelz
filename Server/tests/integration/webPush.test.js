@@ -97,6 +97,6 @@ describe('PWA Web Push API endpoints', () => {
       .post('/api/v1/push/test')
       .set('Authorization', `Bearer ${token}`)
       .expect(503);
-    expect(res.body.code).toBe('WEB_PUSH_NOT_CONFIGURED');
+    expect(res.body.code).toBe('PUSH_NOT_CONFIGURED');
   });
 });

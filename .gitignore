@@ -38,6 +38,7 @@ playwright-report/
 hostelzzz-key.pem
 *.jks
 *.keystore
+firebase-service-account*.json
 
 # Mobile native builds & local configs
 client/android/local.properties

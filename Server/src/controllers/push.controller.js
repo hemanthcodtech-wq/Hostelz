@@ -1,6 +1,7 @@
 import PushSubscription from '../models/PushSubscription.js';
 import DevicePushToken from '../models/DevicePushToken.js';
 import { getVapidPublicKey, isWebPushConfigured, sendWebPushToUser } from '../config/webPush.js';
+import { isFcmConfigured, sendFcmPushToUser } from '../config/fcmPush.js';
 import { asyncHandler, sendResponse } from '../utils/http.js';
 import { badRequest, serviceUnavailable } from '../utils/ApiError.js';
 
@@ -66,21 +67,28 @@ export const unsubscribePushCtrl = asyncHandler(async (req, res) => {
 });
 
 export const testPushCtrl = asyncHandler(async (req, res) => {
-  if (!isWebPushConfigured()) {
+  const webReady = isWebPushConfigured();
+  const fcmReady = isFcmConfigured();
+  if (!webReady && !fcmReady) {
     throw serviceUnavailable(
-      'Web Push is not configured yet (VAPID keys missing on server).',
-      'WEB_PUSH_NOT_CONFIGURED'
+      'Push notifications are not configured yet (VAPID or Firebase Admin keys missing on server).',
+      'PUSH_NOT_CONFIGURED'
     );
   }
-  const result = await sendWebPushToUser(req.user._id, {
+  const payload = {
     title: 'Hostelzzz Push Active',
     message: 'You will now receive instant alerts for bed holds, leads, and updates.',
     actionUrl: req.user?.roles?.includes('OWNER') ? '/owner/notifications' : '/notifications',
     tag: 'hostelzzz-test',
-  });
+  };
+  const [webPush, fcm] = await Promise.all([
+    webReady ? sendWebPushToUser(req.user._id, payload) : Promise.resolve({ sent: 0, skipped: true }),
+    fcmReady ? sendFcmPushToUser(req.user._id, payload) : Promise.resolve({ sent: 0, skipped: true }),
+  ]);
+  const totalSent = (webPush.sent || 0) + (fcm.sent || 0);
   return sendResponse(res, {
-    message: result.sent > 0 ? 'Test notification sent!' : 'No active device subscription found.',
-    data: result,
+    message: totalSent > 0 ? 'Test notification sent!' : 'No active device subscription found.',
+    data: { sent: totalSent, webPush, fcm },
   });
 });
 

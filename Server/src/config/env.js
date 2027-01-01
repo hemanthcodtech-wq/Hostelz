@@ -75,6 +75,8 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional().default('').transform((v) => v.trim()),
   VAPID_PRIVATE_KEY: z.string().optional().default('').transform((v) => v.trim()),
   VAPID_SUBJECT: z.string().optional().default('mailto:no-reply@hostelzzz.in').transform((v) => v.trim()),
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional().default('').transform((v) => v.trim()),
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional().default('').transform((v) => v.trim()),
   BOOKING_HOLD_MINUTES: z.coerce.number().int().positive().default(180),
   DEFAULT_CURRENCY: z.string().default('INR'),
   DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
@@ -145,6 +147,7 @@ export function validateEnv(overrides = {}) {
       otp: Boolean(cfg.OTP_PROVIDER && !['console', 'test'].includes(cfg.OTP_PROVIDER.toLowerCase())),
       maps: Boolean(cfg.MAPS_API_KEY || cfg.MAPBOX_PUBLIC_TOKEN),
       webPush: Boolean(cfg.VAPID_PUBLIC_KEY && cfg.VAPID_PRIVATE_KEY),
+      fcmPush: Boolean(cfg.FIREBASE_SERVICE_ACCOUNT_PATH || cfg.FIREBASE_SERVICE_ACCOUNT_JSON),
     },
   };
 }
